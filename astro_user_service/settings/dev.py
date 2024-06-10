@@ -1,0 +1,77 @@
+# DEVELOPMENT (DEV) SETTINGS FILE
+from .base import *
+
+# Take environment variables from .env file
+environ.Env.read_env(BASE_DIR / '.env/.env.dev')
+
+# SECURITY WARNING: keep the secret key used in production secret!
+SECRET_KEY = env.get_value('SECRET_KEY')
+
+# SECURITY WARNING: don't run with debug turned on in production!
+DEBUG = env.get_value('DEBUG')
+
+ALLOWED_HOSTS = env.list('ALLOWED_HOSTS')
+
+# Production database settings
+# DATABASES = {
+#     'default': {
+#         'ENGINE': 'django.db.backends.mysql',
+#         'NAME': env.get_value('DB_NAME'),
+#         'USER': env.get_value('DB_USER'),
+#         'PASSWORD': env.get_value('DB_PASSWORD'),
+#         'HOST': env.get_value('DB_HOST'),
+#         'PORT': env.get_value('DB_PORT'),
+#         'ATOMIC_REQUESTS': True
+#     }
+# }
+
+# ================================#
+# Additional development settings #
+# ================================#
+
+# Use the private key from the .env file
+RSA_PRIVATE_KEY = env.get_value('RSA_PRIVATE_KEY').replace('\\n', '\n')
+
+# Use the public key from the .env file
+RSA_PUBLIC_KEY = env.get_value('RSA_PUBLIC_KEY').replace('\\n', '\n')
+
+# Vault Setup
+VAULT_ADDRESS = env.get_value("VAULT_ADDRESS")
+VAULT_APP_ROLE_ID = env.get_value("ROLE_ID")
+VAULT_APP_SECRET_ID = env.get_value("SECRET_ID")
+VAULT_APP_CLIENT = hvac.Client(url=VAULT_ADDRESS)
+VAULT_APP_CLIENT.token = None
+
+VAULT_ANON_USER_TOKEN_BUCKET_PATH = env.get_value("VAULT_ANON_USER_TOKEN_BUCKET_PATH")
+VAULT_GUEST_USER_CRED_BUCKET = env.get_value("VAULT_GUEST_USER_CRED_BUCKET")
+
+VAULT_LOGIN_USER_TOKEN_BUCKET_PATH = env.get_value("VAULT_LOGIN_USER_TOKEN_BUCKET_PATH")
+VAULT_USER_CRED_BUCKET = env.get_value("VAULT_USER_CRED_BUCKET")
+
+VAULT_ADMIN_USER_TOKEN_BUCKET_PATH = env.get_value("VAULT_ADMIN_USER_TOKEN_BUCKET_PATH")
+VAULT_ADMIN_USER_CRED_BUCKET = env.get_value("VAULT_ADMIN_USER_CRED_BUCKET")
+
+MONGODB = env.get_value("MONGODB")
+MONGODB_PRIMARY_DB_NAME = "astrokure_db"
+
+BY_PASS_OTP = env.get_value('BY_PASS_OTP', default=False)
+BY_PASS_OTP_FOR_USER = env.get_value('BY_PASS_OTP_FOR_USER', default='')
+BY_PASS_OTP_VALUE = env.int('BY_PASS_OTP_VALUE', default=None)
+
+# AWS SES Email Service settings
+AWS_ACCESS_KEY_ID=env.get_value('AWS_SES_ACCESS_KEY_ID', default='')
+AWS_SECRET_ACCESS_KEY=env.get_value('AWS_SES_SECRET_ACCESS_KEY', default='')
+AWS_SES_REGION_NAME=env.get_value('AWS_SES_REGION_NAME', default='')
+AWS_SES_REGION_ENDPOINT=env.get_value('AWS_SES_REGION_ENDPOINT', default='')
+
+# setting default email backend service
+EMAIL_BACKEND=env.get_value('EMAIL_BACKEND', default='')
+
+# setting default email for sending email through SES
+DEFAULT_FROM_EMAIL=env.get_value('DEFAULT_FROM_EMAIL', default='')
+
+AWS_SES_AUTO_THROTTLE = 0.5  # (default; safety factor applied to rate limit)
+
+KARIX_ACCOUNT_SID=env.get_value('KARIX_ACCOUNT_SID', default='')
+KARIX_AUTH_TOKEN=env.get_value('KARIX_AUTH_TOKEN', default='')
+KARIX_SMS_SENDER_ID=env.get_value('KARIX_SMS_SENDER_ID', default='')

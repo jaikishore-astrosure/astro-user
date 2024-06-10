@@ -1,0 +1,327 @@
+import time
+
+import jwt
+
+from django.conf import settings
+from rest_framework import exceptions
+from rest_framework.authentication import (TokenAuthentication, BaseAuthentication,
+                                           get_authorization_header)
+
+from jwt.exceptions import DecodeError
+from common.services.vault import VaultServiceManager
+import time
+
+import logging
+logger = logging.getLogger(__name__)
+
+# logger.setLevel(logging.DEBUG)
+
+# formatter = logging.Formatter('%(asctime)s - %(name)s - %(levelname)s - %(message)s')
+
+# # Log to console
+# console_handler = logging.StreamHandler()
+# console_handler.setLevel(logging.DEBUG)
+# console_handler.setFormatter(formatter)
+# logger.addHandler(console_handler)
+
+
+# import time
+
+# def log_and_time(func):
+#     def wrapper(*args, **kwargs):
+#         start_time = time.time()
+#         logger.debug(f"Start {func.__name__}")
+#         result = func(*args, **kwargs)
+#         end_time = time.time()
+#         elapsed_time = end_time - start_time
+#         logger.debug(f"End {func.__name__}, Time taken: {elapsed_time} seconds")
+#         return result
+#     return wrapper
+
+
+# @log_and_time
+class CustomTokenAuthentication(TokenAuthentication):
+    """
+    Simple token based authentication.
+
+    Clients should authenticate by passing the token key in the "Authorization"
+    HTTP header, prepended with the string "Token".  For example:
+    "Token 1234567890abcdef".  Token authentication is required to perform API
+    """
+    def __init__(self):
+        self.vault_obj = VaultServiceManager()
+        self.invalid_token_str = "Invalid token"
+        self.token_expired_str = "Token expired"
+
+    def extract_jwt_payload(self, token, public_key=settings.RSA_PUBLIC_KEY):
+        """
+        Extract the payload from a JWT token.
+
+        Args:
+            token (str): The JWT token.
+            public_key (str): The public key used for verifying the token's signature.
+
+        Returns:
+            dict: The payload extracted from the token.
+        """
+        try:
+            payload = jwt.decode(token, public_key, algorithms=['RS512'])
+        except DecodeError:
+            raise exceptions.AuthenticationFailed(self.invalid_token_str)
+        
+        if payload.get("type", None) != "2f":
+            raise exceptions.AuthenticationFailed(self.invalid_token_str)
+        
+        expiry_timestamp = payload["expiry"]
+        current_timestamp = round(time.time())
+        
+        if int(expiry_timestamp) < current_timestamp:
+            raise exceptions.AuthenticationFailed(self.token_expired_str)
+        
+        return (payload["token_key"], payload["path"])
+
+    def validate_existing_token(self, vault_client, key, anon_flag, admin_flag=False):
+        if anon_flag:
+            bucket_path = f"{self.vault_obj.VAULT_ANON_USER_TOKEN_BUCKET_PATH}/{key}"
+        else:
+            if admin_flag:
+                bucket_path = f"{self.vault_obj.VAULT_ADMIN_USER_TOKEN_BUCKET_PATH}/{key}"
+            else:
+                bucket_path = f"{self.vault_obj.VAULT_LOGIN_USER_TOKEN_BUCKET_PATH}/{key}"
+
+        read_secret_result = None
+        try:
+            read_secret_result = vault_client.read(path=bucket_path)
+        except Exception as e:
+            print(e)
+
+        return read_secret_result
+
+    def get_vault_access_client(self):
+        vault_client = self.vault_obj.VAULT_APP_CLIENT
+        if vault_client.is_authenticated():
+            return vault_client
+        return None
+
+    def determine_key_token_type(self, key, path):
+        anon_flag = False
+
+        admin_flag = False
+
+        if key.startswith('anon_'):
+            anon_flag = True
+        else:
+            if path.startswith('admin_'):
+                admin_flag = True
+            else:
+                admin_flag = False
+            
+
+        return (anon_flag, admin_flag)
+
+    def lookup_and_verify_vault(self, key, anon_flag, admin_flag=False):
+        vault_client = self.get_vault_access_client()
+        valid = self.validate_existing_token(vault_client, key, anon_flag, admin_flag)
+
+        return valid
+
+    def authenticate(self, request):
+        start_time = time.time()
+        logger.info(f"--- START authenticate method AT : {start_time}")
+        auth = get_authorization_header(request).split()
+
+        # Authorization: Token 401f7ac837da42b97f613d789819ff93537bee6a
+        # auth[0] = Token
+        # auth[1] = 401f7ac837da42b97f613d789819ff93537bee6a
+
+        token_index = 0
+        token_key_index = 1
+
+        if not auth or auth[token_index].lower() != self.keyword.lower().encode():
+            return None
+
+        if len(auth) == 1:
+            raise exceptions.AuthenticationFailed(
+                'Invalid token header. No credentials provided.')
+        elif len(auth) > 2:
+            raise exceptions.AuthenticationFailed(
+                'Invalid token header. Token string should not contain spaces.')
+
+        try:
+            token_key = auth[token_key_index].decode()
+        except UnicodeError:
+            raise exceptions.AuthenticationFailed(
+                'Invalid token header. Token string should not contain invalid characters.')
+        
+        res_authenticate_credentials = self.authenticate_credentials(request, token_key)
+        return res_authenticate_credentials
+
+    def authenticate_credentials(self, request, token_key):
+        key, path = self.extract_jwt_payload(token_key)
+        anon_flag, admin_flag = self.determine_key_token_type(key, path)
+        validate = self.lookup_and_verify_vault(key, anon_flag, admin_flag)
+
+        authentication_success = False
+
+        if not validate:
+            raise exceptions.AuthenticationFailed(self.invalid_token_str)
+        else:
+            expiry_timestamp = validate["data"]["expiry"]
+            current_timestamp = round(time.time())
+            if int(expiry_timestamp) < current_timestamp:
+                raise exceptions.AuthenticationFailed(self.token_expired_str)
+            else:
+                authentication_success = True
+                raw_data = {} # self.vault_obj.VAULT_APP_CLIENT.read(path=validate["data"]["ref_user_path"])["data"]
+                user_data = {
+                    'is_anon': anon_flag,
+                    'id': validate["data"]["ref_user_id"] if not anon_flag else None,
+                    'Authorization': f"Token {key}",
+                    'raw_data': {**validate["data"], **raw_data} if anon_flag else raw_data
+                }
+
+                return [user_data, authentication_success]
+
+
+class OneFactorAuthentication(CustomTokenAuthentication):
+    def extract_jwt_payload(self, token, public_key=settings.RSA_PUBLIC_KEY):
+        """
+        Extract the payload from a JWT token.
+
+        Args:
+            token (str): The JWT token.
+            public_key (str): The public key used for verifying the token's signature.
+
+        Returns:
+            dict: The payload extracted from the token.
+        """
+        try:
+            payload = jwt.decode(token, public_key, algorithms=['RS512'])
+        except DecodeError:
+            raise exceptions.AuthenticationFailed(self.invalid_token_str)
+        
+        if payload.get("type", None) != "1f":
+            raise exceptions.AuthenticationFailed(self.invalid_token_str)
+        
+        expiry_timestamp = payload["expiry"]
+        current_timestamp = round(time.time())
+        
+        if int(expiry_timestamp) < current_timestamp:
+            raise exceptions.AuthenticationFailed(self.token_expired_str)
+        
+        return (payload["token_key"], payload["path"])
+    
+    def authenticate_credentials(self, request, token_key):
+        key, path = self.extract_jwt_payload(token_key)
+        return key, path if path else True
+
+
+class SignUpAuthentication(CustomTokenAuthentication):
+    def extract_jwt_payload(self, token, public_key=settings.RSA_PUBLIC_KEY):
+        """
+        Extract the payload from a JWT token.
+
+        Args:
+            token (str): The JWT token.
+            public_key (str): The public key used for verifying the token's signature.
+
+        Returns:
+            dict: The payload extracted from the token.
+        """
+        try:
+            payload = jwt.decode(token, public_key, algorithms=['RS512'])
+        except DecodeError:
+            raise exceptions.AuthenticationFailed(self.invalid_token_str)
+        
+        if payload.get("type", None) != "2f" and payload.get("registration_required", False):
+            raise exceptions.AuthenticationFailed(self.invalid_token_str)
+        
+        expiry_timestamp = payload["expiry"]
+        current_timestamp = round(time.time())
+        
+        if int(expiry_timestamp) < current_timestamp:
+            raise exceptions.AuthenticationFailed(self.token_expired_str)
+        
+        return (payload["token_key"], payload["path"])
+    
+    def authenticate_credentials(self, request, token_key):
+        key, path = self.extract_jwt_payload(token_key)
+        return key, path
+    
+
+class GuestAuthentication(CustomTokenAuthentication):
+    def extract_jwt_payload(self, token, public_key=settings.RSA_PUBLIC_KEY):
+        """
+        Extract the payload from a JWT token.
+
+        Args:
+            token (str): The JWT token.
+            public_key (str): The public key used for verifying the token's signature.
+
+        Returns:
+            dict: The payload extracted from the token.
+        """
+        try:
+            payload = jwt.decode(token, public_key, algorithms=['RS512'])
+        except DecodeError:
+            raise exceptions.AuthenticationFailed(self.invalid_token_str)
+
+        if payload.get("type") != "2f" and payload.get("registration_required") != None:
+            raise exceptions.AuthenticationFailed(self.invalid_token_str)
+        
+        expiry_timestamp = payload["expiry"]
+        current_timestamp = round(time.time())
+        
+        if int(expiry_timestamp) < current_timestamp:
+            raise exceptions.AuthenticationFailed(self.token_expired_str)
+        
+        return (payload["token_key"], payload["path"])
+    
+    def authenticate_credentials(self, request, token_key):
+        key, path = self.extract_jwt_payload(token_key)
+        return key, path
+
+
+
+class ERPWebhookAuthentication(TokenAuthentication):
+    def authenticate(self, request):
+        auth = get_authorization_header(request).split()
+
+        # Authorization: Token 401f7ac837da42b97f613d789819ff93537bee6a
+        # auth[0] = Token
+        # auth[1] = 401f7ac837da42b97f613d789819ff93537bee6a
+
+        token_index = 0
+        token_key_index = 1
+
+        if not auth or auth[token_index].lower() != self.keyword.lower().encode():
+            return None
+
+        if len(auth) == 1:
+            raise exceptions.AuthenticationFailed(
+                'Invalid token header. No credentials provided.')
+        elif len(auth) > 2:
+            raise exceptions.AuthenticationFailed(
+                'Invalid token header. Token string should not contain spaces.')
+
+        try:
+            token_key = auth[token_key_index].decode()
+        except UnicodeError:
+            raise exceptions.AuthenticationFailed(
+                'Invalid token header. Token string should not contain invalid characters.')
+
+        return self.authenticate_credentials(request, token_key)
+    
+    def authenticate_credentials(self, request, token_key):
+        if token_key == settings.FRAPPE_AUTH_TOKEN or token_key == '990cd7a4f34f1e6:cd7b946377812f5':
+            return (token_key, True)
+        else:
+            return (None, False)
+    
+
+class QueryParamTokenAuthenticator(CustomTokenAuthentication):
+    def authenticate(self, request):
+        token_key = request.query_params.get('token')
+        if not token_key:
+            return None
+        return super().authenticate_credentials(request, token_key)

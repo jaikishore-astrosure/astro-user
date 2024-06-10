@@ -1,0 +1,148 @@
+import requests
+
+class SocialLoginServiceManager:
+    """
+    A manager class for verifying social login tokens from various providers.
+    """
+
+    @staticmethod
+    def verify_token(provider, token):
+        """
+        Verify the given token for the specified provider.
+
+        Args:
+            provider (str): The social login provider (e.g., 'google', 'facebook', 'twitter', 'instagram').
+            token (str): The access token to verify.
+
+        Returns:
+            dict: A dictionary containing the verification result, with keys 'success', 'data' (if successful), and 'message' (if unsuccessful).
+        """
+        if provider == 'google':
+            return SocialLoginServiceManager.verify_google_token(token)
+        elif provider == 'facebook':
+            return SocialLoginServiceManager.verify_facebook_token(token)
+        elif provider == 'twitter':
+            return SocialLoginServiceManager.verify_twitter_token(token)
+        elif provider == 'instagram':
+            return SocialLoginServiceManager.verify_instagram_token(token)
+        else:
+            return {
+                'success': False,
+                'message': 'Unsupported provider'
+            }
+
+    @staticmethod
+    def verify_google_token(token):
+        """
+        Verify a Google access token.
+
+        Args:
+            token (str): The Google access token to verify.
+
+        Returns:
+            dict: A dictionary containing the verification result, with keys 'success', 'data' (if successful), and 'message' (if unsuccessful).
+        """
+        url = 'https://oauth2.googleapis.com/tokeninfo'
+        params = {'id_token': token}
+        response = requests.get(url, params=params)
+        
+        if response.status_code == 200:
+            return {
+                'success': True,
+                'data': response.json()
+            }
+        else:
+            return {
+                'success': False,
+                'message': response.json().get('error_description', 'Invalid token')
+            }
+
+    @staticmethod
+    def verify_facebook_token(token):
+        """
+        Verify a Facebook access token.
+
+        Args:
+            token (str): The Facebook access token to verify.
+
+        Returns:
+            dict: A dictionary containing the verification result, with keys 'success', 'data' (if successful), and 'message' (if unsuccessful).
+        """
+        # url = 'https://graph.facebook.com/debug_token'
+        # params = {
+        #     'input_token': token,
+        #     'access_token': 'YOUR_FACEBOOK_APP_ACCESS_TOKEN'
+        # }
+        url = 'https://graph.facebook.com/me'
+        params = {
+            'fields': 'name,gender,location,email',
+            'access_token': token
+        }
+        response = requests.get(url, params=params)
+        
+        if response.status_code == 200:
+            return {
+                'success': True,
+                'data': response.json() #.get('data')
+            }
+        else:
+            return {
+                'success': False,
+                'message': response.json().get('error', {}).get('message', 'Invalid token')
+            }
+
+    @staticmethod
+    def verify_twitter_token(token):
+        """
+        Verify a Twitter access token.
+
+        Args:
+            token (str): The Twitter access token to verify.
+
+        Returns:
+            dict: A dictionary containing the verification result, with keys 'success', 'data' (if successful), and 'message' (if unsuccessful).
+        """
+        url = 'https://api.twitter.com/2/tokens'
+        headers = {'Authorization': f'Bearer {token}'}
+        response = requests.get(url, headers=headers)
+        
+        if response.status_code == 200:
+            return {
+                'success': True,
+                'data': response.json()
+            }
+        else:
+            return {
+                'success': False,
+                'message': response.json().get('detail', 'Invalid token')
+            }
+
+    @staticmethod
+    def verify_instagram_token(token):
+        """
+        Verify an Instagram access token.
+
+        Args:
+            token (str): The Instagram access token to verify.
+
+        Returns:
+            dict: A dictionary containing the verification result, with keys 'success', 'data' (if successful), and 'message' (if unsuccessful).
+        """
+        url = 'https://graph.instagram.com/debug_token'
+        params = {
+            'input_token': token,
+            'access_token': 'YOUR_INSTAGRAM_APP_ACCESS_TOKEN'
+        }
+        response = requests.get(url, params=params)
+        
+        if response.status_code == 200:
+            return {
+                'success': True,
+                'data': response.json().get('data')
+            }
+        else:
+            return {
+                'success': False,
+                'message': response.json().get('error', {}).get('message', 'Invalid token')
+            }
+

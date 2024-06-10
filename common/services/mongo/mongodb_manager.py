@@ -1,0 +1,174 @@
+from pymongo import MongoClient, ASCENDING, DESCENDING, ReturnDocument
+from gridfs import GridFS
+from django.conf import settings
+from datetime import datetime
+from django.utils import timezone
+
+class MongoDBServiceManager:
+    def __init__(self, connection_string=settings.MONGODB, db_name=settings.MONGODB_PRIMARY_DB_NAME):
+        self.client = MongoClient(connection_string)
+        self.db = self.client[db_name]
+    
+    def __del__(self):
+        try:
+            self.client.close()
+        except Exception:
+            pass
+
+    def create_document(self, collection_name, document, extra_indexing=[], insert_many=False):
+        collection = self.db[collection_name]
+        current_time = timezone.now()
+        
+        if insert_many == True and isinstance(document, list):
+            for each in document:
+                each['created_at'] = current_time
+                each['updated_at'] = current_time
+            result = collection.insert_many(document)
+        else:
+            document['created_at'] = current_time
+            document['updated_at'] = current_time
+            result = collection.insert_one(document)
+
+        collection.create_index([('created_at', DESCENDING)])
+        collection.create_index([('updated_at', DESCENDING)])
+
+        for each in extra_indexing:
+            collection.create_index([(f"{each}", DESCENDING)])
+
+        return result.inserted_id if insert_many == False else "OK"
+
+    def read_document(self, collection_name, query):
+        collection = self.db[collection_name]
+        document = collection.find_one(query)
+        return document
+
+    def update_document(self, collection_name, query, update_data):
+        collection = self.db[collection_name]
+        update_data['updated_at'] = datetime.now()
+        result = collection.update_one(query, {'$set': update_data})
+        return result.modified_count
+    
+    def update_and_return_modified(self, collection_name, query, update_data):
+        collection = self.db[collection_name]
+        update_data['updated_at'] = datetime.now()
+        result = collection.find_one_and_update(query, {'$set': update_data}, return_document=ReturnDocument.AFTER)
+        return result
+
+    def delete_document(self, collection_name, query):
+        collection = self.db[collection_name]
+        result = collection.delete_one(query)
+        return result.deleted_count
+    
+    def list_documents(self, collection_name, filters=dict({}), order_by=None, order_type='DESC', skip_count=None, page_size=None, external_count=False, limit=None):
+        collection = self.db[collection_name]
+        documents = collection.find(filters)
+        total_document_count = 0
+
+        if external_count:
+            count_documents = documents.clone()
+            total_document_count = len(list(count_documents))
+
+        if order_by:
+            documents = documents.sort(order_by, DESCENDING if order_type == 'DESC' else ASCENDING)
+
+        if skip_count:
+            documents = documents.skip(skip_count)
+        if limit:
+            documents = documents.limit(limit)
+        if page_size:
+            documents = documents.limit(page_size)
+        
+        if external_count:
+            return list(documents), total_document_count
+        return list(documents)
+    
+    def delete_multiple_document(self, collection_name, query):
+        """
+        Deletes multiple documents from the specified collection based on the provided query.
+
+        :param collection_name: The name of the collection from which to delete documents
+        :param query: The query to filter the documents to be deleted
+        :return: The number of documents deleted
+        """
+        collection = self.db[collection_name]
+        result = collection.delete_many(query)
+        return result.deleted_count
+    
+    def get_document_count(self, collection_name, filters=dict({})):
+        collection = self.db[collection_name]
+        documents = collection.count_documents(filters)
+        return documents
+
+    def list_documents_with_aggregate(
+        self,
+        collection_name,
+        pipeline=None,
+        filters={},
+        projection_excludes=[],
+        projection_includes=[],
+        order_by=None,
+        order_type=None,
+        skip_count=None,
+        page_size=10
+    ):
+        self.collection_name = collection_name
+        collection = self.db[collection_name]
+        project = {}
+        pipeline = pipeline if pipeline else []
+        if projection_excludes or projection_includes:
+            projection_dict = {}
+            for field in projection_excludes:
+                projection_dict[field] = 0
+            for field in projection_includes:
+                projection_dict[field] = 1
+            project = {"$project": {**projection_dict}}
+
+        if skip_count:
+            pipeline.append({"$skip": skip_count})
+            pipeline.append({"$limit": page_size})
+
+        if project:
+            pipeline.append(project)
+        if filters:
+            pipeline.append({"$match": filters})
+        if order_by:
+            pipeline.append({"$sort": {order_by: (DESCENDING if order_type == "DESC" else ASCENDING)}})
+        documents = collection.aggregate(pipeline)
+        return list(documents)
+
+    def disconnect(self):
+        self.client.close()
+
+
+class GridFSHandler:
+    def __init__(self, host, port, db_name):
+        self.client = MongoClient(host, port)
+        self.db = self.client[db_name]
+        self.fs = GridFS(self.db)
+
+    def upload_file(self, file_path, filename):
+        with open(file_path, 'rb') as file:
+            file_id = self.fs.put(file, filename=filename)
+        return file_id
+
+    def download_file(self, file_id, destination_path):
+        with open(destination_path, 'wb') as file:
+            file_obj = self.fs.get(file_id)
+            file.write(file_obj.read())
+
+    def update_file(self, file_id, file_path):
+        with open(file_path, 'rb') as file:
+            self.fs.delete(file_id)
+            updated_file_id = self.fs.put(file, _id=file_id)
+        return updated_file_id
+
+    def delete_file(self, file_id):
+        self.fs.delete(file_id)
+
+    def list_files(self):
+        files = self.fs.find()
+        return [file.filename for file in files]
+    
+    def disconnect(self):
+        self.client.close()
+    
