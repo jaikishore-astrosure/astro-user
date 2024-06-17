@@ -17,14 +17,16 @@ class SocialLoginServiceManager:
         Returns:
             dict: A dictionary containing the verification result, with keys 'success', 'data' (if successful), and 'message' (if unsuccessful).
         """
-        if provider == 'google':
+        if provider.lower() == 'google':
             return SocialLoginServiceManager.verify_google_token(token)
-        elif provider == 'facebook':
+        elif provider.lower() == 'facebook':
             return SocialLoginServiceManager.verify_facebook_token(token)
-        elif provider == 'twitter':
+        elif provider.lower() == 'twitter':
             return SocialLoginServiceManager.verify_twitter_token(token)
-        elif provider == 'instagram':
+        elif provider.lower() == 'instagram':
             return SocialLoginServiceManager.verify_instagram_token(token)
+        elif provider.lower() == 'apple':
+            return SocialLoginServiceManager.verify_apple_token(token)
         else:
             return {
                 'success': False,
@@ -128,10 +130,16 @@ class SocialLoginServiceManager:
         Returns:
             dict: A dictionary containing the verification result, with keys 'success', 'data' (if successful), and 'message' (if unsuccessful).
         """
-        url = 'https://graph.instagram.com/debug_token'
+        # url = 'https://graph.instagram.com/debug_token'
+        # params = {
+        #     'input_token': token,
+        #     'access_token': 'YOUR_INSTAGRAM_APP_ACCESS_TOKEN'
+        # }
+        
+        url = 'https://graph.instagram.com/me'
         params = {
-            'input_token': token,
-            'access_token': 'YOUR_INSTAGRAM_APP_ACCESS_TOKEN'
+            'fields': 'id,username,media_count,account_type,expiry',
+            'access_token': token
         }
         response = requests.get(url, params=params)
         
@@ -146,3 +154,30 @@ class SocialLoginServiceManager:
                 'message': response.json().get('error', {}).get('message', 'Invalid token')
             }
 
+    @staticmethod
+    def verify_apple_token(token):
+        """
+        Verify an Apple access token.
+
+        Args:
+            token (str): The Apple access token to verify.
+
+        Returns:
+            dict: A dictionary containing the verification result, with keys 'success', 'data' (if successful), and 'message' (if unsuccessful).
+        """
+        url = 'https://appleid.apple.com/auth/token'
+        headers = {
+            'Authorization': 'Bearer ' + token
+        }
+        response = requests.post(url, headers=headers)
+
+        if response.status_code == 200:
+            return {
+                'success': True,
+                'data': response.json()
+            }
+        else:
+            return {
+                'success': False,
+                'message': response.json().get('error', 'Invalid token')
+            }

@@ -1,12 +1,11 @@
 from django.utils.translation import gettext as _
 import re
-from .utils.generics import SUPPORTED_LANGUAGES
+from .utils.generics import (SUPPORTED_LANGUAGES_CODE_LIST, 
+                             SUPPORTED_DEVICE_TYPES, 
+                             SUPPORTED_LOGIN_TYPES, 
+                             SUPPORTED_USER_TYPES)
 from bson import ObjectId
 
-SUPPORTED_LANGUAGES = ['en', 'hi']  # Add other supported language codes as needed
-VALID_DEVICE_TYPES = ['android', 'ios']
-VALID_LOGIN_TYPES = ['twitter', 'facebook', 'instagram', 'google']
-VALID_USER_TYPES = ['customer', 'admin']
 
 class ValidationHelper:
     """
@@ -24,7 +23,7 @@ class ValidationHelper:
         Returns:
             bool: True if the language code is supported, False otherwise.
         """
-        if language not in SUPPORTED_LANGUAGES:
+        if language not in SUPPORTED_LANGUAGES_CODE_LIST:
             return False
         return True
 
@@ -55,7 +54,7 @@ class ValidationHelper:
         Returns:
             bool: True if the device type is valid, False otherwise.
         """
-        if device_type not in VALID_DEVICE_TYPES:
+        if device_type not in SUPPORTED_DEVICE_TYPES:
             return False
         return True
 
@@ -70,7 +69,7 @@ class ValidationHelper:
         Returns:
             bool: True if the login type is valid, False otherwise.
         """
-        if login_type not in VALID_LOGIN_TYPES:
+        if login_type not in SUPPORTED_LOGIN_TYPES:
             return False
         return True
 
@@ -116,7 +115,7 @@ class ValidationHelper:
         Returns:
             bool: True if the user type is valid, False otherwise.
         """
-        if user_type not in VALID_USER_TYPES:
+        if user_type not in SUPPORTED_USER_TYPES:
             return False
         return True
 

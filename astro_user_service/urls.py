@@ -23,7 +23,6 @@ from drf_yasg import openapi
 from drf_spectacular.views import SpectacularAPIView, SpectacularRedocView, SpectacularSwaggerView
 
 # CUSTOM APP LOAD
-from api.version import views as version_view, urls as version_urls
 from .api_v1 import api_v1
 
 schema_view = get_schema_view(
@@ -39,13 +38,10 @@ schema_view = get_schema_view(
     permission_classes=(permissions.AllowAny,),
 )
 
-# AUTH_SWAGGER_URL_PATH = '/admin/login/?next=/swagger/'
-
 urlpatterns = [
-    path('user-service/', version_view.HeartBeatView.as_view(), name='system_heartbeat'),
-    path('user-service/swagger/schema/download/', SpectacularAPIView.as_view(), name='schema'),
-    path('user-service/swagger/', SpectacularSwaggerView.as_view(url_name='schema'), name='swagger-ui'),
-    path('user-service/swagger/redoc/', SpectacularRedocView.as_view(url_name='schema'), name='redoc-ui'),
-    # path('user_service/admin/', admin.site.urls),
-] + version_urls.urlpatterns + api_v1
+    path('user/swagger/schema/download/', SpectacularAPIView.as_view(), name='schema'),
+    path('user/swagger/', SpectacularSwaggerView.as_view(url_name='schema'), name='swagger-ui'),
+    path('user/swagger/redoc/', SpectacularRedocView.as_view(url_name='schema'), name='redoc-ui'),
+    path('admin/', admin.site.urls),
+] + api_v1
 

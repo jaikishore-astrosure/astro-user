@@ -72,12 +72,32 @@ LOGGING = {
         #     'level': 'DEBUG',
         #     'propagate': True,
         # },
-        'apps.user': {
+        'apps.legal_pages_app': {
+            'handlers': ['file_debug', 'file_info', 'file_warning', 'file_error', 'console'],  # Log to both the file and console
+            'level': 'DEBUG',
+            'propagate': True,
+        },
+        'apps.user_app': {
             'handlers': ['file_debug', 'file_info', 'file_warning', 'file_error', 'console'],  # Log to both the file and console
             'level': 'DEBUG',
             'propagate': True,
         },
         'apps.version': {
+            'handlers': ['file_debug', 'file_info', 'file_warning', 'file_error', 'console'],  # Log to both the file and console
+            'level': 'DEBUG',
+            'propagate': True,
+        },
+        'api.legal_pages_app': {
+            'handlers': ['file_debug', 'file_info', 'file_warning', 'file_error', 'console'],  # Log to both the file and console
+            'level': 'DEBUG',
+            'propagate': True,
+        },
+        'api.v1.user_app': {
+            'handlers': ['file_debug', 'file_info', 'file_warning', 'file_error', 'console'],  # Log to both the file and console
+            'level': 'DEBUG',
+            'propagate': True,
+        },
+        'api.version': {
             'handlers': ['file_debug', 'file_info', 'file_warning', 'file_error', 'console'],  # Log to both the file and console
             'level': 'DEBUG',
             'propagate': True,
@@ -88,6 +108,16 @@ LOGGING = {
             'propagate': True,
         },
         'common.authentication': {
+            'handlers': ['file_logs'],  # Log to both the file and console
+            'level': 'DEBUG',
+            'propagate': True,
+        },
+        'common.decorators': {
+            'handlers': ['file_logs'],  # Log to both the file and console
+            'level': 'DEBUG',
+            'propagate': True,
+        },
+        'apps.core.management.commands.call_api_on_restart': {
             'handlers': ['file_logs'],  # Log to both the file and console
             'level': 'DEBUG',
             'propagate': True,

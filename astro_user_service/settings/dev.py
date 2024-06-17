@@ -12,18 +12,26 @@ DEBUG = env.get_value('DEBUG')
 
 ALLOWED_HOSTS = env.list('ALLOWED_HOSTS')
 
+BACKEND_DOMAIN_URL = env.get_value('BACKEND_DOMAIN_URL')
+LANGUAGE_DOMAIN_URL = env.get_value('LANGUAGE_DOMAIN_URL')
+LANGUAGE_TRANSLATION_ENDPOINT_URL = env.get_value('LANGUAGE_TRANSLATION_ENDPOINT_URL')
+LANGUAGE_LIST_ENDPOINT_URL = env.get_value('LANGUAGE_LIST_ENDPOINT_URL')
+
+LANGUAGE_TRANSLATION_CACHE_KEY=env.get_value('LANGUAGE_TRANSLATION_CACHE_KEY', default='language_config')
+LANGUAGE_LIST_CACHE_KEY=env.get_value('LANGUAGE_LIST_CACHE_KEY', default='language_list')
+
 # Production database settings
-# DATABASES = {
-#     'default': {
-#         'ENGINE': 'django.db.backends.mysql',
-#         'NAME': env.get_value('DB_NAME'),
-#         'USER': env.get_value('DB_USER'),
-#         'PASSWORD': env.get_value('DB_PASSWORD'),
-#         'HOST': env.get_value('DB_HOST'),
-#         'PORT': env.get_value('DB_PORT'),
-#         'ATOMIC_REQUESTS': True
-#     }
-# }
+DATABASES = {
+    'default': {
+        'ENGINE': 'django.db.backends.mysql',
+        'NAME': env.get_value('DB_NAME'),
+        'USER': env.get_value('DB_USER'),
+        'PASSWORD': env.get_value('DB_PASSWORD'),
+        'HOST': env.get_value('DB_HOST'),
+        'PORT': env.get_value('DB_PORT'),
+        'ATOMIC_REQUESTS': True
+    }
+}
 
 # ================================#
 # Additional development settings #
@@ -75,3 +83,5 @@ AWS_SES_AUTO_THROTTLE = 0.5  # (default; safety factor applied to rate limit)
 KARIX_ACCOUNT_SID=env.get_value('KARIX_ACCOUNT_SID', default='')
 KARIX_AUTH_TOKEN=env.get_value('KARIX_AUTH_TOKEN', default='')
 KARIX_SMS_SENDER_ID=env.get_value('KARIX_SMS_SENDER_ID', default='')
+
+FACEBOOK_APP_SECRET_KEY=env.get_value('FACEBOOK_APP_SECRET_KEY', default='')

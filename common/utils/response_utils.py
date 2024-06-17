@@ -1,3 +1,4 @@
+from django.utils.translation import gettext_lazy as _
 from rest_framework.status import (
     HTTP_200_OK,
     HTTP_400_BAD_REQUEST, HTTP_401_UNAUTHORIZED,
@@ -26,7 +27,7 @@ class ApiResponse:
         response.data = {
             "status_code": HTTP_200_OK,
             "success": True,
-            "message": message,
+            "message": _(message),
             "body": data
         }
         response.status=HTTP_200_OK
@@ -47,10 +48,10 @@ class ApiResponse:
         response.data = {
             "status_code": HTTP_400_BAD_REQUEST,
             "success": False,
-            "message": message,
+            "message": _(message),
             "body": data
         }
-        response.status = HTTP_400_BAD_REQUEST
+        response.status_code = HTTP_400_BAD_REQUEST
         return response
     
     @staticmethod
@@ -69,10 +70,10 @@ class ApiResponse:
         response.data = {
                 "status_code": HTTP_404_NOT_FOUND,
                 "success": False,
-                "message": message,
+                "message": _(message),
                 "body": data
             }
-        response.status = HTTP_404_NOT_FOUND
+        response.status_code = HTTP_404_NOT_FOUND
         
         return response
     
@@ -91,10 +92,10 @@ class ApiResponse:
         response.data = {
             "status_code": HTTP_401_UNAUTHORIZED,
             "success": False,
-            "message": message,
+            "message": _(message),
             "body": data
         }
-        response.status = HTTP_401_UNAUTHORIZED
+        response.status_code = HTTP_401_UNAUTHORIZED
         return response
     
     @staticmethod
@@ -112,10 +113,10 @@ class ApiResponse:
         response.data = {
             "status_code": HTTP_403_FORBIDDEN,
             "success": False,
-            "message": message,
+            "message": _(message),
             "body": data
         }
-        response.status = HTTP_403_FORBIDDEN
+        response.status_code = HTTP_403_FORBIDDEN
         return response
     
     @staticmethod
@@ -133,10 +134,10 @@ class ApiResponse:
         response.data = {
             "status_code": HTTP_403_FORBIDDEN,
             "success": False,
-            "message": message,
+            "message": _(message),
             "body": {"details": data} if data else {"details": "The user has been blocked due to multiple failed login attempts."}
         }
-        response.status = HTTP_403_FORBIDDEN
+        response.status_code = HTTP_403_FORBIDDEN
         return response
     
     @staticmethod
@@ -154,10 +155,10 @@ class ApiResponse:
         response.data = {
             "status_code": HTTP_429_TOO_MANY_REQUESTS,
             "success": False,
-            "message": message,
+            "message": _(message),
             "body": data
         }
-        response.status = HTTP_429_TOO_MANY_REQUESTS
+        response.status_code = HTTP_429_TOO_MANY_REQUESTS
         return response
     
     @staticmethod
@@ -175,10 +176,10 @@ class ApiResponse:
         response.data = {
             "status_code": HTTP_500_INTERNAL_SERVER_ERROR,
             "success": False,
-            "message": message,
+            "message": _(message),
             "body": data
         }
-        response.status = HTTP_500_INTERNAL_SERVER_ERROR
+        response.status_code = HTTP_500_INTERNAL_SERVER_ERROR
         return response
     
     @staticmethod
@@ -196,10 +197,10 @@ class ApiResponse:
         response.data = {
             "status_code": HTTP_422_UNPROCESSABLE_ENTITY,
             "success": False,
-            "message": message,
+            "message": _(message),
             "body": errors
         }
-        response.status = HTTP_422_UNPROCESSABLE_ENTITY
+        response.status_code = HTTP_422_UNPROCESSABLE_ENTITY
         return response
     
     @staticmethod
@@ -217,8 +218,8 @@ class ApiResponse:
         response.data = {
             "status_code": HTTP_400_BAD_REQUEST,
             "success": False,
-            "message": message,
+            "message": _(message),
             "body": {"required_fields": data} if data else {}
         }
-        response.status = HTTP_400_BAD_REQUEST
+        response.status_code = HTTP_400_BAD_REQUEST
         return response

@@ -1,6 +1,6 @@
 from django.apps import AppConfig
 
 
-class LegalPagesConfig(AppConfig):
+class UserConfig(AppConfig):
     default_auto_field = 'django.db.models.BigAutoField'
-    name = 'apps.legal_pages'
+    name = 'apps.user_app'

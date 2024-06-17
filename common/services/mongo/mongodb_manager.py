@@ -37,9 +37,9 @@ class MongoDBServiceManager:
 
         return result.inserted_id if insert_many == False else "OK"
 
-    def read_document(self, collection_name, query):
+    def read_document(self, collection_name, query, projection=None):
         collection = self.db[collection_name]
-        document = collection.find_one(query)
+        document = collection.find_one(query, projection)
         return document
 
     def update_document(self, collection_name, query, update_data):

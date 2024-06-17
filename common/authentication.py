@@ -1,5 +1,4 @@
 import time
-
 import jwt
 
 from django.conf import settings
@@ -9,12 +8,12 @@ from rest_framework.authentication import (TokenAuthentication, BaseAuthenticati
 
 from jwt.exceptions import DecodeError
 from common.services.vault import VaultServiceManager
+
+from common.decorators import log_and_time
 import time
 
 import logging
 logger = logging.getLogger(__name__)
-
-# logger.setLevel(logging.DEBUG)
 
 # formatter = logging.Formatter('%(asctime)s - %(name)s - %(levelname)s - %(message)s')
 
@@ -24,22 +23,6 @@ logger = logging.getLogger(__name__)
 # console_handler.setFormatter(formatter)
 # logger.addHandler(console_handler)
 
-
-# import time
-
-# def log_and_time(func):
-#     def wrapper(*args, **kwargs):
-#         start_time = time.time()
-#         logger.debug(f"Start {func.__name__}")
-#         result = func(*args, **kwargs)
-#         end_time = time.time()
-#         elapsed_time = end_time - start_time
-#         logger.debug(f"End {func.__name__}, Time taken: {elapsed_time} seconds")
-#         return result
-#     return wrapper
-
-
-# @log_and_time
 class CustomTokenAuthentication(TokenAuthentication):
     """
     Simple token based authentication.
@@ -53,6 +36,7 @@ class CustomTokenAuthentication(TokenAuthentication):
         self.invalid_token_str = "Invalid token"
         self.token_expired_str = "Token expired"
 
+    @log_and_time
     def extract_jwt_payload(self, token, public_key=settings.RSA_PUBLIC_KEY):
         """
         Extract the payload from a JWT token.
@@ -80,6 +64,7 @@ class CustomTokenAuthentication(TokenAuthentication):
         
         return (payload["token_key"], payload["path"])
 
+    @log_and_time
     def validate_existing_token(self, vault_client, key, anon_flag, admin_flag=False):
         if anon_flag:
             bucket_path = f"{self.vault_obj.VAULT_ANON_USER_TOKEN_BUCKET_PATH}/{key}"
@@ -97,12 +82,14 @@ class CustomTokenAuthentication(TokenAuthentication):
 
         return read_secret_result
 
+    @log_and_time
     def get_vault_access_client(self):
         vault_client = self.vault_obj.VAULT_APP_CLIENT
         if vault_client.is_authenticated():
             return vault_client
         return None
 
+    @log_and_time
     def determine_key_token_type(self, key, path):
         anon_flag = False
 
@@ -119,12 +106,14 @@ class CustomTokenAuthentication(TokenAuthentication):
 
         return (anon_flag, admin_flag)
 
+    @log_and_time
     def lookup_and_verify_vault(self, key, anon_flag, admin_flag=False):
         vault_client = self.get_vault_access_client()
         valid = self.validate_existing_token(vault_client, key, anon_flag, admin_flag)
 
         return valid
 
+    @log_and_time
     def authenticate(self, request):
         start_time = time.time()
         logger.info(f"--- START authenticate method AT : {start_time}")
@@ -154,8 +143,12 @@ class CustomTokenAuthentication(TokenAuthentication):
                 'Invalid token header. Token string should not contain invalid characters.')
         
         res_authenticate_credentials = self.authenticate_credentials(request, token_key)
+        end_time = time.time()
+        logger.info(f"--- END authenticate method AT : {end_time}")
+        logger.info(f"--- authenticate method took time : {end_time - start_time}")
         return res_authenticate_credentials
 
+    @log_and_time
     def authenticate_credentials(self, request, token_key):
         key, path = self.extract_jwt_payload(token_key)
         anon_flag, admin_flag = self.determine_key_token_type(key, path)

@@ -2,6 +2,10 @@ from rest_framework import serializers
 from common.utils import DEVICE_TYPE_CHOICE_LIST, LANGUAGE_CODE_CHOICE_LIST, LOGIN_TYPE_CHOICE_LIST
 
 
+class UserLanguageInputSerializer(serializers.Serializer):
+    language = serializers.ChoiceField(choices=LANGUAGE_CODE_CHOICE_LIST, default="en")
+
+
 class UserDeviceInformationSerializer(serializers.Serializer):
     user_device_token = serializers.CharField(required=False)
     platform_type = serializers.CharField(required=False)
@@ -45,5 +49,14 @@ class UpdateUserProfileSerializer(serializers.Serializer):
     mobile_number = serializers.CharField(required=False)
     email = serializers.CharField(required=False)
     language = serializers.CharField(required=False)
+
+    
+class EmailUpdateSerializer(serializers.Serializer):
+    email = serializers.CharField(required=True)
+    
+
+class VerifyEmailOTPSerializer(serializers.Serializer):
+    otp = serializers.CharField(required=True)
+    otp_token = serializers.CharField(required=True)
     
 

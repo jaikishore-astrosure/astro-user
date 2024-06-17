@@ -1,6 +1,12 @@
 import sys
 import os
 from datetime import datetime, timezone, timedelta
+from django.conf import settings
+
+from icecream import ic as pretty_print
+
+from common.utils.language_utils import LanguageApiClient 
+from common.services.memcache import CacheServiceManager
 
 import logging
 logger = logging.getLogger(__name__)
@@ -23,7 +29,7 @@ def get_traceback_str(e):
     fname = os.path.basename(exc_tb.tb_frame.f_code.co_filename)
 
     # Log the detailed exception information
-    logger.info(
+    logger_error = (
         "\n" + "*" * 50 +
         f"\nException: {str(e)}" +
         f"\nException type: {exc_type.__name__}" +
@@ -31,6 +37,8 @@ def get_traceback_str(e):
         f"\nLine number: {exc_tb.tb_lineno}" +
         "\n" + "*" * 50
     )
+    logger.error(logger_error)
+    pretty_print(logger_error)
 
 
 def get_custom_utc_datetime():
@@ -41,7 +49,7 @@ def get_custom_utc_datetime():
         str: The current UTC time formatted as an ISO 8601 string.
     """
     # Get the current UTC time with timezone info
-    current_utc_time = datetime.now(timezone.utc)
+    current_utc_time = datetime.now(timezone.now())
 
     # Format the datetime as an ISO 8601 string without timezone offset
     formatted_datetime = current_utc_time.strftime('%Y-%m-%dT%H:%M:%S%z')
@@ -82,12 +90,80 @@ def mask_email(email):
     masked_local = local[0] + '*****' + local[-1]
     return masked_local + '@' + domain
 
-# masked_email = mask_email('ankit@gmail.in')
-# # Output: a****t@gmail.in
 
 def mask_mobile(mobile):
     return mobile[:2] + '*****' + mobile[-3:]
 
-# masked_mobile = mask_mobile('12345679890')
-# # Output: 12*****890
 
+def get_language_config(language=None):
+    """
+    Retrieve the language configuration for the specified language.
+    
+    This function attempts to get the language configuration from the cache.
+    If the configuration is not found in the cache, it fetches the configuration
+    from an external API, stores it in the cache, and then returns it.
+    
+    Args:
+        language (str): The language code for which to retrieve the configuration. Defaults to 'en'.
+    
+    Returns:
+        dict: The language configuration.
+    
+    Raises:
+        Exception: If there is an error fetching the language configuration from the API.
+    """
+    try:
+        cache_key = f"{settings.LANGUAGE_TRANSLATION_CACHE_KEY}_{language if language else 'en'}"
+        
+        cache_service_manager = CacheServiceManager()
+        language_config = cache_service_manager.get_cache(key=cache_key)
+        
+        if not language_config:
+            logging.info("Fetching language config.")
+            language_api = "{api_url}?language={language_code}".format(api_url=settings.LANGUAGE_TRANSLATION_ENDPOINT_URL, language_code=language)
+            
+            language_api_client = LanguageApiClient()
+            response, success = language_api_client.get(endpoint=language_api)
+            
+            if success and response.get('status_code') == 200:
+                language_config = response.get('body', {})
+                cache_service_manager.set_cache(key=cache_key, value=language_config)
+            else:
+                logging.error(f"Failed to fetch language config: {response}")
+                return None
+                
+        return language_config
+    
+    except Exception as e:
+        logging.error(f"Error retrieving language config for language '{language}': {str(e)}")
+        return None
+
+
+def get_languages():
+    try:
+        language_list_cache_key = settings.LANGUAGE_LIST_CACHE_KEY
+        
+        cache_service_manager = CacheServiceManager()
+        
+        language_list = cache_service_manager.get_cache(key=language_list_cache_key)
+        
+        if not language_list:
+            logging.info("Fetching language config.")
+            language_api = settings.LANGUAGE_LIST_ENDPOINT_URL
+            
+            language_api_client = LanguageApiClient()
+            response, success = language_api_client.get(endpoint=language_api)
+            
+            if success and response.get('status_code') == 200:
+                language_list = response.get('body', {})
+                cache_service_manager.set_cache(key=language_list_cache_key, value=language_list)
+            else:
+                logging.error(f"Failed to fetch language : {response}")
+                return None
+                
+        return language_list
+    
+    except Exception as e:
+        logging.error(f"Error retrieving language list : {str(e)}")
+        return None
+    

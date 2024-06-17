@@ -44,9 +44,10 @@ INSTALLED_APPS = [
     'django_ses',
     
     #? CUSTOM APP
+    'apps.core',
     'apps.version',
-    'apps.user',
-    'apps.legal_pages',
+    'apps.user_app',
+    'apps.legal_pages_app',
     
 ]
 
@@ -63,7 +64,7 @@ MIDDLEWARE = [
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
     
     # CUSTOM MIDDLEWARES:
-    'common.middleware.custom_middlewares.LoggingMiddleware',
+    'common.middleware.LoggingMiddleware',
 ]
 
 ROOT_URLCONF = 'astro_user_service.urls'
@@ -88,13 +89,13 @@ WSGI_APPLICATION = 'astro_user_service.wsgi.application'
 ASGI_APPLICATION = 'astro_user_service.asgi.application'
 
 # Database
-# https://docs.djangoproject.com/en/5.0/ref/settings/#databases
-DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
-    },
-}
+# # https://docs.djangoproject.com/en/5.0/ref/settings/#databases
+# DATABASES = {
+#     'default': {
+#         'ENGINE': 'django.db.backends.sqlite3',
+#         'NAME': BASE_DIR / 'db.sqlite3',
+#     },
+# }
 
 # Password validation
 # https://docs.djangoproject.com/en/5.0/ref/settings/#auth-password-validators
@@ -173,8 +174,8 @@ REST_FRAMEWORK = {
 }
 
 SPECTACULAR_SETTINGS = {
-    'TITLE': 'AstroKure Project API Specs',
-    'DESCRIPTION': 'This API specification outlines the endpoints and functionality of the AstroKure Project API, which is designed for astrology-related functionalities.',
+    'TITLE': 'Astrokure User Service API Specs',
+    'DESCRIPTION': 'This API specification outlines the endpoints and functionality of the Astrokure user Service API, which is designed for astrology-related functionalities.',
     'VERSION': 'v1',
     'SERVE_INCLUDE_SCHEMA': True,
     # OTHER SETTINGS

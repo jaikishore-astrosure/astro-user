@@ -1,36 +1,31 @@
+from django.utils.translation import gettext as _
 from datetime import datetime
 from django.utils import timezone
 from rest_framework.views import APIView
 from drf_spectacular.utils import extend_schema
 from rest_framework.response import Response
-from rest_framework.permissions import IsAuthenticated
-from rest_framework.status import (HTTP_200_OK, HTTP_201_CREATED,
-                                   HTTP_400_BAD_REQUEST, HTTP_401_UNAUTHORIZED,
-                                   HTTP_403_FORBIDDEN, HTTP_404_NOT_FOUND,
-                                   HTTP_423_LOCKED)
 
-from api.v1.user import serializers
-from api.v1.user.utils import (prepare_jwt_data_handler, create_jwt_token,
+from api.v1.user_app import serializers
+from api.v1.user_app.utils import (prepare_jwt_data_handler, create_jwt_token,
                                extract_token, extract_jwt_payload,
                                dict_to_base64, base64_to_dict,
-                               authenticate, send_otp_over_mail, send_otp_over_sms)
+                               authenticate, send_otp_over_mail, send_otp_over_sms, send_welcome_mail, send_verification_otp_mail)
 
-from api.v1.user.mongo_utils import (save_or_get_user_device_token, 
-                                     check_user_exists, create_user, create_user_profile, fetch_user_profile)
+from common.utils.mongo_utils import (save_or_get_user_device_token, 
+                                     check_user_exists, create_user, update_user, create_user_profile, fetch_user_profile)
 
 from common.services import (VaultServiceManager, MongoDBServiceManager, SocialLoginServiceManager)
 
-from common import (CustomTokenAuthentication, OneFactorAuthentication, 
-                    GuestAuthentication, QueryParamTokenAuthenticator, 
-                    AnonymousPermission, UserPermission, ValidationHelper)
+from common import (CustomTokenAuthentication, OneFactorAuthentication, UserPermission, ValidationHelper)
+from rest_framework.permissions import AllowAny
 
 from config import Constants, MongoDBDocuments
 from common.utils import (get_traceback_str, get_custom_utc_datetime, 
-                          get_expiry_timestamp, mask_email, mask_mobile, ApiResponse, CookieService)
+                          get_expiry_timestamp, mask_email, mask_mobile, 
+                          ApiResponse, CookieService, get_language_config)
 
 from bson import ObjectId
-import re
-import time
+from icecream import ic as pretty_print
 
 import logging
 logger = logging.getLogger(__name__)
@@ -39,49 +34,29 @@ logger = logging.getLogger(__name__)
 
 
 class UserLoginView(APIView):
-    authentication_classes = [] #GuestAuthentication
-    permission_classes = [] #AnonymousPermission
+    authentication_classes = []
+    permission_classes = [AllowAny]
     serializer_class = serializers.UserLoginSerializer
 
-        
-    # def validate_pattern(self, data_string, data_type):
-    #     if data_type == "mobile":
-    #         # Mobile number validation for Saudi Arabian numbers without ISD code
-    #         mobile_pattern = r'^[\d]+$'
-    #         if re.match(mobile_pattern, data_string):
-    #             return True
-    #         else:
-    #             return False
-    #     elif data_type == "email":
-    #         # General email validation
-    #         email_pattern = r'^[\w\.-]+@[\w\.-]+$'
-    #         if re.match(email_pattern, data_string):
-    #             return True
-    #         else:
-    #             return False
-    #     else:
-    #         # Handle unsupported data types
-    #         return False
-    
     def fetch_required_fields(self, payload):
         # Determine required fields based on is_social_login and login_type
         required_fields = []
         if payload.get("is_social_login"):
             required_fields = [
                 "user_device_token", "platform_type", "device_type", 
-                "language", "is_social_login", "login_type", "access_token"
+                "default_language", "is_social_login", "login_type", "access_token"
             ]
         else:
             login_type = payload.get("login_type")
             if login_type:
                 if login_type == "email":
                     required_fields = [
-                        "platform_type", "device_type", "language", 
+                        "platform_type", "device_type", "default_language", 
                         "email"
                     ]
                 elif login_type == "mobile_number":
                     required_fields = [
-                        "platform_type", "device_type", "language", 
+                        "platform_type", "device_type", "default_language", 
                         "country_code", 
                         "mobile_number"
                     ]
@@ -91,7 +66,7 @@ class UserLoginView(APIView):
                     ]
             else:
                 required_fields = [
-                    "platform_type", "device_type", "language", 
+                    "platform_type", "device_type", "default_language", 
                     "is_social_login", "login_type"
                 ]
                 
@@ -132,34 +107,35 @@ class UserLoginView(APIView):
         if missing_fields:
             return ApiResponse.error(
                 response=response, 
-                errors={'missing_fields': missing_fields}, 
+                data={'missing_fields': missing_fields}, 
                 message="Missing required fields"
             )
         
-        # user_email_id = payload["email"]
         login_type = payload.get("login_type")
+        default_language = payload.get("default_language", "en")
         
-        language = payload.get("language")
-        
-        if not ValidationHelper.validate_language(language):
-            return Response({
-                    'success': False,
-                    'message': "Unsupported language"
-                }, status=HTTP_400_BAD_REQUEST)
+        if not ValidationHelper.validate_language(default_language):
+            return ApiResponse.error(
+                response=response, 
+                data={'message': 'Unsupported language. please choose a valid language.'},
+                message='Unsupported language.'
+            )
         
         admin_flag = payload.get("user_type") == "admin"
 
         if payload.get("login_type") == "mobile_number" and payload.get("mobile_number") and not ValidationHelper.validate_mobile_number(payload.get("mobile_number")):
-            return Response({
-                'success': False,
-                'message': "Invalid Mobile No."
-            }, status=HTTP_400_BAD_REQUEST)
+            return ApiResponse.error(
+                response=response, 
+                data={'message': 'Invalid Mobile No. please enter a valid mobile number.'},
+                message='Invalid Mobile No.'
+            )
     
         if payload.get("login_type") == "email" and payload.get("email") and not ValidationHelper.validate_email(payload.get("email")):
-            return Response({
-                'success': False,
-                'message': "Invalid Email ID"
-            }, status=HTTP_400_BAD_REQUEST)
+            return ApiResponse.error(
+                response=response, 
+                data={'message': 'Invalid Email ID. please enter a valid Email ID.'},
+                message='Invalid Email ID.'
+            )
 
         registration_required = True
         target_cred = self.get_target_credentials(payload)
@@ -168,7 +144,6 @@ class UserLoginView(APIView):
         mobile_number = payload.get("mobile_number")
         
         print('target_cred: ', target_cred)
-        # raw_password = payload.get("password", None)
 
         if payload.get("is_social_login"):
             provider = payload.get("login_type")
@@ -177,15 +152,19 @@ class UserLoginView(APIView):
             social_login_result = SocialLoginServiceManager.verify_token(provider, access_token)
             print('social_login_result: ', social_login_result)
             
-            if social_login_result.get("success"):
+            if not social_login_result.get("success"):
+                return ApiResponse.auth_failed(
+                    response=response, 
+                    data={'message': social_login_result.get("message")}
+                )
+            
+            else:
                 
-                _id = str(social_login_result.get("data").get("id", None))
+                _id = social_login_result.get("data").get("id", None)
                 user_email = social_login_result.get("data").get("email", None)
                 mobile_number = social_login_result.get("data").get("mobile_number", None)
-                first_name = social_login_result.get("data").get("first_name", None)
-                last_name = social_login_result.get("data").get("last_name", None)
                 
-                payload['social_login_id'] = _id
+                payload['social_user_id'] = _id
                 payload['email'] = user_email
                 payload['mobile_number'] = mobile_number
                 
@@ -194,6 +173,17 @@ class UserLoginView(APIView):
         record = check_user_exists(user_email, mobile_number)
 
         print('record: ', record)
+    
+        if record:      
+            user_id = str(record["_id"])
+            projection = {"default_language": 1}
+            
+            user_profile = fetch_user_profile(user_id=user_id, projection=projection)
+            print('user_profile: ', user_profile)
+            
+            default_language = user_profile.get("default_language")
+            
+        language_config = get_language_config(language=default_language)
         
         prepare_jwt_data = None
         token_hash = None
@@ -207,7 +197,7 @@ class UserLoginView(APIView):
             'target_cred': target_cred,
             'is_social_login': payload.get("is_social_login"),
             'login_type': payload.get("login_type"),
-            'social_login_id': payload.get("social_login_id"),
+            'social_user_id': payload.get("social_user_id"),
             'mobile_number': payload.get("mobile_number"),
             'email': payload.get("email"),
             'is_verified': False,
@@ -219,6 +209,7 @@ class UserLoginView(APIView):
             'platform_type': payload.get("platform_type"),
             'device_type': payload.get("device_type"),
             'access_token': payload.get("access_token"),
+            'is_welcome_message_sent': False
         }
         user_payload.update(extra_secret_data)
         
@@ -247,7 +238,7 @@ class UserLoginView(APIView):
                     'longitude': None,
                     'mobile_number': payload.get("mobile_number"),
                     'email': payload.get("email"),
-                    'language': payload.get("language"),
+                    'default_language': default_language,
                     'date_of_join': date_of_join,
                     'is_active': True
                 }
@@ -288,12 +279,20 @@ class UserLoginView(APIView):
                 )
                 
                 if login_type == "email":
-                    success, message = send_otp_over_mail(token_hash=token_hash, email_address=target_cred)
+                    success, message = send_otp_over_mail(token_hash=token_hash, email_address=target_cred, language=default_language)
                 elif login_type == "mobile":
-                    success, message = send_otp_over_sms(token_hash=token_hash, mobile_number=target_cred)
+                    success, message = send_otp_over_sms(token_hash=token_hash, mobile_number=target_cred, language=default_language)
                 
         else:
             user_id = str(record["_id"])
+            
+            projection = {"default_language": 1}
+            
+            user_profile = fetch_user_profile(user_id=user_id, projection=projection)
+            print('user_profile: ', user_profile)
+            
+            default_language = user_profile.get("default_language")
+            
             print('xxxxxxxxxxxxxxxxxxxxx user_id: ', user_id)
             registration_required = False
             login_success, success, token_hash, token_secret_path, expiry, user_blocked, remaining_hour, remaining_minutes = authenticate(user_id=user_id, raw_password=None, admin=admin_flag)
@@ -302,7 +301,7 @@ class UserLoginView(APIView):
             if login_success and success and not user_blocked:
                 
                 if not payload.get("is_social_login") and payload.get("login_type") == "email":
-                    success, message = send_otp_over_mail(token_hash=token_hash, email_address=target_cred)
+                    success, message = send_otp_over_mail(token_hash=token_hash, email_address=target_cred, language=default_language)
                     print('\n\n\n user login success, message: ', success, message)
                     
                 if payload.get("is_social_login"):
@@ -334,15 +333,17 @@ class UserLoginView(APIView):
             # set httpOnly session cookie.
             response = CookieService.create_session_cookie(response=response, key="session-id", value=final_jwt_token, expiry=token_expiry)
             
-            # if payload.get("login_type") == "email":
-            message = "OTP has been sent successfully to {}".format(
-                f"'{mask_email(target_cred)}' email id" if payload.get("login_type") == "email" else
-                    f"'{mask_mobile(target_cred)}' mobile number."
-            )
+            if payload.get("is_social_login"):
+                # message = _("User verified through social login.")
+                message = language_config.get('login_successful_message')
+            else:
+                #  message = _("OTP has been sent successfully to {}").format(
+                #     f"'{mask_email(target_cred)}' email id" if payload.get("login_type") == "email" else
+                #         _(f"'{mask_mobile(target_cred)}' mobile number.")
+                # )
+                 
+                message = language_config.get('otp_email_sent_success_message').format(mask_email(target_cred)) if payload.get("login_type") == "email" else language_config.get('otp_mobile_sent_success_message').format(mask_mobile(target_cred))
 
-            # elif payload.get("login_type") == "mobile_number":
-            #     message = f"OTP has been sent successfully to '{mask_mobile(target_cred)}' mobile number."
-                
             print('message: ', message)
             
             response_data = {
@@ -351,27 +352,37 @@ class UserLoginView(APIView):
                 'token': final_jwt_token,
                 'expiry': token_expiry,
                 "registration_required": registration_required,
-                # "otp_sent_to": target_cred if not payload.get("is_social_login") else None,
-                # "id": target_cred
             }
             
             response = ApiResponse.success(response=response, data=response_data, message=message)
+
+            required_to_sent_welcome_message = False if record and record.get('is_welcome_message_sent') else True
+            
+            if required_to_sent_welcome_message and payload.get("is_social_login") and payload.get("email"):
+                recipient_email = record.get('email') if record else target_cred
+                pretty_print(recipient_email)
+                
+                if record:
+                    user_id = record.get('user_id')
+                    recipient_email = record.get('email')
+                else:
+                    user_id = target_cred
+                    recipient_email = payload.get("email")
+                
+                is_success, message = send_welcome_mail(recipient_email=recipient_email, username='user', language=default_language)
+
+                if is_success:
+                    document = update_user(user_id, payload={'is_welcome_message_sent': True})
+                    pretty_print(document)
             
         if not success and user_blocked and (remaining_hour > 0 or remaining_minutes > 0):
-            
-            if remaining_hour == 0 and remaining_minutes > 0:
-                time_str = f"{remaining_minutes} mins"
-            elif remaining_hour > 0 and remaining_minutes == 0:
-                time_str = f"{remaining_hour} hr"
-            else:
-                time_str = f"{remaining_hour} hr, {remaining_minutes} mins"
 
             response_data = {
                 'otp_block_status': user_blocked,
-                'otp_block_error_message': Constants.OTP_BLOCK_ERROR_MESSAGE_VALUE.format(time_str)
+                'otp_block_error_message': language_config.get('otp_block_error_message').format(remaining_hour, remaining_minutes)
             }
             
-            response = ApiResponse.user_blocked(response=response, data=response_data)
+            response = ApiResponse.user_blocked(response=response, data=response_data, message=language_config.get('user_blocked_message'))
 
         return response
     
@@ -379,6 +390,7 @@ class UserLoginView(APIView):
 class ResendOTPView(APIView):
     authentication_classes = [OneFactorAuthentication]
     permission_classes = [UserPermission]
+    serializer_class = None
 
     @extend_schema(
         tags=["Authentication APIs"],
@@ -390,27 +402,48 @@ class ResendOTPView(APIView):
 
         token = extract_token(request)
         prepare_jwt_data = extract_jwt_payload(token)
-        print('prepare_jwt_data: ', prepare_jwt_data)
+        pretty_print('prepare_jwt_data: ', prepare_jwt_data)
         
         extracted_payload = prepare_jwt_data["payload"]
         extracted_payload = base64_to_dict(extracted_payload)
+        default_language = extracted_payload.get('default_language', 'en')
         
-        print('extracted_payload: ', extracted_payload)
-        record = check_user_exists(extracted_payload.get("email"), extracted_payload.get("mobile_number"), extracted_payload.get("login_type"))
+        pretty_print(extracted_payload)
+        record = check_user_exists(extracted_payload.get("email"), extracted_payload.get("mobile_number"))
+        pretty_print('record: ', record)
+        
+        if not record:
+            user_id = extracted_payload.get("email") or extracted_payload.get("mobile_number") 
+        else:
+            user_id = str(record["_id"])
             
-        user_id = str(record["_id"])
-        print('xxxxxxxxxxxxxxxxxxxxx user_id: ', user_id)
+            projection = {"default_language": 1}
+            
+            user_profile = fetch_user_profile(user_id=user_id, projection=projection)
+            print('user_profile: ', user_profile)
+            
+            default_language = user_profile.get("default_language")
+        
+        language_config = get_language_config(language=default_language)
+            
+        pretty_print('xxxxxxxxxxxxxxxxxxxxx user_id: ', user_id)
         login_success, success, token_hash, token_secret_path, expiry, user_blocked, remaining_hour, remaining_minutes = authenticate(user_id=user_id, raw_password=None, admin=False)
-        print('qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqlogin_success, success, token_hash, token_secret_path, expiry, user_blocked, remaining_hour, remaining_minutes: ', login_success, success, token_hash, token_secret_path, expiry, user_blocked, remaining_hour, remaining_minutes)
+        pretty_print('qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq login_success, success, token_hash, token_secret_path, expiry, user_blocked, remaining_hour, remaining_minutes: ', login_success, success, token_hash, token_secret_path, expiry, user_blocked, remaining_hour, remaining_minutes)
 
         if login_success and success and not user_blocked:
             
             token_expiry = get_expiry_timestamp(expire_in_mins=10)
-            print('pppppppppppppppppppppppppppppppppppppp')
+            pretty_print('pppppppppppppppppppppppppppppppppppppp')
+            
             if extracted_payload.get("login_type") == "email":
-                send_otp_over_mail(token_hash, extracted_payload.get("email"))
+                pretty_print('Sending email notification')
+                send_otp_over_mail(token_hash, extracted_payload.get("email"), language=default_language)
                 
-            print("Asddddwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww")
+            elif extracted_payload.get("login_type") == "mobile_number":
+                pretty_print('Sending sms mobile notification')
+                send_otp_over_sms(token_hash, extracted_payload.get("mobile_number"), language=default_language)
+                
+            pretty_print("Asddddwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww")
             
             prepare_new_jwt_data = prepare_jwt_data_handler(
                 token_hash=prepare_jwt_data["token_key"],
@@ -423,16 +456,18 @@ class ResendOTPView(APIView):
             )
             
             final_jwt_token = create_jwt_token(prepare_new_jwt_data)
+            
+            message = language_config.get('otp_email_sent_success_message').format(mask_email(extracted_payload.get("email"))) if extracted_payload.get("login_type") == "email" else language_config.get('otp_mobile_sent_success_message').format(mask_mobile(extracted_payload.get("mobile")))
 
-            # if payload.get("login_type") == "email":
-            message = "OTP has been sent successfully to {}".format(
-                f"'{mask_email(extracted_payload.get("email"))}' email id" if extracted_payload.get("login_type") == "email" else
-                    f"'{mask_mobile(extracted_payload.get("mobile"))}' mobile number."
-            )
+            # # if payload.get("login_type") == "email":
+            # message = "OTP has been sent successfully to {}".format(
+            #     f"'{mask_email(extracted_payload.get("email"))}' email id" if extracted_payload.get("login_type") == "email" else
+            #         f"'{mask_mobile(extracted_payload.get("mobile"))}' mobile number."
+            # )
             # set httpOnly session cookie.
             response = CookieService.create_session_cookie(response=response, key="session-id", value=final_jwt_token, expiry=token_expiry)
             
-            print("sadddddddddddddddddddddddddddddddddddd")
+            pretty_print("sadddddddddddddddddddddddddddddddddddd")
             
             # response.data = {
             #     'success': True,
@@ -457,17 +492,10 @@ class ResendOTPView(APIView):
             response = ApiResponse.success(response=response, data=response_data, message=message)
         
         if not success and user_blocked and (remaining_hour > 0 or remaining_minutes > 0):
-            
-            if remaining_hour == 0 and remaining_minutes > 0:
-                time_str = f"{remaining_minutes} mins"
-            elif remaining_hour > 0 and remaining_minutes == 0:
-                time_str = f"{remaining_hour} hr"
-            else:
-                time_str = f"{remaining_hour} hr, {remaining_minutes} mins"
 
             response_data = {
                 'otp_block_status': user_blocked,
-                'otp_block_error_message': Constants.OTP_BLOCK_ERROR_MESSAGE_VALUE.format(time_str)
+                'otp_block_error_message': language_config.get('otp_block_error_message').format(remaining_hour, remaining_minutes)
             }
             
             response = ApiResponse.user_blocked(response=response, data=response_data)
@@ -487,6 +515,7 @@ class VerifyOTPView(APIView):
             data = {
                 "status_code": 200 if login_success and success else 401,
                 "success": login_success and success,
+                "message": message,
                 "body": {
                     "id": target_cred,
                     "otp_block_status": user_block_status,
@@ -497,14 +526,12 @@ class VerifyOTPView(APIView):
                 }
             }
             
-            if message:
+            if message and (not login_success or not success):
                 data["body"]["otp_error_message"] = message
                 
             if token:
                 data["body"]["auth_token"] = token
                 
-            data["status_code"] =  200 if login_success and success else 401
-            
             return True, data,
         except Exception as e:
             print('e: ', e)
@@ -550,35 +577,52 @@ class VerifyOTPView(APIView):
         message = None
         final_jwt_token = None
         
+        extracted_payload = prepare_jwt_data["payload"]
+        extracted_payload = base64_to_dict(extracted_payload)
+        print('extracted_payload: ', extracted_payload)
+        
+        default_language = extracted_payload.get("default_language")
+        
+        record = check_user_exists(extracted_payload.get("email"), extracted_payload.get("mobile_number"))
+        
+        if record:      
+            user_id = str(record["_id"])
+            projection = {"default_language": 1}
+            
+            user_profile = fetch_user_profile(user_id=user_id, projection=projection)
+            print('user_profile: ', user_profile)
+            
+            default_language = user_profile.get("default_language")
+            
+        language_config = get_language_config(language=default_language)
+        pretty_print(language_config)
+
         vault_manager_object = VaultServiceManager()
 
-        login_success, success, token_hash, token_secret_path, otp_counter, expiry, user_email, message = vault_manager_object.authenticate_otp(otp=otp, token_hash=token_hash)
-        print('post : login_success, success, token_hash, token_secret_path, otp_counter, expiry, user_email, message: ', login_success, success, token_hash, token_secret_path, otp_counter, expiry, user_email, message)
+        login_success, success, token_hash, token_secret_path, otp_counter, expiry, user_email, message, user_blocked, remaining_hour, remaining_minutes = vault_manager_object.authenticate_otp(otp=otp, token_hash=token_hash)
+        print('post : login_success, success, token_hash, token_secret_path, otp_counter, expiry, user_email, message, user_blocked, remaining_hour, remaining_minutes: ', login_success, success, token_hash, token_secret_path, otp_counter, expiry, user_email, message, user_blocked, remaining_hour, remaining_minutes)
         
         if not login_success and otp_counter > 0:
+
             if otp_counter == 1:
-                message = Constants.OTP_FAILED_ONE
+                message = language_config.get('otp_failed_one_time_message')
             elif otp_counter in [2, 3]:
-                message = Constants.OTP_FAILED_TWO_THREE.format(otp_counter, Constants.OTP_MAX_TRIES)
+                message =  language_config.get('otp_failed_two_three_time_message').format(otp_counter, Constants.OTP_MAX_TRIES)
             elif otp_counter == 4:
-                message = Constants.OTP_FAILED_FOUR.format(otp_counter, Constants.OTP_MAX_TRIES)
+                message = language_config.get('otp_failed_four_time_message').format(otp_counter, Constants.OTP_MAX_TRIES)
             else:  # ATTEMPT 5
                 user_block_status = True
-                message = Constants.OTP_FAILED_BLOCKED.format(otp_counter, Constants.OTP_MAX_TRIES, Constants.USER_BLOCK_TIMER_DURATION_MINUTES)
+                message = language_config.get('otp_block_error_message').format(remaining_hour, remaining_minutes)
         
         elif login_success and success:
-            
-            extracted_payload = prepare_jwt_data["payload"]
-            extracted_payload = base64_to_dict(extracted_payload)
-            print('extracted_payload: ', extracted_payload)
-            
-            record = check_user_exists(extracted_payload.get("email"), extracted_payload.get("mobile_number"))
             
             user_payload = {
                 'user_device_token': extracted_payload.get("user_device_token"),
                 'platform_type': extracted_payload.get("platform_type"),
                 'device_type': extracted_payload.get("device_type"),
                 'access_token': extracted_payload.get("access_token"),
+                'social_user_id': None,
+                'is_welcome_message_sent': False,
                 'is_active': True
             }
             user_payload.update(extracted_payload)
@@ -604,7 +648,7 @@ class VerifyOTPView(APIView):
                     'longitude': None,
                     'mobile_number': extracted_payload.get("mobile_number"),
                     'email': extracted_payload.get("email"),
-                    'language': extracted_payload.get("language"),
+                    'default_language': default_language,
                     'date_of_join': date_of_join,
                     'is_active': True
                 }
@@ -620,9 +664,6 @@ class VerifyOTPView(APIView):
                 
                 print('extracted_payload: ', extracted_payload)
                 extra_secret_data = extracted_payload.copy()
-                # extra_secret_data.pop('_id')
-                # extra_secret_data.pop('created_at')
-                # extra_secret_data.pop('updated_at')
                 
                 print('``````````````````````````` extra_secret_data: ', extra_secret_data)
                 
@@ -644,88 +685,60 @@ class VerifyOTPView(APIView):
 
             final_jwt_token = create_jwt_token(prepare_new_jwt_data)
 
-            # # set httpOnly session cookie.
-            # response.set_cookie(key="session-id", value=final_jwt_token,
-            #     expires=datetime.datetime.fromtimestamp(int(prepare_jwt_data["expiry"])), path='/', domain='localhost',
-            #     secure=False, httponly=True, samesite='lax'
-            # )
-            
-            CookieService.create_session_cookie(response=response, key="session-id", value=final_jwt_token, expiry=expiry)
-
-            # response.data = {
-            #     'success': True,
-            #     'token': final_jwt_token,
-            #     'expiry': expiry,
-            #     "registration_required": False,
-            #     "otp_sent_to": None,
-            #     "message": "",
-            #     "id": target_cred,
-            # }
+            response = CookieService.create_session_cookie(response=response, key="session-id", value=final_jwt_token, expiry=expiry)
 
             # Save device token to send notification
             if payload.get("user_device_token"):
-                save_or_get_user_device_token(extracted_payload.get("user_device_token"), target_cred, "user", extracted_payload.get("platform_type"),  extracted_payload.get("device_type"), extracted_payload.get("language", "ar"))
-        
+                save_or_get_user_device_token(payload.get("user_device_token"), target_cred, "user", extracted_payload.get("platform_type"),  extracted_payload.get("device_type"))
+
+            required_to_sent_welcome_message = False if record and record.get('is_welcome_message_sent') else True
+            
+            if required_to_sent_welcome_message and not extracted_payload.get("is_social_login") and extracted_payload.get('login_type') == 'email' and extracted_payload.get("email"):
+                
+                if record:
+                    user_id = str(record.get('_id'))
+                    recipient_email = record.get('email')
+                else:
+                    user_id = target_cred
+                    recipient_email = extracted_payload.get("email")
+                
+                is_success, _ = send_welcome_mail(recipient_email=recipient_email, username='user', language=default_language)
+                print('is_success, message: ', is_success, _)
+                
+                print('user_id: ', user_id)
+                if is_success:
+                    document = update_user(user_id, payload={'is_welcome_message_sent': True})
+                    pretty_print(document)
+                    
         if message == 'OTP is expired':
             login_success, expiry, final_jwt_token = False, None, None
         
-        success, response_data =  self._get_response_data(target_cred, login_success, success, otp_counter, user_block_status, expiry, message, final_jwt_token)
-        print('response: ', response)
+        response_data = {
+            "id": target_cred,
+            "otp_block_status": user_block_status,
+            "otp_counter": otp_counter,
+            "otp_max_tries": Constants.OTP_MAX_TRIES,
+        }
         
-        response.data = response_data
+        print('message: ', message)
+        if login_success and success and final_jwt_token:
+            print('IF.............................................')
+            
+            response_data["auth_token"] = final_jwt_token
+            response_data['expiry'] = expiry
+            response_data["registration_required"] = False
+            if not message:
+                message = language_config.get('login_successful_message')
+            response = ApiResponse.success(response=response, data=response_data, message=message)
+        else:
+            print('ELSE.............................................')
+            response_data["otp_error_message"] = message
+            print('response_data: ', response_data)
+            message = language_config.get('otp_verification_failed_message')
+            print('message: ', message)
+            response = ApiResponse.auth_failed(response=response, data=response_data, message=message)
+            
         
-        # if otp == "121212":
-        #     extracted_payload = prepare_jwt_data["token_key"]
-        #     extracted_payload = base64_to_dict(extracted_payload)
-        #     new_user_id = str(create_user(extracted_payload))
-        #     success, token_hash, token_secret_path, expiry = vault_manager_object.save_token_to_vault(pretoken=None, user_id=new_user_id, raw_password=None, admin=False)
-        #     if success:
-        #         target_cred = new_user_id
-        #         jwt_type = "2f"
-        #         prepare_new_jwt_data = prepare_jwt_data_handler(
-        #             token_hash=token_hash,
-        #             token_secret_path=token_secret_path,
-        #             expiry=expiry,
-        #             jwt_type=jwt_type,
-        #             registration_required=False,
-        #             idx=target_cred
-        #         )
-
-        #         final_jwt_token = create_jwt_token(prepare_new_jwt_data)
-
-        #         # set httpOnly session cookie.
-        #         response.set_cookie(key="session-id", value=final_jwt_token,
-        #             expires=datetime.datetime.fromtimestamp(int(prepare_jwt_data["expiry"])), path='/', domain='localhost',
-        #             secure=False, httponly=True, samesite='lax'
-        #         )
-
-        #         response.data = {
-        #             'success': True,
-        #             'token': final_jwt_token,
-        #             'expiry': expiry,
-        #             "registration_required": False,
-        #             "otp_sent_to": None,
-        #             "message": "",
-        #             "id": target_cred,
-        #         }
-
-        #         # Save device token to send notification
-        #         if payload.get("user_device_token"):
-        #             save_or_get_user_device_token(payload.get("user_device_token"), target_cred, "user", payload.get("platform_type"),  payload.get("device_type"), payload.get("language", "ar"))
-
-        # else:
-        #     response.data = {
-        #         'success': False,
-        #         'token': None,
-        #         'expiry': None,
-        #         "registration_required": False,
-        #         "otp_sent_to": None,
-        #         "message": "Invalid OTP",
-        #         "id": target_cred,
-        #     }
-
-        #     response.status_code = 400
-
         return response
     
 
@@ -738,9 +751,17 @@ class UserProfileRetrieveUpdateView(APIView):
         tags=["User Profile"],
         description='Retrieve user profile information.',
         summary="Get User Profile",
+        parameters=[serializers.UserLanguageInputSerializer]
     )
-    def get(self, request, user_id):
+    def get(self, request, *arg, **kwargs):
         response = Response()
+        
+        token = extract_token(request=request)
+        extracted_payload = extract_jwt_payload(token=token)
+        print('extracted_payload: ', extracted_payload)
+        
+        user_id = request.user.get('id')
+        print('user_id: ', user_id)
         
         if not ValidationHelper.validate_object_id(object_id=user_id):
             return ApiResponse.error(response, data={"error": f"Invalid user ID : {user_id}"}, message="Invalid user ID")
@@ -756,39 +777,20 @@ class UserProfileRetrieveUpdateView(APIView):
         tags=["User Profile"],
         description='Update user profile information.',
         summary="Update User Profile",
-        responses={ 
-            200: {
-                "status_code": 200,
-                "success": True,
-                "message": "Profile updated successfully",
-                "body": {
-                    "user_id": "6666bad8268260790ab076fd",
-                    "full_name": "Ankit Vaghani",
-                    "gender": None,
-                    "date_of_birth": None,
-                    "birth_time": None,
-                    "birth_place": None,
-                    "latitude": None,
-                    "longitude": None,
-                    "mobile_number": None,
-                    "email": "astrokurelogin@keuro.life",
-                    "language": "en",
-                    "date_of_join": "June 10, 2024",
-                    "is_active": True,
-                    "extra_field": "Not required"
-                }
-            }
-        }
     )
-    def patch(self, request, user_id):
+    def patch(self, request):
         response = Response()
         
-        if not ValidationHelper.validate_object_id(object_id=user_id):
-            return ApiResponse.error(response, data={"error": f"Invalid user ID : {user_id}"}, message="Invalid user ID")
+        user_id = request.user.get('id')
+        
+        if not user_id:
+            return ApiResponse.auth_failed(response, data={"error": "You are not authorized to perform this operation."}, message="Permission denied.")
 
         update_data = request.data
-        print('update_data: ', update_data)
-
+        
+        if update_data.get('email'):
+            update_data.pop('email')
+            
         mongodb_service_manager_object = MongoDBServiceManager()
         user_profiles_collection = MongoDBDocuments.USER_PROFILE_COLLECTION
         
@@ -806,6 +808,166 @@ class UserProfileRetrieveUpdateView(APIView):
         
         return ApiResponse.success(response=response, data=profile, message="Profile updated successfully")
     
+
+class EmailUpdateView(APIView):
+    authentication_classes = [CustomTokenAuthentication]
+    permission_classes = [UserPermission]
+    serializer_class = serializers.EmailUpdateSerializer
+    
+    @extend_schema(
+        tags=["Authentication APIs"],
+        description='',
+        summary='',
+    )
+    def post(self, request):
+        response = Response()
+        
+        user_id = request.user.get('id', None)
+    
+        if not user_id:
+            return ApiResponse.auth_failed(response, data={"error": "You are not authorized to perform this operation."}, message="Permission denied.")
+
+        user_email = request.data.get('email', None)
+        
+        if not user_email:
+            return ApiResponse.error(response=response, data={"error": "Email is required"}, message="Email is required")
+        
+        if not ValidationHelper.validate_email(email=user_email):
+            return ApiResponse.error(response=response, data={"error": f"Invalid email : {user_email}"}, message="Invalid email")
+        
+        token = extract_token(request=request)
+        extracted_payload = extract_jwt_payload(token=token)
+        print('extracted_payload: ', extracted_payload)
+        
+        token_hash = extracted_payload.get('token_key')
+        print('token_hash: ', token_hash)
+        
+        projection = {"default_language": 1}
+        
+        user_profile = fetch_user_profile(user_id=user_id, projection=projection)
+        print('user_profile: ', user_profile)
+        
+        default_language = user_profile.get("default_language")
+        
+        language_config = get_language_config(language=default_language)
+        pretty_print(language_config)
+    
+        status = send_verification_otp_mail(recipient_email=user_email, token_hash=token_hash, language=default_language)
+        print('status: ', status)
+
+        if not status:
+            return ApiResponse.not_found(response=response, data={"error": "User profile not found."}, message="User profile not found")
+        
+        input_dict = {'email': user_email, 'iat': int(datetime.now().timestamp()), 'expiry': get_expiry_timestamp(expire_in_mins=5)}
+        print('input_dict: ', input_dict)
+        
+        otp_token = dict_to_base64(input_dict=input_dict)
+        print('otp_token: ', otp_token)
+        
+        message = language_config.get('verification_mail_sent_successfully_message')
+        
+        return ApiResponse.success(response=response, data={'otp_token': otp_token}, message=message)
+    
+
+class VerifyEmailOTPView(APIView):
+    authentication_classes = [CustomTokenAuthentication]
+    permission_classes = [UserPermission]
+    serializer_class = serializers.VerifyEmailOTPSerializer
+
+    @extend_schema(
+        tags=["Authentication APIs"],
+        description='Verify OTP for email update.',
+        summary="Verify Email OTP",
+    )
+    def post(self, request):
+        response = Response()
+        error_msg = 'Invalid OTP'
+        user_input = request.data
+        
+        token = extract_token(request=request)
+        extracted_payload = extract_jwt_payload(token=token)
+        print('extracted_payload: ', extracted_payload)
+        
+        user_id = request.user.get('id')
+        print('user_id: ', user_id)
+        
+        if not user_id:
+            return ApiResponse.auth_failed(response, data={"error": "You are not authorized to perform this operation."}, message="Permission denied.")
+
+        missing_required_field = ValidationHelper.validate_required_fields(user_input=user_input, required_fields=['otp', 'otp_token'])
+        
+        if missing_required_field:
+            return ApiResponse.error(response, data={"error": f"Missing required field : {missing_required_field}"}, message="Missing required field")
+        
+        email_otp = request.data.get('otp', None)
+        otp_token = request.data.get('otp_token', None)
+        
+        if not email_otp:
+            return ApiResponse.error(response, data={"error": error_msg}, message=error_msg)
+        
+        if not otp_token:
+            return ApiResponse.error(response, data={"error": error_msg}, message=error_msg)
+        
+        user_data = base64_to_dict(base64_str=otp_token)
+        
+        expiry = user_data.get('expiry', None)
+        iat = user_data.get('iat', None)
+        
+        if not expiry:
+            return ApiResponse.error(response, data={"error": error_msg}, message=error_msg)
+        
+        email = user_data.get('email', None)
+        
+        if not ValidationHelper.validate_email(email=email):
+            return ApiResponse.error(response=response, data={"error": f"Invalid email : {email}"}, message="Invalid email")
+
+        current_timestamp = int(round(timezone.now().timestamp()))
+        if current_timestamp > expiry and (current_timestamp - iat)  > 300:  # OTP valid for 5 minutes
+            return ApiResponse.error(response, data={"error": "Entered OTP is expired"}, message="OTP is expired")
+
+        token = extract_token(request=request)
+        extracted_payload = extract_jwt_payload(token=token)
+        print('extracted_payload: ', extracted_payload)
+        
+        token_hash = extracted_payload.get('token_key')
+        print('token_hash: ', token_hash)
+        
+        projection = {"default_language": 1}
+        
+        user_profile = fetch_user_profile(user_id=user_id, projection=projection)
+        print('user_profile: ', user_profile)
+        
+        default_language = user_profile.get("default_language")
+        
+        language_config = get_language_config(language=default_language)
+        pretty_print(language_config)
+        
+        vault_manager_object = VaultServiceManager()
+
+        login_success, success, token_hash, token_secret_path, otp_counter, expiry, user_email, message, user_blocked, remaining_hour, remaining_minutes = vault_manager_object.authenticate_otp(otp=email_otp, token_hash=token_hash)
+        print('post : login_success, success, token_hash, token_secret_path, otp_counter, expiry, user_email, message, user_blocked, remaining_hour, remaining_minutes: ', login_success, success, token_hash, token_secret_path, otp_counter, expiry, user_email, message, user_blocked, remaining_hour, remaining_minutes)
+        
+        if login_success and success:
+            
+            # Update the user's email in the database
+            mongodb_service_manager_object = MongoDBServiceManager()
+            user_profiles_collection = MongoDBDocuments.USER_PROFILE_COLLECTION
+            result = mongodb_service_manager_object.update_document(
+                collection_name=user_profiles_collection,
+                query={"user_id": user_id},
+                update_data={"email": email}
+            )
+
+            if not result:
+                return ApiResponse.not_found(response=response, data={"error": f"User profile not found for user ID : {user_id}"}, message="User profile not found")
+        
+            profile = fetch_user_profile(user_id=user_id, remove_unnecessary_fields=True)
+            
+            message = language_config.get('email_updated_successfully_message')
+            
+            return ApiResponse.success(response=response, data=profile, message=message)
+        else:
+            return ApiResponse.error(response=response, data={'error': 'Invalid OTP entered.'}, message="Invalid OTP.")
 
 
         

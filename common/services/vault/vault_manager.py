@@ -11,7 +11,7 @@ from django.core.signing import Signer
 import requests as R
 from config.constants import Constants, MongoDBDocuments
 from common.services import MongoDBServiceManager
-from icecream import ic
+from icecream import ic as pretty_print
 
 import logging
 logger = logging.getLogger(__name__)
@@ -107,10 +107,11 @@ class VaultServiceManager:
                 collection_name = MongoDBDocuments.CONFIGURATIONS_COLLECTION
                 query = {"_id": MongoDBDocuments.VAULT_TOKEN_EXPIRY_ID}
                 result = mongodb_manager.read_document(collection_name, query=query)
+                print('result: ', result)
                 VAULT_TOKEN_EXPIRY = result['VAULT_TOKEN_EXPIRY']
 
             except Exception as e:
-                print("Exception : CONFIGURATION DOCUMENT NOT FOUND")
+                print("Exception : CONFIGURATION DOCUMENT NOT FOUND :", str(e))
                 VAULT_TOKEN_EXPIRY = Constants.VAULT_TOKEN_EXPIRY_ADVANCE_TIME
             finally:
                 mongodb_manager.disconnect()
@@ -481,7 +482,14 @@ class VaultServiceManager:
         if "raw_password" in new_data:
             new_data["hash_password"] = self.make_password(new_data.pop("raw_password"))
 
-        secret_data = {**old_data, **new_data}
+        # secret_data = {**old_data, **new_data}
+        print('old_data: ', old_data)
+        print('new_data: ', new_data)
+        # print('1111 secret_data: ', secret_data)
+        
+        secret_data = old_data.copy()
+        secret_data.update(new_data)
+        print('2222 secret_data: ', secret_data)
 
         target_headers = {
             "X-Vault-Token": f"{self.VAULT_APP_CLIENT_TOKEN}"
@@ -822,7 +830,7 @@ class VaultServiceManager:
             return left_minutes, duration
         return 0, duration
 
-    def reset_otp(self, user_cred_secret_path, user_cred_secret_data, user_blocked=False):
+    def reset_otp(self, user_cred_secret_path, user_cred_secret_data, user_blocked=False, otp=None, otp_expiry=None):
         """
         Reset the user's OTP and update the Vault with the new OTP.
 
@@ -841,10 +849,10 @@ class VaultServiceManager:
         vault_client = self.VAULT_APP_CLIENT
         status = False
         
-        otp = self.generate_random_string(6)
+        otp = otp if otp else self.generate_random_string(6)
         user_cred_secret_data = user_cred_secret_data['data']
         user_cred_secret_data['otp'] = otp
-        user_cred_secret_data['otp_expiry'] = self.get_expiry_timestamp(expire_in_mins=10)
+        user_cred_secret_data['otp_expiry'] = otp_expiry if otp_expiry else self.get_expiry_timestamp(expire_in_mins=10)
         
         if not user_blocked and user_cred_secret_data['otp_counter'] == Constants.OTP_MAX_TRIES:
             user_cred_secret_data['otp_counter'] = 0
@@ -901,6 +909,10 @@ class VaultServiceManager:
         """
         try:
             message = None
+            user_blocked = False
+            login_success = False
+            success = False
+            
             token_secret_path, _ = self.get_token_and_secret_paths(token_hash, user_id, admin)
             read_token_secret_result = self.VAULT_APP_CLIENT.read(path=token_secret_path)
             
@@ -914,7 +926,15 @@ class VaultServiceManager:
             if current_time > otp_expiry_timestamp:
                 success, token_hash, expiry, login_success, otp_counter, message = False, None, None, False, 0, "OTP is expired"
             elif read_token_secret_result and read_user_secret_result:
-                login_success, success, token_hash, token_secret_path, otp_counter, expiry = self.process_secrets(user_cred_secret_path, read_user_secret_result, otp)
+                
+                user_blocked, remaining_hour, remaining_minutes = self._check_user_block_status(user_blocked, read_user_secret_result)
+                print('user_blocked, remaining_hour, remaining_minutes : ', user_blocked, remaining_hour, remaining_minutes )
+                
+                if not user_blocked:
+                    login_success, success, token_hash, token_secret_path, otp_counter, expiry = self.process_secrets(user_cred_secret_path, read_user_secret_result, otp)
+                    
+                else:
+                    login_success, success, token_hash, token_secret_path, otp_counter, expiry = False, False, None, None, 5, None
             else:
                 success, token_hash, expiry, login_success, otp_counter = False, None, None, False, 0
         
@@ -924,8 +944,8 @@ class VaultServiceManager:
             raise exc
 
         if request_type_login:
-            return login_success, success, token_hash, token_secret_path, otp_counter, expiry, message
-        return login_success, success, token_hash, token_secret_path, otp_counter, expiry, message
+            return login_success, success, token_hash, token_secret_path, otp_counter, expiry, message, user_blocked, remaining_hour, remaining_minutes
+        return login_success, success, token_hash, token_secret_path, otp_counter, expiry, message, user_blocked, remaining_hour, remaining_minutes
 
     def authenticate_otp(self, otp, token_hash):
         """
@@ -944,13 +964,13 @@ class VaultServiceManager:
         admin = False
         user_email = None
         
-        login_success, success, token_hash, token_secret_path, otp_counter, expiry, message = self.validate_user_otp(otp=otp, token_hash=token_hash, request_type_login=True, user_id=user_id, admin=admin)
+        login_success, success, token_hash, token_secret_path, otp_counter, expiry, message, user_blocked, remaining_hour, remaining_minutes = self.validate_user_otp(otp=otp, token_hash=token_hash, request_type_login=True, user_id=user_id, admin=admin)
         
         if login_success and success:
             token_secret_path, read_user_secret_result = self.fetch_vault_token(token_hash)
             user_email = read_user_secret_result['data']['id'] if read_user_secret_result else None
         
-        return (login_success, success, token_hash, token_secret_path, otp_counter, expiry, user_email, message)
+        return (login_success, success, token_hash, token_secret_path, otp_counter, expiry, user_email, message, user_blocked, remaining_hour, remaining_minutes)
 
     def traceback_print(self, e):
         """
@@ -965,3 +985,19 @@ class VaultServiceManager:
         exc_type, _, exc_tb = sys.exc_info()
         fname = os.path.split(exc_tb.tb_frame.f_code.co_filename)[1]
         print("*" * 50, "\n Exception: {0}, \n Exception type: {1} \n File name: {2} \n Line number: {3} \n".format(str(e), exc_type, fname, exc_tb.tb_lineno), "*" * 50)
+
+    def reset_otp_and_expiry(self, token_hash, otp=None, otp_expiry=None):
+        token_bucket_path, read_user_secret_result = self.fetch_vault_token(token_hash=token_hash)
+        
+        user_secret_id = read_user_secret_result.get('data').get('id')
+        
+        otp_expiry = otp_expiry if otp_expiry else self.get_expiry_timestamp(expire_in_mins=5)
+        otp =  otp if otp else self.generate_random_string(length=6)
+
+        print('token_bucket_path, read_user_secret_result: ', token_bucket_path, read_user_secret_result)
+
+        user_cred_secret_path, read_user_secret_result = self.fetch_vault_token_by_user_id(user_id=user_secret_id)
+        status = self.reset_otp(user_cred_secret_path, read_user_secret_result, otp=otp, otp_expiry=otp_expiry)
+        
+        return status
+

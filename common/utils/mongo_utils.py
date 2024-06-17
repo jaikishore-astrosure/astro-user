@@ -1,8 +1,9 @@
 from common.services.mongo import MongoDBServiceManager
 from config import MongoDBDocuments
 from django.conf import settings
+from bson import ObjectId
 
-def save_or_get_user_device_token(token, user_id=None, user_type="user", platform_type='android', device_type='mobile', language="ar"):
+def save_or_get_user_device_token(token, user_id=None, user_type="user", platform_type='android', device_type='mobile'):
     user_device_token_collection = MongoDBDocuments.USER_DEVICE_TOKENS_COLLECTION
     
     db_name = settings.MONGODB_PRIMARY_DB_NAME
@@ -12,16 +13,15 @@ def save_or_get_user_device_token(token, user_id=None, user_type="user", platfor
         "user_id": user_id,
         "platform_type": platform_type,
         "device_type": device_type,
-        "user_type": user_type,
-        "language": language
+        "user_type": user_type
     }
-    document = mongodb_manager.read_document(collection_name=user_device_token_collection, query={"_id": token, "platform_type": platform_type, "device_type": device_type})
+    document = mongodb_manager.read_document(collection_name=user_device_token_collection, query={"_id": token, "platform_type": platform_type, "device_type": device_type}, projection=None)
     if document:
         mongodb_manager.update_document(collection_name=user_device_token_collection, query={"_id": token}, update_data={
             **device_data
         })
         return document
-    document = mongodb_manager.create_document(collection_name=user_device_token_collection, query={
+    document = mongodb_manager.create_document(collection_name=user_device_token_collection, document={
         "_id": token,
         **device_data
     }, extra_indexing=["user_id", "platform_type", "device_type", "user_type"])
@@ -41,16 +41,16 @@ def check_user_exists(email, mobile_number, username=None, login_type=None, is_s
     if login_type == "mobile_number":
         queries = [{"mobile_number": mobile_number}]
 
-    document = mongodb_manager.read_document(collection_name=user_collection, query={"$or": queries})        
+    document = mongodb_manager.read_document(collection_name=user_collection, query={"$or": queries}, projection=None)        
 
     # return document if document and document.get("username") not in ["", None] else None
     return document if document else None
 
-def fetch_user_profile(user_id, remove_unnecessary_fields=False):
+def fetch_user_profile(user_id, projection=None, remove_unnecessary_fields=False):
     mongodb_service_manager_object = MongoDBServiceManager()
     user_profiles_collection = MongoDBDocuments.USER_PROFILE_COLLECTION
     
-    document = mongodb_service_manager_object.read_document(collection_name=user_profiles_collection, query={"user_id": str(user_id)})
+    document = mongodb_service_manager_object.read_document(collection_name=user_profiles_collection, query={"user_id": str(user_id)}, projection=projection)
     if remove_unnecessary_fields:
         del document["_id"]
         del document["created_at"]
@@ -63,7 +63,7 @@ def create_user(payload):
     
     db_name = settings.MONGODB_PRIMARY_DB_NAME
     mongodb_manager = MongoDBServiceManager(db_name=db_name)
-    document = mongodb_manager.create_document(collection_name=user_collection, query=payload)
+    document = mongodb_manager.create_document(collection_name=user_collection, document=payload)
     return document
 
 def create_user_profile(payload):
@@ -71,7 +71,7 @@ def create_user_profile(payload):
     
     db_name = settings.MONGODB_PRIMARY_DB_NAME
     mongodb_manager = MongoDBServiceManager(db_name=db_name)
-    document = mongodb_manager.create_document(collection_name=user_profiles_collection, query=payload)
+    document = mongodb_manager.create_document(collection_name=user_profiles_collection, document=payload)
     return document
 
 def update_user(user_id, payload):
@@ -79,5 +79,34 @@ def update_user(user_id, payload):
     
     db_name = settings.MONGODB_PRIMARY_DB_NAME
     mongodb_manager = MongoDBServiceManager(db_name=db_name)
-    document = mongodb_manager.update_document(collection_name=user_collection, query={"_id": user_id}, update_data=payload)
+    document = mongodb_manager.update_document(collection_name=user_collection, query={"_id": ObjectId(user_id)}, update_data=payload)
     return document
+
+
+def deactivate_user(user_id):
+    try:
+        user_collection = MongoDBDocuments.USER_COLLECTION
+        user_profile_collection = MongoDBDocuments.USER_PROFILE_COLLECTION
+        
+        mongodb_service_manager_object = MongoDBServiceManager()
+
+        user_result = mongodb_service_manager_object.update_document(collection_name=user_collection, query={'_id': ObjectId(user_id), 'is_active': True}, update_data={'is_active': False})
+
+        if not user_result:
+            return False, "Invalid id."
+        
+        user_profile_result = mongodb_service_manager_object.update_document(collection_name=user_profile_collection, query={'user_id': user_id, 'is_active': True}, update_data={'is_active': False})
+        
+        if not user_profile_result:
+            user_result = mongodb_service_manager_object.update_document(collection_name=user_collection, query={'_id': ObjectId(user_id)}, update_data={'is_active': True})
+            
+            return False, "Invalid id."
+    except Exception as e:
+        print('e: ', e)
+        return False, 'Something went wrong'
+    
+    finally:
+        mongodb_service_manager_object.disconnect()
+    
+    return True, "Successfully deactivated user"
+

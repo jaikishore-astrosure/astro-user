@@ -8,17 +8,10 @@ class Constants:
     VERSION = 1
 
     # OTP CONFIGURATION
-    USER_BLOCK_TIMER_DURATION_MINUTES = 5
-
-    OTP_TIMER_DURATION_SECONDS = 45
+    USER_BLOCK_TIMER_DURATION_MINUTES = 45
+    
+    OTP_TIMER_DURATION_SECONDS = 60
     OTP_MAX_TRIES = 5
-
-    OTP_BLOCK_ERROR_MESSAGE_VALUE = "Incorrect OTP entered multiple times. Try after {0}"
-
-    OTP_FAILED_ONE = "Shucks, that didn't work. Try again?"
-    OTP_FAILED_TWO_THREE = "OTP resent {0}/{1} times"
-    OTP_FAILED_FOUR = OTP_FAILED_TWO_THREE + ". This will be the last attempt for an OTP. Make it count!"
-    OTP_FAILED_BLOCKED = OTP_FAILED_TWO_THREE + ". You are now blocked for {2} hours."
 
     # VAULT CONFIGURATION    
     VAULT_TOKEN_EXPIRY_ADVANCE_TIME = 30
@@ -26,10 +19,30 @@ class Constants:
     VAULT_TOKEN_EXPIRY = None
     APPROLE_LEASE_DURATION = None
     
+    OTP_BLOCK_ERROR_MESSAGE_VALUE = "Incorrect OTP entered multiple times. Try after {0}"
+
+    OTP_FAILED_ONE = "Sorry, that didn't work. Please try again."
+    OTP_FAILED_TWO_THREE = "OTP resent {0}/{1} times"
+    OTP_FAILED_FOUR = OTP_FAILED_TWO_THREE + ". This will be the last attempt for an OTP. Make it count!"
+    OTP_FAILED_BLOCKED = OTP_FAILED_TWO_THREE + ". You are now blocked for {2} hours."
+    
     EMAIL_SUBJECT_TEXT = "OTP for AstroKure Account Verification"
     
     SMS_SUBJECT_TEXT = "AstroKure Login OTP"
     SMS_BODY_TEXT = "Your AstroKure login OTP is: {otp_code}. Do not share this OTP with anyone. Thank you for choosing AstroKure."
+        
+    WELCOME_MESSAGE_SUBJECT_TEXT = "Welcome to AstronKure"
+    SMS_WELCOME_MESSAGE_BODY_TEXT = f"""
+        Dear {0},
+        
+        We are delighted to welcome you to AstroKure.
+        
+        Thank you for signing up and becoming a part of our community. We're excited to have you on board and look forward to providing you with an exceptional experience.
+        
+        Best Regards,
+        The AstroKure Team
+    """
+    
     
 class MongoDBDocuments:
     
