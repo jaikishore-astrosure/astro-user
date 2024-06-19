@@ -1,0 +1,31 @@
+# This is a YAML-formatted file.
+# Declare variables to be passed into your templates.
+client: astrokure
+appGroup: dev
+debug: "*"
+nodenv: development
+replicaCount: 1
+image:
+  repository: 543541489704.dkr.ecr.me-central-1.amazonaws.com/astrokure/astrouser-dev
+  tag: latest
+  pullPolicy: Always
+  imagePullSecret: astrokure-imagesecret
+service:
+  type: NodePort
+  externalPort: 8000
+  internalPort: 8000
+resources:
+  limits:
+    memory: "600Mi"
+    cpu: "300m"
+  requests:
+    memory: "300Mi"
+    cpu: "200m"
+alb:
+  group: k8s-kuremedsdevglobal
+domain: astrokure-user-dev
+livenessProbe:
+  initialDelaySeconds: 30
+  periodSeconds: 10
+
+
