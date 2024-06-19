@@ -37,11 +37,11 @@ spec:
         - containerPort: {{ .Values.service.internalPort }}
         resources:
 {{ toYaml .Values.resources | indent 10 }}
-        envFrom:
-        - configMapRef:
-            name : {{ template "astrokure.envconfigmap" . }}
-        env:
-          - name: NODE_ENV
-            value: "{{ .Values.nodenv }}"
+#        envFrom:
+#       - configMapRef:
+#            name : {{ template "astrokure.envconfigmap" . }}
+#        env:
+#          - name: NODE_ENV
+#            value: "{{ .Values.nodenv }}"
       imagePullSecrets:
       - name: {{ .Values.image.imagePullSecret }}
