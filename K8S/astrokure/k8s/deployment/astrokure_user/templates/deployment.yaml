@@ -45,4 +45,3 @@ spec:
             value: "{{ .Values.nodenv }}"
       imagePullSecrets:
       - name: {{ .Values.image.imagePullSecret }}
-
