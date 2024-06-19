@@ -10,6 +10,6 @@ Expand the name of the chart.
 {{- printf "%s-%s"  $name .Values.appGroup | trunc 63 | trimSuffix "-" -}}
 {{- end -}}
 {{- define "astrokure.envconfigmap" -}}
-{{- printf "astro-user-env-%s"  .Values.appGroup | trunc 63 | trimSuffix "-" -}}
+{{- printf "astrokure-user-env-%s"  .Values.appGroup | trunc 63 | trimSuffix "-" -}}
 {{- end -}}
 
