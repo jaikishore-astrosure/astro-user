@@ -6,7 +6,7 @@ environ.Env.read_env(BASE_DIR / '.env/.env.dev')
 
 # SECURITY WARNING: keep the secret key used in production secret!
 SECRET_KEY = env.get_value('SECRET_KEY')
-
+print('SECRET_KEY;',SECRET_KEY)
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = env.get_value('DEBUG')
 
@@ -21,17 +21,17 @@ LANGUAGE_TRANSLATION_CACHE_KEY=env.get_value('LANGUAGE_TRANSLATION_CACHE_KEY', d
 LANGUAGE_LIST_CACHE_KEY=env.get_value('LANGUAGE_LIST_CACHE_KEY', default='language_list')
 
 # Production database settings
-DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.mysql',
-        'NAME': env.get_value('DB_NAME'),
-        'USER': env.get_value('DB_USER'),
-        'PASSWORD': env.get_value('DB_PASSWORD'),
-        'HOST': env.get_value('DB_HOST'),
-        'PORT': env.get_value('DB_PORT'),
-        'ATOMIC_REQUESTS': True
-    }
-}
+#DATABASES = {
+#   'default': {
+#        'ENGINE': 'django.db.backends.mysql',
+#        'NAME': env.get_value('DB_NAME'),
+#        'USER': env.get_value('DB_USER'),
+#        'PASSWORD': env.get_value('DB_PASSWORD'),
+#        'HOST': env.get_value('DB_HOST'),
+#        'PORT': env.get_value('DB_PORT'),
+#        'ATOMIC_REQUESTS': True
+#   }
+#}
 
 # ================================#
 # Additional development settings #
