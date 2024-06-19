@@ -6,7 +6,7 @@ debug: "*"
 nodenv: development
 replicaCount: 1
 image:
-  repository: 543541489704.dkr.ecr.me-central-1.amazonaws.com/astrokure/astrouser-dev
+  repository: 543541489704.dkr.ecr.me-central-1.amazonaws.com/astrokure/user-dev
   tag: latest
   pullPolicy: Always
   imagePullSecret: astrokure-imagesecret
