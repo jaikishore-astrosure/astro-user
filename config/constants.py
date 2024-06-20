@@ -58,3 +58,5 @@ class MongoDBDocuments:
     USER_COLLECTION = 'registered_users'
     USER_PROFILE_COLLECTION = 'user_profiles'
     
+    WORLD_CITIES_COLLECTION = 'world_cities'
+    

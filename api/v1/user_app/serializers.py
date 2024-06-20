@@ -10,20 +10,10 @@ class UserDeviceInformationSerializer(serializers.Serializer):
     user_device_token = serializers.CharField(required=False)
     platform_type = serializers.CharField(required=False)
     device_type = serializers.ChoiceField(required=True, choices=DEVICE_TYPE_CHOICE_LIST)
-    language = serializers.ChoiceField(required=True, choices=LANGUAGE_CODE_CHOICE_LIST)
-
+    ip_address = serializers.CharField(required=True)
+    default_language = serializers.ChoiceField(choices=LANGUAGE_CODE_CHOICE_LIST, default="en")
 
 class UserLoginSerializer(UserDeviceInformationSerializer):
-    """
-    {
-        "name": "Example Name",
-        "email": "hello@example.com",
-        "is_social_login": false,
-        "login_type": "email",
-        "password": "pass@1234",
-        "country_code": "+91"
-    }
-    """
     email = serializers.EmailField(required=False)
     is_social_login = serializers.BooleanField(required=True)
     login_type = serializers.ChoiceField(required=True, choices=LOGIN_TYPE_CHOICE_LIST)
@@ -48,7 +38,7 @@ class UpdateUserProfileSerializer(serializers.Serializer):
     longitude = serializers.CharField(required=False)
     mobile_number = serializers.CharField(required=False)
     email = serializers.CharField(required=False)
-    language = serializers.CharField(required=False)
+    default_language = serializers.CharField(required=False)
 
     
 class EmailUpdateSerializer(serializers.Serializer):

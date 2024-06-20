@@ -20,18 +20,18 @@ LANGUAGE_LIST_ENDPOINT_URL = env.get_value('LANGUAGE_LIST_ENDPOINT_URL')
 LANGUAGE_TRANSLATION_CACHE_KEY=env.get_value('LANGUAGE_TRANSLATION_CACHE_KEY', default='language_config')
 LANGUAGE_LIST_CACHE_KEY=env.get_value('LANGUAGE_LIST_CACHE_KEY', default='language_list')
 
-# Production database settings
-DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.mysql',
-        'NAME': env.get_value('DB_NAME'),
-        'USER': env.get_value('DB_USER'),
-        'PASSWORD': env.get_value('DB_PASSWORD'),
-        'HOST': env.get_value('DB_HOST'),
-        'PORT': env.get_value('DB_PORT'),
-        'ATOMIC_REQUESTS': True
-    }
-}
+# # Development database settings
+# DATABASES = {
+#     'default': {
+#         'ENGINE': 'django.db.backends.mysql',
+#         'NAME': env.get_value('DB_NAME'),
+#         'USER': env.get_value('DB_USER'),
+#         'PASSWORD': env.get_value('DB_PASSWORD'),
+#         'HOST': env.get_value('DB_HOST'),
+#         'PORT': env.get_value('DB_PORT'),
+#         'ATOMIC_REQUESTS': True
+#     }
+# }
 
 # ================================#
 # Additional development settings #
@@ -63,25 +63,30 @@ MONGODB = env.get_value("MONGODB")
 MONGODB_PRIMARY_DB_NAME = "astrokure_db"
 
 BY_PASS_OTP = env.get_value('BY_PASS_OTP', default=False)
-BY_PASS_OTP_FOR_USER = env.get_value('BY_PASS_OTP_FOR_USER', default='')
+BY_PASS_OTP_FOR_USER = env.get_value('BY_PASS_OTP_FOR_USER', None)
 BY_PASS_OTP_VALUE = env.int('BY_PASS_OTP_VALUE', default=None)
 
 # AWS SES Email Service settings
-AWS_ACCESS_KEY_ID=env.get_value('AWS_SES_ACCESS_KEY_ID', default='')
-AWS_SECRET_ACCESS_KEY=env.get_value('AWS_SES_SECRET_ACCESS_KEY', default='')
-AWS_SES_REGION_NAME=env.get_value('AWS_SES_REGION_NAME', default='')
-AWS_SES_REGION_ENDPOINT=env.get_value('AWS_SES_REGION_ENDPOINT', default='')
+AWS_ACCESS_KEY_ID=env.get_value('AWS_SES_ACCESS_KEY_ID')
+AWS_SECRET_ACCESS_KEY=env.get_value('AWS_SES_SECRET_ACCESS_KEY')
+AWS_SES_REGION_NAME=env.get_value('AWS_SES_REGION_NAME')
+AWS_SES_REGION_ENDPOINT=env.get_value('AWS_SES_REGION_ENDPOINT')
 
 # setting default email backend service
-EMAIL_BACKEND=env.get_value('EMAIL_BACKEND', default='')
+EMAIL_BACKEND=env.get_value('EMAIL_BACKEND')
 
 # setting default email for sending email through SES
-DEFAULT_FROM_EMAIL=env.get_value('DEFAULT_FROM_EMAIL', default='')
+DEFAULT_FROM_EMAIL=env.get_value('DEFAULT_FROM_EMAIL')
 
 AWS_SES_AUTO_THROTTLE = 0.5  # (default; safety factor applied to rate limit)
 
-KARIX_ACCOUNT_SID=env.get_value('KARIX_ACCOUNT_SID', default='')
-KARIX_AUTH_TOKEN=env.get_value('KARIX_AUTH_TOKEN', default='')
-KARIX_SMS_SENDER_ID=env.get_value('KARIX_SMS_SENDER_ID', default='')
+KARIX_ACCOUNT_SID=env.get_value('KARIX_ACCOUNT_SID')
+KARIX_AUTH_TOKEN=env.get_value('KARIX_AUTH_TOKEN')
+KARIX_SMS_SENDER_ID=env.get_value('KARIX_SMS_SENDER_ID')
 
-FACEBOOK_APP_SECRET_KEY=env.get_value('FACEBOOK_APP_SECRET_KEY', default='')
+FACEBOOK_APP_SECRET_KEY=env.get_value('FACEBOOK_APP_SECRET_KEY')
+
+MAXMIND_ACCOUNT_ID=env.get_value('GEOIP2_MAXMIND_ACCOUNT_ID')
+MAXMIND_LICENSE_KEY=env.get_value('GEOIP2_MAXMIND_LICENSE_KEY')
+MAXMIND_HOST=env.get_value('GEOIP2_MAXMIND_HOST')
+

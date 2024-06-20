@@ -22,8 +22,8 @@ django-ses==4.1.0
 # SMS Service
 karix==2.0.0
 
-# MySqlService
-mysqlclient==2.2.4
-
 # MemcacheService
 python-memcached==1.62
+
+# LocationsService
+geoip2==4.8.0

@@ -14,6 +14,7 @@ class ApiResponse:
 
     @staticmethod
     def success(response, data={}, message="Request was successful"):
+        print('success------------------')
         """
         Generates a success response.
 
@@ -27,7 +28,7 @@ class ApiResponse:
         response.data = {
             "status_code": HTTP_200_OK,
             "success": True,
-            "message": _(message),
+            "message": message,
             "body": data
         }
         response.status=HTTP_200_OK
@@ -48,7 +49,7 @@ class ApiResponse:
         response.data = {
             "status_code": HTTP_400_BAD_REQUEST,
             "success": False,
-            "message": _(message),
+            "message": message,
             "body": data
         }
         response.status_code = HTTP_400_BAD_REQUEST
@@ -70,7 +71,7 @@ class ApiResponse:
         response.data = {
                 "status_code": HTTP_404_NOT_FOUND,
                 "success": False,
-                "message": _(message),
+                "message": message,
                 "body": data
             }
         response.status_code = HTTP_404_NOT_FOUND
@@ -92,7 +93,7 @@ class ApiResponse:
         response.data = {
             "status_code": HTTP_401_UNAUTHORIZED,
             "success": False,
-            "message": _(message),
+            "message": message,
             "body": data
         }
         response.status_code = HTTP_401_UNAUTHORIZED
@@ -113,7 +114,7 @@ class ApiResponse:
         response.data = {
             "status_code": HTTP_403_FORBIDDEN,
             "success": False,
-            "message": _(message),
+            "message": message,
             "body": data
         }
         response.status_code = HTTP_403_FORBIDDEN
@@ -134,7 +135,7 @@ class ApiResponse:
         response.data = {
             "status_code": HTTP_403_FORBIDDEN,
             "success": False,
-            "message": _(message),
+            "message": message,
             "body": {"details": data} if data else {"details": "The user has been blocked due to multiple failed login attempts."}
         }
         response.status_code = HTTP_403_FORBIDDEN
@@ -155,7 +156,7 @@ class ApiResponse:
         response.data = {
             "status_code": HTTP_429_TOO_MANY_REQUESTS,
             "success": False,
-            "message": _(message),
+            "message": message,
             "body": data
         }
         response.status_code = HTTP_429_TOO_MANY_REQUESTS
@@ -176,7 +177,7 @@ class ApiResponse:
         response.data = {
             "status_code": HTTP_500_INTERNAL_SERVER_ERROR,
             "success": False,
-            "message": _(message),
+            "message": message,
             "body": data
         }
         response.status_code = HTTP_500_INTERNAL_SERVER_ERROR
@@ -197,7 +198,7 @@ class ApiResponse:
         response.data = {
             "status_code": HTTP_422_UNPROCESSABLE_ENTITY,
             "success": False,
-            "message": _(message),
+            "message": message,
             "body": errors
         }
         response.status_code = HTTP_422_UNPROCESSABLE_ENTITY
@@ -218,7 +219,7 @@ class ApiResponse:
         response.data = {
             "status_code": HTTP_400_BAD_REQUEST,
             "success": False,
-            "message": _(message),
+            "message": message,
             "body": {"required_fields": data} if data else {}
         }
         response.status_code = HTTP_400_BAD_REQUEST

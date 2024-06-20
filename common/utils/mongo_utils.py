@@ -3,7 +3,7 @@ from config import MongoDBDocuments
 from django.conf import settings
 from bson import ObjectId
 
-def save_or_get_user_device_token(token, user_id=None, user_type="user", platform_type='android', device_type='mobile'):
+def save_or_get_user_device_token(token, user_id=None, user_type="customer", platform_type='android', device_type='mobile'):
     user_device_token_collection = MongoDBDocuments.USER_DEVICE_TOKENS_COLLECTION
     
     db_name = settings.MONGODB_PRIMARY_DB_NAME
@@ -46,15 +46,15 @@ def check_user_exists(email, mobile_number, username=None, login_type=None, is_s
     # return document if document and document.get("username") not in ["", None] else None
     return document if document else None
 
-def fetch_user_profile(user_id, projection=None, remove_unnecessary_fields=False):
+def fetch_user_profile(query, projection=None, remove_unnecessary_fields=False):
     mongodb_service_manager_object = MongoDBServiceManager()
     user_profiles_collection = MongoDBDocuments.USER_PROFILE_COLLECTION
     
-    document = mongodb_service_manager_object.read_document(collection_name=user_profiles_collection, query={"user_id": str(user_id)}, projection=projection)
-    if remove_unnecessary_fields:
-        del document["_id"]
-        del document["created_at"]
-        del document["updated_at"]
+    document = mongodb_service_manager_object.read_document(collection_name=user_profiles_collection, query=query, projection=projection)
+    
+    # if document and remove_unnecessary_fields:
+    #     del document["created_at"]
+    #     del document["updated_at"]
         
     return document
 

@@ -12,18 +12,18 @@ DEBUG = env('DEBUG')
 
 ALLOWED_HOSTS = env.list('ALLOWED_HOSTS')
 
-# Production database settings
-DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.mysql',
-        'NAME': env.get_value('DB_NAME'),
-        'USER': env.get_value('DB_USER'),
-        'PASSWORD': env.get_value('DB_PASSWORD'),
-        'HOST': env.get_value('DB_HOST'),
-        'PORT': env.get_value('DB_PORT'),
-        'ATOMIC_REQUESTS': True
-    }
-}
+# # Production database settings
+# DATABASES = {
+#     'default': {
+#         'ENGINE': 'django.db.backends.mysql',
+#         'NAME': env.get_value('DB_NAME'),
+#         'USER': env.get_value('DB_USER'),
+#         'PASSWORD': env.get_value('DB_PASSWORD'),
+#         'HOST': env.get_value('DB_HOST'),
+#         'PORT': env.get_value('DB_PORT'),
+#         'ATOMIC_REQUESTS': True
+#     }
+# }
 
 # ================================#
 # Additional development settings #
