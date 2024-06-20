@@ -776,14 +776,14 @@ class VerifyOTPView(APIView):
 class UserProfileRetrieveUpdateView(APIView):
     authentication_classes = [CustomTokenAuthentication]
     permission_classes = [UserPermission]
-    serializer_class = serializers.UpdateUserProfileSerializer
+    serializer_class = serializers.RequestUpdateUserProfileSerializer
     
     @extend_schema(
         tags=["User Profile"],
         description='Retrieve user profile information.',
         summary="Get User Profile",
         parameters=[serializers.UserLanguageInputSerializer],
-        responses=serializers.ResponseGetUserProfileSerializer
+        responses=serializers.ResponseUserProfileSerializer
     )
     def get(self, request, profile_id, *arg, **kwargs):
         response = Response()
@@ -814,12 +814,12 @@ class UserProfileRetrieveUpdateView(APIView):
         tags=["User Profile"],
         description='Update user profile information.',
         summary="Update User Profile",
+        responses=serializers.ResponseUserProfileSerializer
     )
     def patch(self, request, profile_id):
         response = Response()
         
         user_id = request.user.get('id')
-        print('user_id: ', user_id)
         
         if not user_id:
             return ApiResponse.auth_failed(response, data={"error": "You are not authorized to perform this operation."}, message="Permission denied.")
@@ -855,7 +855,6 @@ class UserProfileRetrieveUpdateView(APIView):
                 query={"_id": ObjectId(user_id)}, 
                 update_data={'is_previous_login': True}
             )
-            print('user_result: ', user_result)
             
             if not user_result:
                 return ApiResponse.not_found(response=response, data={"error": f"User not found for user ID : {user_id}"}, message="User not found")
@@ -865,8 +864,6 @@ class UserProfileRetrieveUpdateView(APIView):
             query=query, 
             update_data=update_data
         )
-        print('user_profile_result: ', user_profile_result)
-        # upsert=True
 
         if not user_profile_result:
             return ApiResponse.not_found(response=response, data={"error": f"User profile not found for profile ID : {user_id}"}, message="User profile not found")
@@ -882,16 +879,34 @@ class UserProfileRetrieveUpdateView(APIView):
     
 
 class EmailUpdateView(APIView):
+    """
+    View to handle email update requests for user profiles.
+
+    Attributes:
+        authentication_classes: Specifies the authentication class to be used.
+        permission_classes: Specifies the permission class to be used.
+        serializer_class: Specifies the serializer class for validating input data.
+    """
     authentication_classes = [CustomTokenAuthentication]
     permission_classes = [UserPermission]
     serializer_class = serializers.EmailUpdateSerializer
     
     @extend_schema(
-        tags=["Authentication APIs"],
-        description='',
-        summary='',
+        tags=["Email Authentication APIs"],
+        description='Endpoint to initiate the process of updating a user\'s email address. Sends a verification OTP to the new email address.',
+        summary='Initiate Email Update',
     )
     def post(self, request, profile_id):
+        """
+        Handle POST request to initiate email update.
+
+        Args:
+            request: The HTTP request object containing user data.
+            profile_id: The ID of the user profile to be updated.
+
+        Returns:
+            Response object with status and message.
+        """
         response = Response()
         
         user_id = request.user.get('id', None)
@@ -905,7 +920,7 @@ class EmailUpdateView(APIView):
             return ApiResponse.error(response=response, data={"error": "Email is required"}, message="Email is required")
         
         if not ValidationHelper.validate_email(email=user_email):
-            return ApiResponse.error(response=response, data={"error": f"Invalid email : {user_email}"}, message="Invalid email")
+            return ApiResponse.error(response=response, data={"error": f"Invalid email: {user_email}"}, message="Invalid email")
         
         token = extract_token(request=request)
         extracted_payload = extract_jwt_payload(token=token)
@@ -919,18 +934,18 @@ class EmailUpdateView(APIView):
         }
         user_profile = fetch_user_profile(query=query, projection=projection)
         
-        default_language = user_profile.get("default_language")
+        if not user_profile:
+            return ApiResponse.not_found(response=response, data={"error": "User profile not found."}, message="User profile not found")
         
+        default_language = user_profile.get("default_language")
         language_config = get_language_config(language=default_language)
-        pretty_print(language_config)
-    
+        
         status = send_verification_otp_mail(recipient_email=user_email, token_hash=token_hash, language=default_language)
 
         if not status:
-            return ApiResponse.not_found(response=response, data={"error": "User profile not found."}, message="User profile not found")
+            return ApiResponse.error(response=response, data={"error": "Failed to send verification email."}, message="Failed to send verification email")
         
         input_dict = {'email': user_email, 'iat': int(datetime.now().timestamp()), 'expiry': get_expiry_timestamp(expire_in_mins=5)}
-        
         otp_token = dict_to_base64(input_dict=input_dict)
         
         message = language_config.get('verification_mail_sent_successfully_message')
@@ -939,17 +954,34 @@ class EmailUpdateView(APIView):
     
 
 class VerifyEmailOTPView(APIView):
+    """
+    View to handle the verification of OTP for email updates.
+
+    Attributes:
+        authentication_classes: Specifies the authentication class to be used.
+        permission_classes: Specifies the permission class to be used.
+        serializer_class: Specifies the serializer class for validating input data.
+    """
     authentication_classes = [CustomTokenAuthentication]
     permission_classes = [UserPermission]
     serializer_class = serializers.VerifyEmailOTPSerializer
 
     @extend_schema(
-        tags=["Authentication APIs"],
-        description='Verify OTP for email update.',
+        tags=["Email Authentication APIs"],
+        description='Endpoint to verify the OTP sent to the user\'s email address for updating the email.',
         summary="Verify Email OTP",
     )
     def post(self, request, profile_id):
-        
+        """
+        Handle POST request to verify email update OTP.
+
+        Args:
+            request: The HTTP request object containing user data.
+            profile_id: The ID of the user profile to be updated.
+
+        Returns:
+            Response object with status and message.
+        """
         response = Response()
         
         error_msg = 'Invalid OTP'
@@ -963,15 +995,12 @@ class VerifyEmailOTPView(APIView):
         missing_required_field = ValidationHelper.validate_required_fields(user_input=user_input, required_fields=['otp', 'otp_token'])
         
         if missing_required_field:
-            return ApiResponse.error(response, data={"error": f"Missing required field : {missing_required_field}"}, message="Missing required field")
+            return ApiResponse.error(response, data={"error": f"Missing required field: {missing_required_field}"}, message="Missing required field")
         
         email_otp = request.data.get('otp', None)
         otp_token = request.data.get('otp_token', None)
         
-        if not email_otp:
-            return ApiResponse.error(response, data={"error": error_msg}, message=error_msg)
-        
-        if not otp_token:
+        if not email_otp or not otp_token:
             return ApiResponse.error(response, data={"error": error_msg}, message=error_msg)
         
         user_data = base64_to_dict(base64_str=otp_token)
@@ -979,17 +1008,13 @@ class VerifyEmailOTPView(APIView):
         expiry = user_data.get('expiry', None)
         iat = user_data.get('iat', None)
         
-        if not expiry:
-            return ApiResponse.error(response, data={"error": error_msg}, message=error_msg)
-        
+        if not expiry or (int(round(timezone.now().timestamp())) > expiry and (int(round(timezone.now().timestamp())) - iat) > 300):
+            return ApiResponse.error(response, data={"error": "Entered OTP is expired"}, message="OTP is expired")
+
         email = user_data.get('email', None)
         
         if not ValidationHelper.validate_email(email=email):
-            return ApiResponse.error(response=response, data={"error": f"Invalid email : {email}"}, message="Invalid email")
-
-        current_timestamp = int(round(timezone.now().timestamp()))
-        if current_timestamp > expiry and (current_timestamp - iat)  > 300:  # OTP valid for 5 minutes
-            return ApiResponse.error(response, data={"error": "Entered OTP is expired"}, message="OTP is expired")
+            return ApiResponse.error(response=response, data={"error": f"Invalid email: {email}"}, message="Invalid email")
 
         token = extract_token(request=request)
         extracted_payload = extract_jwt_payload(token=token)
@@ -1003,18 +1028,17 @@ class VerifyEmailOTPView(APIView):
         }
         user_profile = fetch_user_profile(query=query, projection=projection)
         
-        default_language = user_profile.get("default_language")
+        if not user_profile:
+            return ApiResponse.not_found(response=response, data={"error": "User profile not found."}, message="User profile not found")
         
+        default_language = user_profile.get("default_language")
         language_config = get_language_config(language=default_language)
-        pretty_print(language_config)
         
         vault_manager_object = VaultServiceManager()
 
         login_success, success, token_hash, token_secret_path, otp_counter, expiry, user_email, message, user_blocked, remaining_hour, remaining_minutes = vault_manager_object.authenticate_otp(otp=email_otp, token_hash=token_hash)
         
         if login_success and success:
-            
-            # Update the user's email in the database
             mongodb_service_manager_object = MongoDBServiceManager()
             user_profiles_collection = MongoDBDocuments.USER_PROFILE_COLLECTION
             result = mongodb_service_manager_object.update_document(
@@ -1024,19 +1048,96 @@ class VerifyEmailOTPView(APIView):
             )
 
             if not result:
-                return ApiResponse.not_found(response=response, data={"error": f"User profile not found for user ID : {user_id}"}, message="User profile not found")
+                return ApiResponse.not_found(response=response, data={"error": f"User profile not found for user ID: {user_id}"}, message="User profile not found")
 
-            query = {
-                '_id': ObjectId(profile_id),
-                'user_id': user_id
-            }
             profile = fetch_user_profile(query=query, remove_unnecessary_fields=True)
-            
             message = language_config.get('email_updated_successfully_message')
             
             return ApiResponse.success(response=response, data=profile, message=message)
         else:
             return ApiResponse.error(response=response, data={'error': 'Invalid OTP entered.'}, message="Invalid OTP.")
-
-
+        
+        
+class SearchAPI(APIView):
+    
+    authentication_classes = [CustomTokenAuthentication]
+    permission_classes = [UserPermission]
+    serializer_class = serializers.ResponseCitySearchSerializer
+    
+    @extend_schema(
+        tags=[""],
+        description="",
+        summary="",
+        parameters=[
+            serializers.UserLanguageInputSerializer,
+            serializers.SearchInputSerializer
+        ],
+        # responses=serializers.ResponseUserProfileSerializer
+    )
+    def get(self, request, format=None):
+        try:
+            response = Response()
+            query = request.query_params.get('q', '')
+            if not query:
+                return ApiResponse.error(response=response, data={"error": "No search query provided."}, message="No search query provided.")
+            
+            # Split the search string into keywords
+            keywords = query.split()
+            
+            world_cities_collection = MongoDBDocuments.WORLD_CITIES_COLLECTION
+            mongodb_service_manager_object = MongoDBServiceManager()
+            
+            
+            # # Build the search criteria
+            # search_criteria = {
+            #     "$or": [
+            #         {"display_name": {"$regex": "|".join(keywords), "$options": "i"}},
+            #         {"city_name": {"$regex": "|".join(keywords), "$options": "i"}}
+            #     ]
+            # }
+            
+            # projection = {
+            #     # Exclude fields
+            #     '_id': 0,
+            #     'iso3': 0,
+            #     'capital': 0,
+            # }
+            
+            # results = mongodb_service_manager_object.list_documents(collection_name=world_cities_collection, filters=search_criteria, projection=projection)
+            
+            
+            # Build the aggregation pipeline
+            pipeline = [
+                {
+                    "$match": {
+                        "$or": [
+                            {"display_name": {"$regex": "|".join(keywords), "$options": "i"}},
+                            {"city_name": {"$regex": "|".join(keywords), "$options": "i"}}
+                        ]
+                    }
+                },
+                {
+                    "$project": {
+                        "_id": 0,
+                        "id": 1,
+                        "display_name": 1,
+                        "city_name": 1,
+                        "state_name": 1,
+                        "country_name": 1,
+                        "latitude": 1,
+                        "longitude": 1,
+                        "iso2": 1
+                    }
+                }
+            ]
+            
+            results = mongodb_service_manager_object.list_documents_with_aggregate(collection_name=world_cities_collection, pipeline=pipeline)
+            
+            if not results:
+                return ApiResponse.not_found(response=response, data={"message": "No matching documents found."}, message="No matching documents found")
+            
+            return ApiResponse.success(response=response, data=results)
+        
+        except Exception as e:
+            return ApiResponse.internal_server_error(response=response, data={"error": str(e)})
         

@@ -66,7 +66,6 @@ class CustomTokenAuthentication(TokenAuthentication):
 
     @log_and_time
     def validate_existing_token(self, vault_client, key, anon_flag, admin_flag=False):
-        print('vault_client, key, anon_flag, admin_flag: ', vault_client, key, anon_flag, admin_flag)
         if anon_flag:
             bucket_path = f"{self.vault_obj.VAULT_ANON_USER_TOKEN_BUCKET_PATH}/{key}"
         else:
@@ -77,9 +76,7 @@ class CustomTokenAuthentication(TokenAuthentication):
 
         read_secret_result = None
         try:
-            print('bucket_path: ', bucket_path) 
             read_secret_result = vault_client.read(path=bucket_path)
-            print('read_secret_result: ', read_secret_result)
         except Exception as e:
             print(e)
 
@@ -112,9 +109,7 @@ class CustomTokenAuthentication(TokenAuthentication):
     @log_and_time
     def lookup_and_verify_vault(self, key, anon_flag, admin_flag=False):
         vault_client = self.get_vault_access_client()
-        print('vault_client: ', vault_client)
         valid = self.validate_existing_token(vault_client, key, anon_flag, admin_flag)
-        print('valid: ', valid)
 
         return valid
 
@@ -123,7 +118,6 @@ class CustomTokenAuthentication(TokenAuthentication):
         start_time = time.time()
         logger.info(f"--- START authenticate method AT : {start_time}")
         auth = get_authorization_header(request).split()
-        print('auth: ', auth)
 
         # Authorization: Token 401f7ac837da42b97f613d789819ff93537bee6a
         # auth[0] = Token
@@ -144,7 +138,6 @@ class CustomTokenAuthentication(TokenAuthentication):
 
         try:
             token_key = auth[token_key_index].decode()
-            print('token_key: ', token_key)
         except UnicodeError:
             raise exceptions.AuthenticationFailed(
                 'Invalid token header. Token string should not contain invalid characters.')
@@ -153,7 +146,6 @@ class CustomTokenAuthentication(TokenAuthentication):
         end_time = time.time()
         logger.info(f"--- END authenticate method AT : {end_time}")
         logger.info(f"--- authenticate method took time : {end_time - start_time}")
-        print('res_authenticate_credentials: ', res_authenticate_credentials)
         return res_authenticate_credentials
 
     @log_and_time
@@ -161,7 +153,6 @@ class CustomTokenAuthentication(TokenAuthentication):
         key, path = self.extract_jwt_payload(token_key)
         anon_flag, admin_flag = self.determine_key_token_type(key, path)
         validate = self.lookup_and_verify_vault(key, anon_flag, admin_flag)
-        print('validate: ', validate)
 
         authentication_success = False
 

@@ -9,5 +9,7 @@ urlpatterns = [
     # USER PROFILE APIS
     path('profile/<str:profile_id>/', views.UserProfileRetrieveUpdateView.as_view(), name='user-profile-retrieve-update'),
 
+    # Search city details
+    path('city/search/', views.SearchAPI.as_view(), name='city-search'),
 ]
 

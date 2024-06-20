@@ -3,92 +3,111 @@ from common.utils import DEVICE_TYPE_CHOICE_LIST, LANGUAGE_CODE_CHOICE_LIST, LOG
 
 
 class UserLanguageInputSerializer(serializers.Serializer):
-    language = serializers.ChoiceField(choices=LANGUAGE_CODE_CHOICE_LIST, default="en")
+    language = serializers.ChoiceField(choices=LANGUAGE_CODE_CHOICE_LIST, default="en", help_text="Language code for user preferences")
+    
+    
+class SearchInputSerializer(serializers.Serializer):
+    q = serializers.CharField(help_text="The search query to be processed.")
+
 
 class CommonResponseSerializer(serializers.Serializer):
-    status_code = serializers.IntegerField(help_text="The status code of the response")
-    success = serializers.BooleanField(help_text="Indicates if the request was successful")
-    message = serializers.CharField(help_text="A message providing additional information about the response")
+    status_code = serializers.IntegerField(read_only=True, help_text="The status code of the response")
+    success = serializers.BooleanField(read_only=True, help_text="Indicates if the request was successful")
+    message = serializers.CharField(read_only=True, help_text="A message providing additional information about the response")
     body = serializers.JSONField(default=dict, help_text="The detailed body of the response")
 
 
 class UserDeviceInformationSerializer(serializers.Serializer):
-    user_device_token = serializers.CharField(required=False)
-    platform_type = serializers.CharField(required=False)
-    device_type = serializers.ChoiceField(required=True, choices=DEVICE_TYPE_CHOICE_LIST)
-    ip_address = serializers.CharField(required=True)
-    default_language = serializers.ChoiceField(choices=LANGUAGE_CODE_CHOICE_LIST, default="en")
+    user_device_token = serializers.CharField(required=False, help_text="Token for the user's device")
+    platform_type = serializers.CharField(required=False, help_text="Type of platform (e.g., iOS, Android)")
+    device_type = serializers.ChoiceField(required=True, choices=DEVICE_TYPE_CHOICE_LIST, help_text="Type of device")
+    ip_address = serializers.CharField(required=True, help_text="IP address of the user")
+    default_language = serializers.ChoiceField(choices=LANGUAGE_CODE_CHOICE_LIST, default="en", help_text="Default language preference")
+
 
 class UserLoginSerializer(UserDeviceInformationSerializer):
-    email = serializers.EmailField(required=False)
-    is_social_login = serializers.BooleanField(required=True)
-    login_type = serializers.ChoiceField(required=True, choices=LOGIN_TYPE_CHOICE_LIST)
-    country_code = serializers.CharField(default="+91")
-    mobile_number = serializers.CharField(required=False)
-    user_type = serializers.CharField(default="customer")
-    access_token = serializers.CharField(required=False)
+    email = serializers.EmailField(required=False, help_text="Email address of the user")
+    is_social_login = serializers.BooleanField(required=True, help_text="Indicates if the login is via social media")
+    login_type = serializers.ChoiceField(required=True, choices=LOGIN_TYPE_CHOICE_LIST, help_text="Type of login")
+    country_code = serializers.CharField(default="+91", help_text="Country code for the user's mobile number")
+    mobile_number = serializers.CharField(required=False, help_text="Mobile number of the user")
+    user_type = serializers.CharField(default="customer", help_text="Type of user (e.g., customer, admin)")
+    access_token = serializers.CharField(required=False, help_text="Access token for the user")
 
 
 class UserOTPSerializer(serializers.Serializer):
-    user_device_token = serializers.CharField(required=True)
-    otp = serializers.CharField(required=True)
-    
-    
-class UpdateUserProfileSerializer(serializers.Serializer):
-    full_name = serializers.CharField(required=False)
-    username = serializers.CharField(required=False)
-    gender = serializers.CharField(required=False)
-    date_of_birth = serializers.CharField(required=False)
-    birth_time = serializers.CharField(required=False)
-    latitude = serializers.CharField(required=False)
-    longitude = serializers.CharField(required=False)
-    mobile_number = serializers.CharField(required=False)
-    email = serializers.CharField(required=False)
-    default_language = serializers.CharField(required=False)
-
-    
-    # {
-    #     "status_code": 200,
-    #     "success": true,
-    #     "message": "Request was successful",
-    #     "body": {
-    #         "user_id": "6673bf731477fb9482cb00be",
-    #         "full_name": null,
-    #         "username": null,
-    #         "gender": null,
-    #         "date_of_birth": null,
-    #         "birth_time": null,
-    #         "birth_place": null,
-    #         "latitude": null,
-    #         "longitude": null,
-    #         "birth_timezone": null,
-    #         "location": {},
-    #         "mobile_number": null,
-    #         "email": "ankit-astro-001@yopmail.com",
-    #         "default_language": "en",
-    #         "default_astrology": "western",
-    #         "date_of_join": "June 20, 2024",
-    #         "is_primary_profile": true,
-    #         "is_active": true,
-    #         "created_at": "2024-06-20T05:34:45.021000",
-    #         "updated_at": "2024-06-20T05:34:45.021000",
-    #         "profile_id": "6673bf751477fb9482cb00c0"
-    #     }
-    # }
+    user_device_token = serializers.CharField(required=True, help_text="Token for the user's device")
+    otp = serializers.CharField(required=True, help_text="One-time password (OTP)")
 
 
-class ResponseGetUserProfileSerializer(CommonResponseSerializer):
-    body = serializers.ListSerializer(
-        child=UpdateUserProfileSerializer(),
-        help_text="A list of languages with their codes and names"
-    )
+class LocationObjectSerializer(serializers.Serializer):
+    country = serializers.CharField(read_only=True, help_text="Country of the location")
+    country_code = serializers.CharField(read_only=True, help_text="Country code of the location")
+    region = serializers.CharField(read_only=True, help_text="Region of the location")
+    city = serializers.CharField(read_only=True, help_text="City of the location")
+    latitude = serializers.CharField(read_only=True, help_text="Latitude of the location")
+    longitude = serializers.CharField(read_only=True, help_text="Longitude of the location")
+    timezone = serializers.CharField(read_only=True, help_text="Timezone of the location")
+    postal_code = serializers.CharField(read_only=True, help_text="Postal code of the location")
+    utc_offset = serializers.CharField(read_only=True, help_text="UTC offset of the location")
     
+    
+class GetUserProfileSerializer(serializers.Serializer):
+    user_id = serializers.CharField(read_only=True, default='6673bf731477fb9482cb00be', help_text="User ID")
+    profile_id = serializers.CharField(read_only=True, default='6673bf751477fb9482cb00c0', help_text="Profile ID")
+    full_name = serializers.CharField(read_only=True, help_text="Full Name of the User")
+    gender = serializers.CharField(read_only=True, help_text="Gender of the User")
+    date_of_birth = serializers.CharField(read_only=True, help_text="Date of Birth in YYYY-MM-DD format")
+    birth_time = serializers.CharField(read_only=True, help_text="Time of Birth in HH:MM format")
+    latitude = serializers.CharField(read_only=True, default="12.12345", help_text="Birthplace Latitude")
+    longitude = serializers.CharField(read_only=True, default="-12.12345", help_text="Birthplace Longitude")
+    birth_timezone = serializers.CharField(read_only=True, default="Asia/Kolkata", help_text="Timezone of Birthplace")
+    birth_utc_offset = serializers.CharField(read_only=True, default="+05:30", help_text="UTC Offset of Birthplace")
+    location = LocationObjectSerializer(read_only=True, help_text="Location Object containing city, state, country, and pincode")
+    mobile_number = serializers.CharField(read_only=True, help_text="Mobile Number of the User")
+    email = serializers.CharField(read_only=True, help_text="Email of the User")
+    default_language = serializers.CharField(read_only=True, help_text="Default Language of the User")
+    default_astrology = serializers.CharField(read_only=True, help_text="Default Astrology Preference of the User")
+    date_of_join = serializers.CharField(read_only=True, help_text="Date of Joining")
+    is_primary_profile = serializers.BooleanField(read_only=True, help_text="Is this the Primary Profile?")
+    is_active = serializers.BooleanField(read_only=True, help_text="Is the Profile Active?")
+
+
+class ResponseUserProfileSerializer(CommonResponseSerializer):
+    body = serializers.ListSerializer(child=GetUserProfileSerializer(), help_text="A list of user profiles")
+
+class RequestUpdateUserProfileSerializer(serializers.Serializer):
+    full_name = serializers.CharField(required=False, help_text="Full Name of the User")
+    gender = serializers.CharField(required=False, help_text="Gender of the User")
+    date_of_birth = serializers.CharField(required=False, help_text="Date of Birth in YYYY-MM-DD format")
+    birth_time = serializers.CharField(required=False, help_text="Time of Birth in HH:MM format")
+    latitude = serializers.CharField(required=False, default="12.12345", help_text="Birthplace Latitude")
+    longitude = serializers.CharField(required=False, default="-12.12345", help_text="Birthplace Longitude")
+    mobile_number = serializers.CharField(required=False, help_text="Mobile Number of the User")
+    email = serializers.CharField(required=False, help_text="Email of the User")
+    
+
 class EmailUpdateSerializer(serializers.Serializer):
-    email = serializers.CharField(required=True)
-    
+    email = serializers.CharField(required=True, help_text="New email address to be updated")
+
 
 class VerifyEmailOTPSerializer(serializers.Serializer):
-    otp = serializers.CharField(required=True)
-    otp_token = serializers.CharField(required=True)
+    otp = serializers.CharField(required=True, help_text="OTP sent to the user's email")
+    otp_token = serializers.CharField(required=True, help_text="Token associated with the OTP")
     
+
+class BodyCitySearchSerializer(serializers.Serializer):
+    id = serializers.IntegerField(read_only=True, help_text="The ID of the city.")
+    city_name = serializers.CharField(read_only=True, help_text="The name of the city.")
+    state_name = serializers.CharField(read_only=True, help_text="The name of the state.")
+    country_name = serializers.CharField(read_only=True, help_text="The name of the country.")
+    iso2 = serializers.CharField(read_only=True, help_text="The ISO2 code of the country.")
+    latitude = serializers.CharField(read_only=True, help_text="The latitude of the city.")
+    longitude = serializers.CharField(read_only=True, help_text="The longitude of the city.")
+    display_name = serializers.CharField(read_only=True, help_text="The display name of the city, including city, state, and country.")
+
+
+class ResponseCitySearchSerializer(CommonResponseSerializer):
+    body = serializers.ListSerializer(child=BodyCitySearchSerializer(), help_text="A list of city search results, serialized using BodyCitySearchSerializer.")
+
 

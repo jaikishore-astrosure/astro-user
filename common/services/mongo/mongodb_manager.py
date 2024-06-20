@@ -59,9 +59,12 @@ class MongoDBServiceManager:
         result = collection.delete_one(query)
         return result.deleted_count
     
-    def list_documents(self, collection_name, filters=dict({}), order_by=None, order_type='DESC', skip_count=None, page_size=None, external_count=False, limit=None):
+    def list_documents(self, collection_name, filters=dict({}), projection=None, order_by=None, order_type='DESC', skip_count=None, page_size=None, external_count=False, limit=None):
         collection = self.db[collection_name]
-        documents = collection.find(filters)
+        if projection:
+            documents = collection.find(filters, projection)
+        else:
+            documents = collection.find(filters)
         total_document_count = 0
 
         if external_count:
