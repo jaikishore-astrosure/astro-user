@@ -16,7 +16,8 @@ from common.utils.mongo_utils import (save_or_get_user_device_token,
                                      check_user_exists, create_user, update_user, 
                                      create_user_profile, fetch_user_profile)
 
-from common.services import (VaultServiceManager, MongoDBServiceManager, SocialLoginServiceManager, GeoIPServiceManager)
+from common.services import (VaultServiceManager, MongoDBServiceManager, 
+                             SocialLoginServiceManager, GeoIPServiceManager)
 
 from common import (CustomTokenAuthentication, OneFactorAuthentication, UserPermission, ValidationHelper)
 from rest_framework.permissions import AllowAny
@@ -24,7 +25,8 @@ from rest_framework.permissions import AllowAny
 from config import Constants, MongoDBDocuments
 from common.utils import (get_traceback_str, get_custom_utc_datetime, 
                           get_expiry_timestamp, mask_email, mask_mobile, 
-                          ApiResponse, CookieService, get_language_config, get_client_ip, VEDIC_ASTROLOGY_COUNTRIES)
+                          ApiResponse, CookieService, get_language_config, 
+                          get_client_ip, VEDIC_ASTROLOGY_COUNTRIES)
 
 from bson import ObjectId
 from icecream import ic as pretty_print
@@ -195,10 +197,12 @@ class UserLoginView(APIView):
                 _id = social_login_result.get("data").get("id", None)
                 user_email = social_login_result.get("data").get("email", None)
                 mobile_number = social_login_result.get("data").get("mobile_number", None)
+                full_name = social_login_result.get("data").get("name", None)
                 
                 payload['social_user_id'] = _id
                 payload['email'] = user_email
                 payload['mobile_number'] = mobile_number
+                payload['full_name'] = full_name
                 
                 target_cred = user_email or mobile_number
                 
@@ -259,7 +263,7 @@ class UserLoginView(APIView):
 
                 user_profiles_payload = {
                     'user_id': new_user_id,
-                    'full_name': None,
+                    'full_name': payload.get('full_name'),
                     'username': None,
                     'gender': None,
                     'date_of_birth': None,
@@ -661,7 +665,7 @@ class VerifyOTPView(APIView):
                 
                 user_profiles_payload = {
                     'user_id': new_user_id,
-                    'full_name': None,
+                    'full_name': extracted_payload.get('full_name'),
                     'username': None,
                     'gender': None,
                     'date_of_birth': None,
@@ -778,7 +782,8 @@ class UserProfileRetrieveUpdateView(APIView):
         tags=["User Profile"],
         description='Retrieve user profile information.',
         summary="Get User Profile",
-        parameters=[serializers.UserLanguageInputSerializer]
+        parameters=[serializers.UserLanguageInputSerializer],
+        responses=serializers.ResponseGetUserProfileSerializer
     )
     def get(self, request, profile_id, *arg, **kwargs):
         response = Response()
@@ -886,7 +891,7 @@ class EmailUpdateView(APIView):
         description='',
         summary='',
     )
-    def post(self, request):
+    def post(self, request, profile_id):
         response = Response()
         
         user_id = request.user.get('id', None)
@@ -904,15 +909,15 @@ class EmailUpdateView(APIView):
         
         token = extract_token(request=request)
         extracted_payload = extract_jwt_payload(token=token)
-        print('extracted_payload: ', extracted_payload)
         
         token_hash = extracted_payload.get('token_key')
-        print('token_hash: ', token_hash)
         
         projection = {"default_language": 1}
-        
-        user_profile = fetch_user_profile(user_id=user_id, projection=projection)
-        print('user_profile: ', user_profile)
+        query = {
+            '_id': ObjectId(profile_id),
+            'user_id': user_id
+        }
+        user_profile = fetch_user_profile(query=query, projection=projection)
         
         default_language = user_profile.get("default_language")
         
@@ -920,16 +925,13 @@ class EmailUpdateView(APIView):
         pretty_print(language_config)
     
         status = send_verification_otp_mail(recipient_email=user_email, token_hash=token_hash, language=default_language)
-        print('status: ', status)
 
         if not status:
             return ApiResponse.not_found(response=response, data={"error": "User profile not found."}, message="User profile not found")
         
         input_dict = {'email': user_email, 'iat': int(datetime.now().timestamp()), 'expiry': get_expiry_timestamp(expire_in_mins=5)}
-        print('input_dict: ', input_dict)
         
         otp_token = dict_to_base64(input_dict=input_dict)
-        print('otp_token: ', otp_token)
         
         message = language_config.get('verification_mail_sent_successfully_message')
         
@@ -946,17 +948,14 @@ class VerifyEmailOTPView(APIView):
         description='Verify OTP for email update.',
         summary="Verify Email OTP",
     )
-    def post(self, request):
+    def post(self, request, profile_id):
+        
         response = Response()
+        
         error_msg = 'Invalid OTP'
         user_input = request.data
         
-        token = extract_token(request=request)
-        extracted_payload = extract_jwt_payload(token=token)
-        print('extracted_payload: ', extracted_payload)
-        
         user_id = request.user.get('id')
-        print('user_id: ', user_id)
         
         if not user_id:
             return ApiResponse.auth_failed(response, data={"error": "You are not authorized to perform this operation."}, message="Permission denied.")
@@ -994,15 +993,15 @@ class VerifyEmailOTPView(APIView):
 
         token = extract_token(request=request)
         extracted_payload = extract_jwt_payload(token=token)
-        print('extracted_payload: ', extracted_payload)
         
         token_hash = extracted_payload.get('token_key')
-        print('token_hash: ', token_hash)
         
         projection = {"default_language": 1}
-        
-        user_profile = fetch_user_profile(user_id=user_id, projection=projection)
-        print('user_profile: ', user_profile)
+        query = {
+            '_id': ObjectId(profile_id),
+            'user_id': user_id
+        }
+        user_profile = fetch_user_profile(query=query, projection=projection)
         
         default_language = user_profile.get("default_language")
         
@@ -1012,7 +1011,6 @@ class VerifyEmailOTPView(APIView):
         vault_manager_object = VaultServiceManager()
 
         login_success, success, token_hash, token_secret_path, otp_counter, expiry, user_email, message, user_blocked, remaining_hour, remaining_minutes = vault_manager_object.authenticate_otp(otp=email_otp, token_hash=token_hash)
-        print('post : login_success, success, token_hash, token_secret_path, otp_counter, expiry, user_email, message, user_blocked, remaining_hour, remaining_minutes: ', login_success, success, token_hash, token_secret_path, otp_counter, expiry, user_email, message, user_blocked, remaining_hour, remaining_minutes)
         
         if login_success and success:
             
@@ -1027,8 +1025,12 @@ class VerifyEmailOTPView(APIView):
 
             if not result:
                 return ApiResponse.not_found(response=response, data={"error": f"User profile not found for user ID : {user_id}"}, message="User profile not found")
-        
-            profile = fetch_user_profile(user_id=user_id, remove_unnecessary_fields=True)
+
+            query = {
+                '_id': ObjectId(profile_id),
+                'user_id': user_id
+            }
+            profile = fetch_user_profile(query=query, remove_unnecessary_fields=True)
             
             message = language_config.get('email_updated_successfully_message')
             

@@ -44,14 +44,22 @@ class SocialLoginServiceManager:
         Returns:
             dict: A dictionary containing the verification result, with keys 'success', 'data' (if successful), and 'message' (if unsuccessful).
         """
-        url = 'https://oauth2.googleapis.com/tokeninfo'
-        params = {'id_token': token}
+        url = 'https://www.googleapis.com/oauth2/v1/tokeninfo'
+        params = {'access_token': token}
         response = requests.get(url, params=params)
         
+        print('response.status_code: ', response.status_code)
         if response.status_code == 200:
+            response_data = response.json()
+            print('response_data: ', response_data)
+            data = {
+                'id': response_data.get('user_id'),
+                'email': response_data.get('email'),
+                'name': response_data.get('name')
+            }
             return {
                 'success': True,
-                'data': response.json()
+                'data': data
             }
         else:
             return {
@@ -70,11 +78,6 @@ class SocialLoginServiceManager:
         Returns:
             dict: A dictionary containing the verification result, with keys 'success', 'data' (if successful), and 'message' (if unsuccessful).
         """
-        # url = 'https://graph.facebook.com/debug_token'
-        # params = {
-        #     'input_token': token,
-        #     'access_token': 'YOUR_FACEBOOK_APP_ACCESS_TOKEN'
-        # }
         url = 'https://graph.facebook.com/me'
         params = {
             'fields': 'name,gender,location,email',
@@ -83,9 +86,15 @@ class SocialLoginServiceManager:
         response = requests.get(url, params=params)
         
         if response.status_code == 200:
+            response_data = response.json()
+            data = {
+                'id': response_data.get('id'),
+                'email': response_data.get('email'),
+                'name': response_data.get('name')
+            }
             return {
                 'success': True,
-                'data': response.json() #.get('data')
+                'data': data
             }
         else:
             return {
