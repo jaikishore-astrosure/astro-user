@@ -1,7 +1,7 @@
 FROM python:3.11.3-alpine
 
 RUN apk --no-cache add gcc g++ musl-dev jpeg-dev zlib-dev libffi-dev  pango-dev  mariadb-dev \
-    fontconfig ttf-freefont font-noto terminus-font \
+    fontconfig ttf-freefont font-noto terminus-font memcached \
     && fc-cache -f \
     && fc-list | sort
 
@@ -10,6 +10,8 @@ WORKDIR /app
 RUN pip install --upgrade cython
 
 RUN pip install --upgrade pip
+
+RUN export DJANGO_SETTINGS_MODULE='astro_user_service.settings.dev'
 
 COPY requirements.txt .
 
