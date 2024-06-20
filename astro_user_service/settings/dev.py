@@ -6,7 +6,7 @@ environ.Env.read_env(BASE_DIR / '.env/.env.dev')
 
 # SECURITY WARNING: keep the secret key used in production secret!
 SECRET_KEY = env.get_value('SECRET_KEY')
-print('SECRET_KEY;',SECRET_KEY)
+
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = env.get_value('DEBUG')
 
@@ -60,7 +60,7 @@ VAULT_ADMIN_USER_TOKEN_BUCKET_PATH = env.get_value("VAULT_ADMIN_USER_TOKEN_BUCKE
 VAULT_ADMIN_USER_CRED_BUCKET = env.get_value("VAULT_ADMIN_USER_CRED_BUCKET")
 
 MONGODB = env.get_value("MONGODB")
-MONGODB_PRIMARY_DB_NAME = "astrokure_db"
+MONGODB_PRIMARY_DB_NAME = env.get_value("MONGODB_PRIMARY_DB_NAME")
 
 BY_PASS_OTP = env.get_value('BY_PASS_OTP', default=False)
 BY_PASS_OTP_FOR_USER = env.get_value('BY_PASS_OTP_FOR_USER', None)
