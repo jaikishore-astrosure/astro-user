@@ -361,7 +361,7 @@ class VaultServiceManager:
             "active_auth_token_hash": token_hash,
             "ref_active_auth_token_path": token_secret_path,
             "active_auth_expiry": expiry,
-            "otp": self.generate_random_string(6),
+            "otp": self.generate_random_string(4),
             "otp_counter": 0,
             "otp_expiry": self.get_expiry_timestamp(expire_in_mins=10),
             "last_login_attempt_at": int(round(time.time())),
@@ -850,7 +850,7 @@ class VaultServiceManager:
         vault_client = self.VAULT_APP_CLIENT
         status = False
         
-        otp = otp if otp else self.generate_random_string(6)
+        otp = otp if otp else self.generate_random_string(4)
         user_cred_secret_data = user_cred_secret_data['data']
         user_cred_secret_data['otp'] = otp
         user_cred_secret_data['otp_expiry'] = otp_expiry if otp_expiry else self.get_expiry_timestamp(expire_in_mins=10)
@@ -993,7 +993,7 @@ class VaultServiceManager:
         user_secret_id = read_user_secret_result.get('data').get('id')
         
         otp_expiry = otp_expiry if otp_expiry else self.get_expiry_timestamp(expire_in_mins=5)
-        otp =  otp if otp else self.generate_random_string(length=6)
+        otp =  otp if otp else self.generate_random_string(length=4)
 
         print('token_bucket_path, read_user_secret_result: ', token_bucket_path, read_user_secret_result)
 
