@@ -228,7 +228,7 @@ def send_verification_otp_mail(recipient_email, token_hash, language='en'):
     vault_manager_object = VaultServiceManager()
     
     otp_expiry = vault_manager_object.get_expiry_timestamp(expire_in_mins=5)
-    otp = vault_manager_object.generate_random_string(length=6)
+    otp = vault_manager_object.generate_random_string(length=4)
     
     status = vault_manager_object.reset_otp_and_expiry(token_hash=token_hash, otp=otp, otp_expiry=otp_expiry)
     print('XXXXX status: ', status)
