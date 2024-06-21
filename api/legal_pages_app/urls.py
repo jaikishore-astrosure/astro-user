@@ -4,10 +4,10 @@ from .views import legal_pages_views, social_facebook_views
 
 
 urlpatterns = [
-    path('terms-and-conditions/', legal_pages_views.terms_and_conditions, name='terms_and_conditions'),
-    path('privacy-policy/', legal_pages_views.privacy_policy, name='privacy_policy'),
-    path('data-deletion/', legal_pages_views.deletion_policy, name='data_deletion'),
-    path('data-usage/', legal_pages_views.data_usage, name='data_usage'),
+    path('social/terms-and-conditions/', legal_pages_views.TermsAndConditionsView.as_view(), name='terms-and-conditions'),
+    path('social/privacy-policy/', legal_pages_views.PrivacyPolicyView.as_view(), name='privacy-policy'),
+    path('social/deletion-policy/', legal_pages_views.DeletionPolicyView.as_view(), name='deletion-policy'),
+    path('social/data-usage/', legal_pages_views.DataUsageView.as_view(), name='data-usage'),
     
     # SOCIAL CALLBACK APIS 
     path('facebook/callback/', social_facebook_views.FacebookCallbackView.as_view(), name='facebook-callback'),
