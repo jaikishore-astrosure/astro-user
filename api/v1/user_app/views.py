@@ -1111,8 +1111,8 @@ class SearchAPI(APIView):
                 {
                     "$match": {
                         "$or": [
-                            {"display_name": {"$regex": "|".join(keywords), "$options": "i"}},
-                            {"city_name": {"$regex": "|".join(keywords), "$options": "i"}}
+                            {"city_name": {"$regex": "|".join(keywords), "$options": "i"}},
+                            {"display_name": {"$regex": "|".join(keywords), "$options": "i"}}
                         ]
                     }
                 },
@@ -1131,7 +1131,7 @@ class SearchAPI(APIView):
                 }
             ]
             
-            results = mongodb_service_manager_object.list_documents_with_aggregate(collection_name=world_cities_collection, pipeline=pipeline)
+            results = mongodb_service_manager_object.list_documents_with_aggregate(collection_name=world_cities_collection, pipeline=pipeline, skip_count=1, page_size=15)
             
             if not results:
                 return ApiResponse.not_found(response=response, data={"message": "No matching documents found."}, message="No matching documents found")
