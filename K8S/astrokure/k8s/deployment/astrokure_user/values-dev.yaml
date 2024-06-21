@@ -27,3 +27,5 @@ domain: astrokure-user-dev
 livenessProbe:
   initialDelaySeconds: 30
   periodSeconds: 10
+files:
+      vcapfile: 'astrokure-env/dev/envconfig.txt'
