@@ -1134,7 +1134,7 @@ class SearchAPI(APIView):
             results = mongodb_service_manager_object.list_documents_with_aggregate(collection_name=world_cities_collection, pipeline=pipeline, skip_count=1, page_size=15)
             
             if not results:
-                return ApiResponse.not_found(response=response, data={"message": "No matching documents found."}, message="No matching documents found")
+                return ApiResponse.success(response=response, data=[], message="No result found")
             
             return ApiResponse.success(response=response, data=results)
         
