@@ -45,3 +45,7 @@ spec:
 #            value: "{{ .Values.nodenv }}"
       imagePullSecrets:
       - name: {{ .Values.image.imagePullSecret }}
+      tolerations:
+{{ toYaml .Values.tolerations | indent 8 }}
+      nodeSelector:
+{{ toYaml .Values.nodeSelector | indent 8 }}
