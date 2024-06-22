@@ -27,5 +27,12 @@ domain: astrokure-user-dev
 livenessProbe:
   initialDelaySeconds: 30
   periodSeconds: 10
+tolerations:
+  - key: "spot"
+    operator: "Equal"
+    value: "true"
+    effect: "NoSchedule"
+nodeSelector:
+  spot: "true"
 files:
       vcapfile: 'astrokure-env/dev/envconfig.txt'
