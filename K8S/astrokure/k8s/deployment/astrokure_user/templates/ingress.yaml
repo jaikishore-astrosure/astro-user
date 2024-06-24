@@ -16,7 +16,7 @@ spec:
     http:
       paths:
       - pathType: ImplementationSpecific
-        path: /user/*
+        path: /*
         backend:
           service:
             name: {{ template "astrokure.fullname" . }}
