@@ -15,8 +15,8 @@ spec:
   - host: "{{ .Values.domain }}.kuremeds.com"
     http:
       paths:
-      - pathType: ImplementationSpecific
-        path: /*
+      - pathType: Prefix
+        path: /
         backend:
           service:
             name: {{ template "astrokure.fullname" . }}
