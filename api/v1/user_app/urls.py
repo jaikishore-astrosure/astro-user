@@ -7,7 +7,7 @@ from . import views
 urlpatterns = [
     
     # USER PROFILE APIS
-    path('profile/', views.UserProfileRetrieveUpdateView.as_view(), name='user-profile-retrieve-update'),
+    path('profile/', views.UserProfileCreateRetrieveUpdateView.as_view(), name='user-profile-create-retrieve-update'),
     
     path('profile/members/', views.ListUserProfilesView.as_view(), name='member-profile-list'),
     

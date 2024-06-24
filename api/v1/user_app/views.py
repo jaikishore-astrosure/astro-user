@@ -810,7 +810,7 @@ class LogoutView(APIView):
                 mongodb_service_manager_object.disconnect()
 
 
-class UserProfileRetrieveUpdateView(APIView):
+class UserProfileCreateRetrieveUpdateView(APIView):
     authentication_classes = [CustomTokenAuthentication]
     permission_classes = [UserPermission]
     serializer_class = serializers.RequestUpdateUserProfileSerializer
@@ -1388,6 +1388,7 @@ class ImageUploadView(APIView):
         response_data = {'image_id': str(request.build_absolute_uri(f'/images/{image_id}/'))}
 
         return ApiResponse.success(response=response, data=response_data, message="Image uploaded successfully")
+   
     
 class ImageView(APIView):
     
