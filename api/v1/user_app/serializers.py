@@ -9,6 +9,8 @@ class UserLanguageInputSerializer(serializers.Serializer):
 class SearchInputSerializer(serializers.Serializer):
     q = serializers.CharField(help_text="The search query to be processed.")
 
+class ProfileIdInputSerializer(serializers.Serializer):
+    profile_id = serializers.CharField(required=True)
 
 class CommonResponseSerializer(serializers.Serializer):
     status_code = serializers.IntegerField(read_only=True, help_text="The status code of the response")
@@ -59,6 +61,7 @@ class GetUserProfileSerializer(serializers.Serializer):
     gender = serializers.CharField(read_only=True, help_text="Gender of the User")
     date_of_birth = serializers.CharField(read_only=True, help_text="Date of Birth in YYYY-MM-DD format")
     birth_time = serializers.CharField(read_only=True, help_text="Time of Birth in HH:MM format")
+    birth_place = serializers.CharField(read_only=True, help_text="Birth place")
     latitude = serializers.CharField(read_only=True, default="12.12345", help_text="Birthplace Latitude")
     longitude = serializers.CharField(read_only=True, default="-12.12345", help_text="Birthplace Longitude")
     birth_timezone = serializers.CharField(read_only=True, default="Asia/Kolkata", help_text="Timezone of Birthplace")
@@ -81,6 +84,7 @@ class RequestUpdateUserProfileSerializer(serializers.Serializer):
     gender = serializers.CharField(required=False, help_text="Gender of the User")
     date_of_birth = serializers.CharField(required=False, help_text="Date of Birth in YYYY-MM-DD format")
     birth_time = serializers.CharField(required=False, help_text="Time of Birth in HH:MM format")
+    birth_place = serializers.CharField(read_only=True, help_text="Birth place")
     latitude = serializers.CharField(required=False, default="12.12345", help_text="Birthplace Latitude")
     longitude = serializers.CharField(required=False, default="-12.12345", help_text="Birthplace Longitude")
     mobile_number = serializers.CharField(required=False, help_text="Mobile Number of the User")
@@ -110,4 +114,7 @@ class BodyCitySearchSerializer(serializers.Serializer):
 class ResponseCitySearchSerializer(CommonResponseSerializer):
     body = serializers.ListSerializer(child=BodyCitySearchSerializer(), help_text="A list of city search results, serialized using BodyCitySearchSerializer.")
 
+class ImageUploadSerializer(serializers.Serializer):
+    # image = serializers.FileField(required=True, help_text="Image to be uploaded")
+    image = serializers.CharField(required=True, help_text="Image to be uploaded")
 

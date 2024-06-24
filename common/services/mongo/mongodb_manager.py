@@ -143,16 +143,28 @@ class MongoDBServiceManager:
         self.client.close()
 
 
-class GridFSHandler:
-    def __init__(self, host, port, db_name):
-        self.client = MongoClient(host, port)
+class GridFSServiceManager:
+    # def __init__(self, host, port, db_name):
+    #     self.client = MongoClient(host, port)
+    #     self.db = self.client[db_name]
+    #     self.fs = GridFS(self.db)
+
+    def __init__(self, connection_string=settings.MONGODB, db_name=settings.MONGODB_PRIMARY_DB_NAME):
+        self.client = MongoClient(connection_string)
         self.db = self.client[db_name]
         self.fs = GridFS(self.db)
 
-    def upload_file(self, file_path, filename):
-        with open(file_path, 'rb') as file:
-            file_id = self.fs.put(file, filename=filename)
+    def upload_file(self, data, filename, is_file_path=False):
+        if is_file_path:
+            with open(data, 'rb') as file:
+                file_id = self.fs.put(file, filename=filename)
+        else:
+            file_id = self.fs.put(data, filename=filename)
         return file_id
+    
+    def get_file(self, file_id):
+        file = self.fs.get(file_id)
+        return file
 
     def download_file(self, file_id, destination_path):
         with open(destination_path, 'wb') as file:

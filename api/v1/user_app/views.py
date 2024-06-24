@@ -16,17 +16,24 @@ from common.utils.mongo_utils import (save_or_get_user_device_token,
                                      check_user_exists, create_user, update_user, 
                                      create_user_profile, fetch_user_profile)
 
-from common.services import (VaultServiceManager, MongoDBServiceManager, 
+from common.services import (VaultServiceManager, MongoDBServiceManager, GridFSServiceManager, 
                              SocialLoginServiceManager, GeoIPServiceManager)
 
 from common import (CustomTokenAuthentication, OneFactorAuthentication, UserPermission, ValidationHelper)
+
 from rest_framework.permissions import AllowAny
 
 from config import Constants, MongoDBDocuments
-from common.utils import (get_traceback_str, get_custom_utc_datetime, 
-                          get_expiry_timestamp, mask_email, mask_mobile, 
+from common.utils import (get_expiry_timestamp, mask_email, mask_mobile, 
                           ApiResponse, CookieService, get_language_config, 
-                          get_client_ip, VEDIC_ASTROLOGY_COUNTRIES)
+                          VEDIC_ASTROLOGY_COUNTRIES)
+
+from common.decorators import log_and_time
+
+import base64
+from rest_framework import status
+from uuid import uuid4
+from django.http import HttpResponse
 
 from bson import ObjectId
 from icecream import ic as pretty_print
@@ -773,6 +780,31 @@ class VerifyOTPView(APIView):
         return response
     
 
+class LogoutView(APIView):
+    authentication_classes = [CustomTokenAuthentication]
+    permission_classes = [UserPermission]
+    serializer_class = None
+
+    def post(self, request):
+
+        try:
+            response = Response()
+            token = extract_token(request)
+            
+            mongodb_service_manager_object = None
+            blacklisted_tokens_collection = MongoDBDocuments.BLACKLISTED_TOKENS_COLLECTION
+            mongodb_service_manager_object = MongoDBServiceManager()
+            mongodb_service_manager_object.create_document(collection_name=blacklisted_tokens_collection, document={"token": str(token)})
+
+            return Response(status=status.HTTP_200_OK)
+        
+        except Exception as e:
+            return ApiResponse.internal_server_error(response=response, data={'error': str(e)} )
+        finally:
+            if mongodb_service_manager_object:
+                mongodb_service_manager_object.disconnect()
+
+
 class UserProfileRetrieveUpdateView(APIView):
     authentication_classes = [CustomTokenAuthentication]
     permission_classes = [UserPermission]
@@ -878,6 +910,31 @@ class UserProfileRetrieveUpdateView(APIView):
         return ApiResponse.success(response=response, data=profile, message="Profile updated successfully")
     
 
+class ListUserProfilesView(APIView):
+    authentication_classes = [CustomTokenAuthentication]
+    permission_classes = [UserPermission]
+    serializer_class = serializers.RequestUpdateUserProfileSerializer
+    
+    @extend_schema(
+        tags=["User Profile"],
+        description='Retrieve user profile information.',
+        summary="Get User Profile",
+    )
+    def get(self, request):
+        response = Response()
+        user_id = request.user.get('id')  # Assuming user ID is stored in the request object
+          
+        user_profile_collection = MongoDBDocuments.USER_PROFILE_COLLECTION
+        projection = {'created_at': 0, 'updated_at': 0}
+        mongodb_service_manager_object = MongoDBServiceManager()
+        user_profiles = mongodb_service_manager_object.list_documents(collection_name=user_profile_collection, filters={"user_id": str(user_id), 'is_active': True}, projection=projection)
+
+        for profile in user_profiles:
+            profile['profile_id'] = str(profile.pop('_id'))
+          
+        return ApiResponse.success(response=response, data=user_profiles)
+    
+    
 class EmailUpdateView(APIView):
     """
     View to handle email update requests for user profiles.
@@ -1074,6 +1131,7 @@ class SearchAPI(APIView):
         ],
         # responses=serializers.ResponseUserProfileSerializer
     )
+    @log_and_time
     def get(self, request, format=None):
         try:
             response = Response()
@@ -1087,14 +1145,16 @@ class SearchAPI(APIView):
             world_cities_collection = MongoDBDocuments.WORLD_CITIES_COLLECTION
             mongodb_service_manager_object = MongoDBServiceManager()
             
-            
-            # # Build the search criteria
+            # # # Build the search criteria
             # search_criteria = {
             #     "$or": [
-            #         {"display_name": {"$regex": "|".join(keywords), "$options": "i"}},
-            #         {"city_name": {"$regex": "|".join(keywords), "$options": "i"}}
+            #         # {"display_name": {"$regex": "|".join(keywords), "$options": "i"}},
+            #         {"city_name": {"$regex": "|".join(keywords), "$options": "i"}},
+            #         {"state_name": {"$regex": "|".join(keywords), "$options": "i"}},
+            #         {"country_name": {"$regex": "|".join(keywords), "$options": "i"}}
             #     ]
             # }
+            # print('search_criteria: ', search_criteria)
             
             # projection = {
             #     # Exclude fields
@@ -1103,16 +1163,17 @@ class SearchAPI(APIView):
             #     'capital': 0,
             # }
             
-            # results = mongodb_service_manager_object.list_documents(collection_name=world_cities_collection, filters=search_criteria, projection=projection)
+            # results = mongodb_service_manager_object.list_documents(collection_name=world_cities_collection, filters=search_criteria, projection=projection, limit=15)
             
-            
-            # Build the aggregation pipeline
+            # # Build the aggregation pipeline
             pipeline = [
                 {
                     "$match": {
                         "$or": [
                             {"city_name": {"$regex": "|".join(keywords), "$options": "i"}},
-                            {"display_name": {"$regex": "|".join(keywords), "$options": "i"}}
+                            {"state_name": {"$regex": "|".join(keywords), "$options": "i"}},
+                            {"country_name": {"$regex": "|".join(keywords), "$options": "i"}}
+                            # {"display_name": {"$regex": "|".join(keywords), "$options": "i"}}
                         ]
                     }
                 },
@@ -1140,4 +1201,59 @@ class SearchAPI(APIView):
         
         except Exception as e:
             return ApiResponse.internal_server_error(response=response, data={"error": str(e)})
+
+
+
+class ImageUploadView(APIView):
+    authentication_classes = [CustomTokenAuthentication]
+    permission_classes = [UserPermission]
+    serializer_class = serializers.ImageUploadSerializer
+    
+    @extend_schema(
+        tags=["Image Upload"],
+        description="",
+        summary="",
+        parameters=[serializers.ProfileIdInputSerializer]
+    )
+    def post(self, request, *args, **kwargs):
+        response = Response()
+        image_data = request.data.get('image')
+
+        if not image_data:
+            return Response({'error': 'No image data provided'}, status=status.HTTP_400_BAD_REQUEST)
         
+        try:
+            image_data = base64.b64decode(image_data)
+        except Exception as e:
+            return Response({'error': 'Invalid image data'}, status=status.HTTP_400_BAD_REQUEST)
+        
+        gridfs_service_manager_object = GridFSServiceManager()
+        image_id = gridfs_service_manager_object.upload_file(data=image_data, filename=f"{uuid4()}.png")
+        
+        response_data = {'image_id': str(request.build_absolute_uri(f'/images/{image_id}/'))}
+
+        return ApiResponse.success(response=response, data=response_data, message="Image uploaded successfully")
+    
+class ImageView(APIView):
+    
+    authentication_classes = []
+    permission_classes = []
+    serializer_class = None
+    
+    @extend_schema(
+        tags=["Image Upload"],
+        description="",
+        summary="",
+    )
+    def get(self, request, image_id, *args, **kwargs):
+        
+        gridfs_service_manager_object = GridFSServiceManager()
+        gridfs_file = gridfs_service_manager_object.get_file(file_id=ObjectId(image_id))
+        
+        # Retrieve the file from GridFS
+        # gridfs_file = fs.get(ObjectId(image.gridfs_id))
+        response = HttpResponse(gridfs_file.read(), content_type=gridfs_file.content_type)
+        response['Content-Disposition'] = f'inline; filename="{gridfs_file.filename}"'
+        return response
+    
+    

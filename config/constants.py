@@ -51,6 +51,8 @@ class MongoDBDocuments:
     used within the application.
     """
     
+    BLACKLISTED_TOKENS_COLLECTION = 'blacklisted_tokens'
+    
     CONFIGURATIONS_COLLECTION = 'configurations'
     VAULT_TOKEN_EXPIRY_ID = "vault_token_expiry"
     
@@ -59,4 +61,6 @@ class MongoDBDocuments:
     USER_PROFILE_COLLECTION = 'user_profiles'
     
     WORLD_CITIES_COLLECTION = 'world_cities'
+    
+    
     

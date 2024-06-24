@@ -3,11 +3,12 @@ import jwt
 
 from django.conf import settings
 from rest_framework import exceptions
-from rest_framework.authentication import (TokenAuthentication, BaseAuthentication,
+from rest_framework.authentication import (TokenAuthentication,
                                            get_authorization_header)
 
 from jwt.exceptions import DecodeError
-from common.services.vault import VaultServiceManager
+from common.services import VaultServiceManager, MongoDBServiceManager
+from config import MongoDBDocuments
 
 from common.decorators import log_and_time
 import time
@@ -23,6 +24,7 @@ logger = logging.getLogger(__name__)
 # console_handler.setFormatter(formatter)
 # logger.addHandler(console_handler)
 
+
 class CustomTokenAuthentication(TokenAuthentication):
     """
     Simple token based authentication.
@@ -32,7 +34,7 @@ class CustomTokenAuthentication(TokenAuthentication):
     "Token 1234567890abcdef".  Token authentication is required to perform API
     """
     def __init__(self):
-        self.vault_obj = VaultServiceManager()
+        # self.vault_obj = VaultServiceManager()
         self.invalid_token_str = "Invalid token"
         self.token_expired_str = "Token expired"
 
@@ -84,6 +86,7 @@ class CustomTokenAuthentication(TokenAuthentication):
 
     @log_and_time
     def get_vault_access_client(self):
+        self.vault_obj = VaultServiceManager()
         vault_client = self.vault_obj.VAULT_APP_CLIENT
         if vault_client.is_authenticated():
             return vault_client
@@ -142,6 +145,16 @@ class CustomTokenAuthentication(TokenAuthentication):
             raise exceptions.AuthenticationFailed(
                 'Invalid token header. Token string should not contain invalid characters.')
         
+        if token_key is not None:
+            
+            blacklisted_tokens_collection = MongoDBDocuments.BLACKLISTED_TOKENS_COLLECTION
+            
+            mongodb_service_manager_object = MongoDBServiceManager()
+            blacklisted_token = mongodb_service_manager_object.read_document(collection_name=blacklisted_tokens_collection, query={'token': token_key})
+            
+            if blacklisted_token:
+                raise exceptions.AuthenticationFailed(self.token_expired_str)
+           
         res_authenticate_credentials = self.authenticate_credentials(request, token_key)
         end_time = time.time()
         logger.info(f"--- END authenticate method AT : {end_time}")
