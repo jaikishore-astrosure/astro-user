@@ -10,7 +10,7 @@ SECRET_KEY = env.get_value('SECRET_KEY')
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = env.get_value('DEBUG')
 
-ALLOWED_HOSTS = env.list('ALLOWED_HOSTS')
+ALLOWED_HOSTS = ['*'] #env.list('ALLOWED_HOSTS')
 
 if DEBUG:
     ALLOWED_HOSTS += ['127.0.0.1']
