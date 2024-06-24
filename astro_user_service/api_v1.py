@@ -7,7 +7,6 @@ from drf_spectacular.views import SpectacularAPIView, SpectacularRedocView, Spec
 
 BASE_PATH = 'api/v1/user'
 
-
 schema_view = get_schema_view(
     openapi.Info(
       title="AstroKure Test API",
@@ -27,7 +26,7 @@ api_v1 = [
     path(f'{BASE_PATH}/swagger/', SpectacularSwaggerView.as_view(url_name='schema'), name='swagger-ui'),
     path(f'{BASE_PATH}/swagger/redoc/', SpectacularRedocView.as_view(url_name='schema'), name='redoc-ui'),
     
-    path("", include('api.version.urls')),
+    path(f"{BASE_PATH}/", include('api.version.urls')),
     path(f"{BASE_PATH}/", include('api.legal_pages_app.urls')),
     path(f"{BASE_PATH}/", include('api.v1.user_app.auth_urls')),
     path(f"{BASE_PATH}/", include('api.v1.user_app.urls')),
