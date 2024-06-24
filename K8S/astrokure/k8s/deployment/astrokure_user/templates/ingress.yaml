@@ -15,22 +15,22 @@ spec:
   - host: "{{ .Values.domain }}.kuremeds.com"
     http:
       paths:
-      - pathType: ImplementationSpecific
-        path: /*
+      - pathType: Prefix
+        path: /
         backend:
           service:
             name: {{ template "astrokure.fullname" . }}
             port:
               number: {{ .Values.service.externalPort }}
       - pathType: Prefix
-        path: /api/v1/
+        path: /horoscpe/
         backend:
           service:
             name: {{ .Values.service.horoscope }}
             port:
               number: {{ .Values.service.externalPort }}
       - pathType: Prefix
-        path: /api/v1/
+        path: /language/
         backend:
           service:
             name: {{ .Values.service.language }}
