@@ -13,7 +13,7 @@ urlpatterns = [
 
 
     # User profile email verification
-    path('auth/email/verify/<str:profile_id>/', views.EmailUpdateView.as_view(), name='verify-email'),
-    path('auth/verify-email-otp/<str:profile_id>/', views.VerifyEmailOTPView.as_view(), name='verify-email-otp'),
+    path('auth/email/verify/', views.EmailUpdateView.as_view(), name='verify-email'),
+    path('auth/verify-email-otp/', views.VerifyEmailOTPView.as_view(), name='verify-email-otp'),
 ]
 

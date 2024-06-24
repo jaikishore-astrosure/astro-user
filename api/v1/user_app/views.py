@@ -151,7 +151,7 @@ class UserLoginView(APIView):
         if missing_fields:
             return ApiResponse.error(
                 response=response, 
-                data={'missing_fields': missing_fields}, 
+                data={'error': 'Please enter required field.', 'missing_fields': missing_fields}, 
                 message="Missing required fields"
             )
         
@@ -161,7 +161,7 @@ class UserLoginView(APIView):
         if not ValidationHelper.validate_language(default_language):
             return ApiResponse.error(
                 response=response, 
-                data={'message': 'Unsupported language. please choose a valid language.'},
+                data={'error': 'Please choose a valid language.', 'message': 'Unsupported language. please choose a valid language.'},
                 message='Unsupported language.'
             )
         
@@ -170,14 +170,14 @@ class UserLoginView(APIView):
         if payload.get("login_type") == "mobile_number" and payload.get("mobile_number") and not ValidationHelper.validate_mobile_number(payload.get("mobile_number")):
             return ApiResponse.error(
                 response=response, 
-                data={'message': 'Invalid Mobile No. please enter a valid mobile number.'},
+                data={'error': 'Please enter a valid mobile number.', 'message': 'Invalid Mobile No. please enter a valid mobile number.'},
                 message='Invalid Mobile No.'
             )
     
         if payload.get("login_type") == "email" and payload.get("email") and not ValidationHelper.validate_email(payload.get("email")):
             return ApiResponse.error(
                 response=response, 
-                data={'message': 'Invalid Email ID. please enter a valid Email ID.'},
+                data={'error': 'Please enter a valid Email ID.', 'message': 'Invalid Email ID. please enter a valid Email ID.'},
                 message='Invalid Email ID.'
             )
 
@@ -196,7 +196,7 @@ class UserLoginView(APIView):
             if not social_login_result.get("success"):
                 return ApiResponse.auth_failed(
                     response=response, 
-                    data={'message': social_login_result.get("message")}
+                    data={'error': social_login_result.get("message")}
                 )
             
             else:
@@ -425,7 +425,7 @@ class UserLoginView(APIView):
 
             response_data = {
                 'otp_block_status': user_blocked,
-                'otp_block_error_message': language_config.get('otp_block_error_message').format(remaining_hour, remaining_minutes)
+                'error': language_config.get('otp_block_error_message').format(remaining_hour, remaining_minutes)
             }
             
             response = ApiResponse.user_blocked(response=response, data=response_data, message=language_config.get('user_blocked_message'))
@@ -530,7 +530,7 @@ class ResendOTPView(APIView):
 
             response_data = {
                 'otp_block_status': user_blocked,
-                'otp_block_error_message': language_config.get('otp_block_error_message').format(remaining_hour, remaining_minutes)
+                'error': language_config.get('otp_block_error_message').format(remaining_hour, remaining_minutes)
             }
             
             response = ApiResponse.user_blocked(response=response, data=response_data)
@@ -773,7 +773,7 @@ class VerifyOTPView(APIView):
                 message = language_config.get('login_successful_message')
             response = ApiResponse.success(response=response, data=response_data, message=message)
         else:
-            response_data["otp_error_message"] = message
+            response_data["error"] = message
             message = language_config.get('otp_verification_failed_message')
             response = ApiResponse.auth_failed(response=response, data=response_data, message=message)
             
@@ -785,6 +785,11 @@ class LogoutView(APIView):
     permission_classes = [UserPermission]
     serializer_class = None
 
+    @extend_schema(
+        tags=["Authentication APIs"],
+        description='Logout the user from the system',
+        summary="Logout the user from the system",
+    )
     def post(self, request):
 
         try:
@@ -814,13 +819,17 @@ class UserProfileRetrieveUpdateView(APIView):
         tags=["User Profile"],
         description='Retrieve user profile information.',
         summary="Get User Profile",
-        parameters=[serializers.UserLanguageInputSerializer],
+        parameters=[
+            serializers.UserLanguageInputSerializer,
+            serializers.ProfileIdInputSerializer
+        ],
         responses=serializers.ResponseUserProfileSerializer
     )
-    def get(self, request, profile_id, *arg, **kwargs):
+    def get(self, request, *arg, **kwargs):
         response = Response()
         
-        user_id = request.user.get('id')
+        user_id = request.user.get('id', None)
+        profile_id = request.query_params.get('profile_id', None)
         print('user_id: ', user_id)
         
         if not ValidationHelper.validate_object_id(object_id=user_id):
@@ -909,6 +918,94 @@ class UserProfileRetrieveUpdateView(APIView):
         
         return ApiResponse.success(response=response, data=profile, message="Profile updated successfully")
     
+    
+    @extend_schema(
+        tags=["User Profile"],
+        description='Add user profile information.',
+        summary="Create User Profile",
+        responses=serializers.ResponseUserProfileSerializer
+    )
+    def post(self, request):
+        response = Response()
+        user_id = request.user.get('id')  # Assuming user ID is stored in the request object
+        pretty_print(user_id)
+        
+        payload = request.data.copy()
+        pretty_print(payload)
+        
+        # self.set_astrology(payload=payload, country=country_name)
+        
+        required_fields = self.fetch_required_fields(payload)
+        pretty_print(required_fields)
+        
+        missing_fields = ValidationHelper.validate_required_fields(payload, required_fields)
+        
+        if missing_fields:
+            return ApiResponse.error(
+                response=response, 
+                data={'error': 'Please enter required field.', 'missing_fields': missing_fields}, 
+                message="Missing required fields"
+            )
+            
+        # serializer = serializers.RequestUpdateUserProfileSerializer(data=request.data)
+        # if serializer.is_valid():
+        #     data = serializer.validated_data
+        #     data['is_primary_profile'] = False  # Ensure the profile is marked as not primary
+
+        #     # client = MongoClient(settings.MONGO_URI)
+        #     # db = client[settings.MONGO_DB_NAME]
+        #     # user_profiles = db.user_profiles
+
+        #     # user_profiles.insert_one(data)
+            
+        #     user_profile_collection = MongoDBDocuments.USER_PROFILE_COLLECTION
+        #     mongodb_service_manager_object = MongoDBServiceManager()
+        #     mongodb_service_manager_object.create_document(collection_name=user_profile_collection, document={})
+
+        return Response({"message": "Profile created successfully"}, status=status.HTTP_201_CREATED)
+        # return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+    def fetch_required_fields(self, payload):
+        # Determine required fields based on is_social_login and login_type
+        required_fields = [
+            "full_name", "gender", "date_of_birth", 
+            "birth_time", "birth_place", "mobile_number", "email"
+        ]
+        
+        if not payload.get("birth_place"):
+            required_fields += [
+                "birth_time", "latitude", "longitude"
+            ]
+        
+        return required_fields
+    
+    def get_target_credentials(self, payload):
+        
+        if payload.get("login_type") == "email":
+            return payload.get("email")
+        
+        elif payload.get("login_type") == "mobile_number":
+            return payload.get("country_code") + payload.get("mobile_number")
+        
+        else:
+            if payload.get("email"):
+                return payload.get("email")
+            
+            if payload.get("mobile_number"):
+                return payload.get("country_code") + payload.get("mobile_number")
+            
+            if payload.get("username"):
+                return payload.get("username")
+
+    def set_astrology(self, payload, country):
+        if country:
+            if country in VEDIC_ASTROLOGY_COUNTRIES:
+                payload['default_astrology'] = 'vedic north'
+            else:
+                payload['default_astrology'] = 'western'
+        else:    
+            payload['default_astrology'] = 'vedic north'
+
 
 class ListUserProfilesView(APIView):
     authentication_classes = [CustomTokenAuthentication]
@@ -933,8 +1030,8 @@ class ListUserProfilesView(APIView):
             profile['profile_id'] = str(profile.pop('_id'))
           
         return ApiResponse.success(response=response, data=user_profiles)
-    
-    
+  
+     
 class EmailUpdateView(APIView):
     """
     View to handle email update requests for user profiles.
@@ -952,8 +1049,9 @@ class EmailUpdateView(APIView):
         tags=["Email Authentication APIs"],
         description='Endpoint to initiate the process of updating a user\'s email address. Sends a verification OTP to the new email address.',
         summary='Initiate Email Update',
+        parameters=[serializers.ProfileIdInputSerializer]
     )
-    def post(self, request, profile_id):
+    def post(self, request, *args, **kwargs):
         """
         Handle POST request to initiate email update.
 
@@ -967,9 +1065,17 @@ class EmailUpdateView(APIView):
         response = Response()
         
         user_id = request.user.get('id', None)
+        profile_id = request.query_params('profile_id', None)
     
         if not user_id:
             return ApiResponse.auth_failed(response, data={"error": "You are not authorized to perform this operation."}, message="Permission denied.")
+
+        if not ValidationHelper.validate_object_id(object_id=user_id):
+            return ApiResponse.error(response, data={"error": f"Invalid user ID : {user_id}"}, message="Invalid user ID")
+        
+        if not ValidationHelper.validate_object_id(object_id=profile_id):
+            return ApiResponse.error(response, data={"error": f"Invalid profile ID : {profile_id}"}, message="Invalid profile ID")
+
 
         user_email = request.data.get('email', None)
         
@@ -1022,13 +1128,14 @@ class VerifyEmailOTPView(APIView):
     authentication_classes = [CustomTokenAuthentication]
     permission_classes = [UserPermission]
     serializer_class = serializers.VerifyEmailOTPSerializer
+    parameters=[serializers.ProfileIdInputSerializer],
 
     @extend_schema(
         tags=["Email Authentication APIs"],
         description='Endpoint to verify the OTP sent to the user\'s email address for updating the email.',
         summary="Verify Email OTP",
     )
-    def post(self, request, profile_id):
+    def post(self, request, *args, **kwargs):
         """
         Handle POST request to verify email update OTP.
 
@@ -1045,14 +1152,22 @@ class VerifyEmailOTPView(APIView):
         user_input = request.data
         
         user_id = request.user.get('id')
+        profile_id = request.query_params('profile_id', None)
         
+        if not ValidationHelper.validate_object_id(object_id=user_id):
+            return ApiResponse.error(response, data={"error": f"Invalid user ID : {user_id}"}, message="Invalid user ID")
+        
+        if not ValidationHelper.validate_object_id(object_id=profile_id):
+            return ApiResponse.error(response, data={"error": f"Invalid profile ID : {profile_id}"}, message="Invalid profile ID")
+
+
         if not user_id:
             return ApiResponse.auth_failed(response, data={"error": "You are not authorized to perform this operation."}, message="Permission denied.")
 
         missing_required_field = ValidationHelper.validate_required_fields(user_input=user_input, required_fields=['otp', 'otp_token'])
         
         if missing_required_field:
-            return ApiResponse.error(response, data={"error": f"Missing required field: {missing_required_field}"}, message="Missing required field")
+            return ApiResponse.error(response, data={'error': 'Please enter required field.', "message": f"Missing required field: {missing_required_field}"}, message="Missing required field")
         
         email_otp = request.data.get('otp', None)
         otp_token = request.data.get('otp_token', None)
@@ -1122,9 +1237,9 @@ class SearchAPI(APIView):
     serializer_class = serializers.ResponseCitySearchSerializer
     
     @extend_schema(
-        tags=[""],
-        description="",
-        summary="",
+        tags=["Search API"],
+        description="Search city name and information",
+        summary="City search API",
         parameters=[
             serializers.UserLanguageInputSerializer,
             serializers.SearchInputSerializer
@@ -1136,63 +1251,104 @@ class SearchAPI(APIView):
         try:
             response = Response()
             query = request.query_params.get('q', '')
+            
             if not query:
                 return ApiResponse.error(response=response, data={"error": "No search query provided."}, message="No search query provided.")
             
             # Split the search string into keywords
-            keywords = query.split()
+            # keywords = query.split()
             
             world_cities_collection = MongoDBDocuments.WORLD_CITIES_COLLECTION
             mongodb_service_manager_object = MongoDBServiceManager()
             
-            # # # Build the search criteria
-            # search_criteria = {
-            #     "$or": [
-            #         # {"display_name": {"$regex": "|".join(keywords), "$options": "i"}},
-            #         {"city_name": {"$regex": "|".join(keywords), "$options": "i"}},
-            #         {"state_name": {"$regex": "|".join(keywords), "$options": "i"}},
-            #         {"country_name": {"$regex": "|".join(keywords), "$options": "i"}}
-            #     ]
-            # }
-            # print('search_criteria: ', search_criteria)
+            # # Build the search criteria
+            search_criteria = {
+                "$or": [
+                    {"display_name": {"$regex": query, "$options": "i"}},
+                ]
+            }
             
-            # projection = {
-            #     # Exclude fields
-            #     '_id': 0,
-            #     'iso3': 0,
-            #     'capital': 0,
-            # }
+            projection = {
+                # Exclude fields
+                '_id': 0,
+                'iso3': 0,
+                'capital': 0,
+            }
             
-            # results = mongodb_service_manager_object.list_documents(collection_name=world_cities_collection, filters=search_criteria, projection=projection, limit=15)
+            results = mongodb_service_manager_object.list_documents(collection_name=world_cities_collection, filters=search_criteria, projection=projection, limit=15)
             
-            # # Build the aggregation pipeline
-            pipeline = [
-                {
-                    "$match": {
-                        "$or": [
-                            {"city_name": {"$regex": "|".join(keywords), "$options": "i"}},
-                            {"state_name": {"$regex": "|".join(keywords), "$options": "i"}},
-                            {"country_name": {"$regex": "|".join(keywords), "$options": "i"}}
-                            # {"display_name": {"$regex": "|".join(keywords), "$options": "i"}}
-                        ]
-                    }
-                },
-                {
-                    "$project": {
-                        "_id": 0,
-                        "id": 1,
-                        "display_name": 1,
-                        "city_name": 1,
-                        "state_name": 1,
-                        "country_name": 1,
-                        "latitude": 1,
-                        "longitude": 1,
-                        "iso2": 1
-                    }
-                }
-            ]
+            # pipeline = [
+            #     {
+            #         '$match': {
+            #             '$or': [
+            #                 {
+            #                     'display_name': {
+            #                         '$options': 'i', 
+            #                         '$regex': f'^{query}'
+            #                     }
+            #                 }, {
+            #                     'display_name': {
+            #                         '$options': 'i', 
+            #                         '$regex': f'.*{query}.*'
+            #                     }
+            #                 }, {
+            #                     'display_name': {
+            #                         '$options': 'i', 
+            #                         '$regex': f'{query}$'
+            #                     }
+            #                 }
+            #             ]
+            #         }
+            #     }, {
+            #         '$project': {
+            #             '_id': 0, 
+            #             'iso3': 0, 
+            #             'capital': 0
+            #         }
+            #     }, {
+            #         '$limit': 15
+            #     }
+            # ]
+
+            # # pipeline = [
+            # #     {
+            # #         "$search": {
+            # #             "index": "city_display_name_index",  # Use the name of the search index you created
+            # #             "text": {
+            # #                 "query": keywords,
+            # #                 "path": "display_name",
+            # #                 "fuzzy": {
+            # #                     "maxEdits": 2,  # Maximum number of character changes to consider a match
+            # #                     "prefixLength": 2  # Number of initial characters that must exactly match
+            # #                 }
+            # #             }
+            # #         }
+            # #     },
+            # #     {
+            # #         "$project": {
+            # #             "_id": 0,
+            # #             "id": 1,
+            # #             "display_name": 1,
+            # #             "city_name": 1,
+            # #             "state_name": 1,
+            # #             "country_name": 1,
+            # #             "latitude": 1,
+            # #             "longitude": 1,
+            # #             "iso2": 1,
+            # #             "score": {"$meta": "searchScore"}  # Get the relevance score
+            # #         }
+            # #     },
+            # #     {
+            # #         "$sort": {
+            # #             "score": -1  # Sort by relevance score
+            # #         }
+            # #     }
+            # # ]
+
+
+            # pretty_print(pipeline)
             
-            results = mongodb_service_manager_object.list_documents_with_aggregate(collection_name=world_cities_collection, pipeline=pipeline, skip_count=1, page_size=15)
+            # results = mongodb_service_manager_object.list_documents_with_aggregate(collection_name=world_cities_collection, pipeline=pipeline) # , skip_count=1, page_size=15
             
             if not results:
                 return ApiResponse.success(response=response, data=[], message="No result found")
@@ -1201,7 +1357,6 @@ class SearchAPI(APIView):
         
         except Exception as e:
             return ApiResponse.internal_server_error(response=response, data={"error": str(e)})
-
 
 
 class ImageUploadView(APIView):
