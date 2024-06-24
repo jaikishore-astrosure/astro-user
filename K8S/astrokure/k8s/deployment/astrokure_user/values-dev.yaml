@@ -14,6 +14,8 @@ service:
   type: NodePort
   externalPort: 8000
   internalPort: 8000
+  horoscope: astrokure-horoscope-dev
+  language: astrokure-language-dev
 resources:
   limits:
     memory: "600Mi"
@@ -23,7 +25,7 @@ resources:
     cpu: "200m"
 alb:
   group: k8s-kuremedsdevglobal
-domain: astrokure-user-dev
+domain: dev-api-astrokure
 livenessProbe:
   initialDelaySeconds: 30
   periodSeconds: 10
