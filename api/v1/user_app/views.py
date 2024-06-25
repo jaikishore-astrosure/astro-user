@@ -862,10 +862,11 @@ class UserProfileCreateRetrieveUpdateView(APIView):
         ],
         responses=serializers.ResponseUserProfileSerializer
     )
-    def patch(self, request, profile_id):
+    def patch(self, request):
         response = Response()
         
         user_id = request.user.get('id')
+        profile_id = request.query_params.get('profile_id')
         
         if not user_id:
             return ApiResponse.auth_failed(response, data={"error": "You are not authorized to perform this operation."}, message="Permission denied.")
