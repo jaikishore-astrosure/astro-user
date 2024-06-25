@@ -184,7 +184,7 @@ class UserLoginView(APIView):
         registration_required = True
         target_cred = self.get_target_credentials(payload)
         
-        user_email = payload.get("email")
+        user_email = payload.get("email").lower()
         mobile_number = payload.get("mobile_number")
         
         if payload.get("is_social_login"):
@@ -207,7 +207,7 @@ class UserLoginView(APIView):
                 full_name = social_login_result.get("data").get("name", None)
                 
                 payload['social_user_id'] = _id
-                payload['email'] = user_email
+                payload['email'] = user_email.lower() if user_email else None
                 payload['mobile_number'] = mobile_number
                 payload['full_name'] = full_name
                 
@@ -243,7 +243,7 @@ class UserLoginView(APIView):
             'login_type': payload.get("login_type"),
             'social_user_id': payload.get("social_user_id"),
             'mobile_number': payload.get("mobile_number"),
-            'email': payload.get("email"),
+            'email': payload.get("email").lower(),
             'is_verified': False,
             'is_active': True
         }
@@ -282,7 +282,7 @@ class UserLoginView(APIView):
                     'location': payload.get("location", {}),
                     'ip_address': payload.get("ip_address"),
                     'mobile_number': payload.get("mobile_number"),
-                    'email': payload.get("email"),
+                    'email': payload.get("email").lower(),
                     'default_language': default_language,
                     'default_astrology': payload.get("default_astrology"),
                     'date_of_join': date_of_join,
@@ -457,12 +457,12 @@ class ResendOTPView(APIView):
         default_language = extracted_payload.get('default_language', 'en')
         
         pretty_print(extracted_payload)
-        record = check_user_exists(extracted_payload.get("email"), extracted_payload.get("mobile_number"), login_type=extracted_payload.get("login_type"))
+        record = check_user_exists(extracted_payload.get("email").lower(), extracted_payload.get("mobile_number"), login_type=extracted_payload.get("login_type"))
         pretty_print('record: ', record)
 
         is_previous_login = False
         if not record:
-            user_id = extracted_payload.get("email") or extracted_payload.get("mobile_number") 
+            user_id = extracted_payload.get("email").lower() or extracted_payload.get("mobile_number") 
         else:
             user_id = str(record["_id"])
             
@@ -617,7 +617,7 @@ class VerifyOTPView(APIView):
         
         default_language = extracted_payload.get("default_language")
         
-        record = check_user_exists(extracted_payload.get("email"), extracted_payload.get("mobile_number"), login_type=extracted_payload.get("login_type"))
+        record = check_user_exists(extracted_payload.get("email").lower(), extracted_payload.get("mobile_number"), login_type=extracted_payload.get("login_type"))
         
         is_previous_login = False
         if record:
@@ -685,7 +685,7 @@ class VerifyOTPView(APIView):
                     'birth_timezone': None,
                     'location': extracted_payload.get('location', {}),
                     'mobile_number': extracted_payload.get("mobile_number"),
-                    'email': extracted_payload.get("email"),
+                    'email': extracted_payload.get("email").lower(),
                     'default_language': default_language,
                     'default_astrology': extracted_payload.get("default_astrology"),
                     'date_of_join': date_of_join,
@@ -740,10 +740,10 @@ class VerifyOTPView(APIView):
                 
                 if record:
                     user_id = str(record.get('_id'))
-                    recipient_email = record.get('email')
+                    recipient_email = record.get('email').lower()
                 else:
                     user_id = target_cred
-                    recipient_email = extracted_payload.get("email")
+                    recipient_email = extracted_payload.get("email").lower()
                 
                 is_success, _ = send_welcome_mail(recipient_email=recipient_email, username='user', language=default_language)
                 
@@ -1091,6 +1091,7 @@ class EmailUpdateView(APIView):
 
 
         user_email = request.data.get('email', None)
+        user_email = user_email.lower() if user_email else None
         
         if not user_email:
             return ApiResponse.error(response=response, data={"error": "Email is required"}, message="Email is required")
@@ -1197,6 +1198,7 @@ class VerifyEmailOTPView(APIView):
             return ApiResponse.error(response, data={"error": "Entered OTP is expired"}, message="OTP is expired")
 
         email = user_data.get('email', None)
+        email = email.lower() if email else None
         
         if not ValidationHelper.validate_email(email=email):
             return ApiResponse.error(response=response, data={"error": f"Invalid email: {email}"}, message="Invalid email")
