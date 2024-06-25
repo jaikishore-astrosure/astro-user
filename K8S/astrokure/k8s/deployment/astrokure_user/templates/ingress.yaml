@@ -37,7 +37,7 @@ spec:
             port:
               number: {{ .Values.service.externalPort }}
       - pathType: Prefix
-        path: /api/v1/llm/
+        path: /api/v1/llm-summary/
         backend:
           service:
             name: {{ .Values.service.llm }}
