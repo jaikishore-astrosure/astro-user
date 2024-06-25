@@ -457,7 +457,7 @@ class ResendOTPView(APIView):
         default_language = extracted_payload.get('default_language', 'en')
         
         pretty_print(extracted_payload)
-        record = check_user_exists(extracted_payload.get("email"), extracted_payload.get("mobile_number"))
+        record = check_user_exists(extracted_payload.get("email"), extracted_payload.get("mobile_number"), login_type=extracted_payload.get("login_type"))
         pretty_print('record: ', record)
 
         is_previous_login = False
@@ -617,7 +617,7 @@ class VerifyOTPView(APIView):
         
         default_language = extracted_payload.get("default_language")
         
-        record = check_user_exists(extracted_payload.get("email"), extracted_payload.get("mobile_number"))
+        record = check_user_exists(extracted_payload.get("email"), extracted_payload.get("mobile_number"), login_type=extracted_payload.get("login_type"))
         
         is_previous_login = False
         if record:
