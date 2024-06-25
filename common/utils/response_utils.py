@@ -136,7 +136,7 @@ class ApiResponse:
             "status_code": HTTP_403_FORBIDDEN,
             "success": False,
             "message": message,
-            "body": {"details": data} if data else {"details": "The user has been blocked due to multiple failed login attempts."}
+            "body": data if data else "The user has been blocked due to multiple failed login attempts."
         }
         response.status_code = HTTP_403_FORBIDDEN
         return response

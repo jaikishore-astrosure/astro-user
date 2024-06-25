@@ -44,7 +44,7 @@ INSTALLED_APPS = [
     'django_ses',
     
     #? CUSTOM APP
-    'apps.core',
+    'apps.core', # Common apps
     'apps.version',
     'apps.user_app',
     'apps.legal_pages_app',
