@@ -42,6 +42,6 @@ urlpatterns = [
     # path('user/swagger/schema/download/', SpectacularAPIView.as_view(), name='schema'),
     # path('user/swagger/', SpectacularSwaggerView.as_view(url_name='schema'), name='swagger-ui'),
     # path('user/swagger/redoc/', SpectacularRedocView.as_view(url_name='schema'), name='redoc-ui'),
-    path('admin/', admin.site.urls),
+    # path('admin/', admin.site.urls),
 ] + api_v1
 

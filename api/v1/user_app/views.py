@@ -184,7 +184,9 @@ class UserLoginView(APIView):
         registration_required = True
         target_cred = self.get_target_credentials(payload)
         
-        user_email = payload.get("email").lower()
+        user_email = payload.get("email")
+        user_email = user_email.lower() if user_email else None
+        
         mobile_number = payload.get("mobile_number")
         
         if payload.get("is_social_login"):
