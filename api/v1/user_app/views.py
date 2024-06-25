@@ -857,6 +857,9 @@ class UserProfileCreateRetrieveUpdateView(APIView):
         tags=["User Profile"],
         description='Update user profile information.',
         summary="Update User Profile",
+        parameters=[
+            serializers.ProfileIdInputSerializer
+        ],
         responses=serializers.ResponseUserProfileSerializer
     )
     def patch(self, request, profile_id):
