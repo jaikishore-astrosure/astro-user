@@ -41,7 +41,9 @@ def check_user_exists(email, mobile_number, username=None, login_type=None, is_s
     if login_type == "mobile_number":
         queries = [{"mobile_number": mobile_number}]
 
-    document = mongodb_manager.read_document(collection_name=user_collection, query={"$or": queries}, projection=None)        
+    query={"$or": queries}
+
+    document = mongodb_manager.read_document(collection_name=user_collection, query=query, projection=None)        
 
     # return document if document and document.get("username") not in ["", None] else None
     return document if document else None

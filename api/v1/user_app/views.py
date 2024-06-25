@@ -213,7 +213,7 @@ class UserLoginView(APIView):
                 
                 target_cred = user_email or mobile_number
                 
-        record = check_user_exists(user_email, mobile_number)
+        record = check_user_exists(user_email, mobile_number, login_type=login_type)
 
         is_previous_login = False
         
@@ -340,7 +340,9 @@ class UserLoginView(APIView):
             default_language = user_profile.get("default_language")
             
             registration_required = False
+            print('user_id: ', user_id)
             login_success, success, token_hash, token_secret_path, expiry, user_blocked, remaining_hour, remaining_minutes = authenticate(user_id=user_id, raw_password=None, admin=admin_flag)
+            print('login_success, success, token_hash, token_secret_path, expiry, user_blocked, remaining_hour, remaining_minutes: ', login_success, success, token_hash, token_secret_path, expiry, user_blocked, remaining_hour, remaining_minutes)
             
             if login_success and success and not user_blocked:
                 
