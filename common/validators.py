@@ -1,5 +1,6 @@
 from django.utils.translation import gettext as _
 import re
+from datetime import datetime
 from .utils.generics import (SUPPORTED_LANGUAGES_CODE_LIST, 
                              SUPPORTED_DEVICE_TYPES, 
                              SUPPORTED_LOGIN_TYPES, 
@@ -141,9 +142,68 @@ class ValidationHelper:
 
     @staticmethod
     def validate_object_id(object_id):
+        """
+        Validate if the given string is a valid ObjectId.
+        
+        Parameters:
+        str_id (str): The string to validate.
+        
+        Returns:
+        bool: True if the string is a valid ObjectId, False otherwise.
+        """
         try:
-            object_id = ObjectId(object_id)
-        except:
+            ObjectId(object_id)
+        except Exception:
             return False
         return True
+    
+    @staticmethod
+    def convert_str_to_object_id(str_id):
+        """
+        Convert a string to an ObjectId.
+        
+        Parameters:
+        str_id (str): The string representation of the ObjectId.
+        
+        Returns:
+        ObjectId: The ObjectId if conversion is successful.
+        None: If the conversion fails.
+        """
+        try:
+            return ObjectId(str_id)
+        except Exception:
+            return None
 
+    @staticmethod
+    def convert_object_id_to_str(object_id):
+        """
+        Convert an ObjectId to a string.
+        
+        Parameters:
+        object_id (ObjectId): The ObjectId to convert.
+        
+        Returns:
+        str: The string representation of the ObjectId if conversion is successful.
+        None: If the conversion fails.
+        """
+        try:
+            return str(ObjectId(object_id))
+        except Exception:
+            return None
+        
+    @staticmethod
+    def validate_date_string(date_string, date_format='%Y-%m-%d'):
+        """
+        Validate if the given date string is in the format YYYY-MM-DD.
+        
+        Parameters:
+        date_string (str): The date string to validate.
+        
+        Returns:
+        bool: True if the date string is valid and in the correct format, False otherwise.
+        """
+        try:
+            datetime.strptime(date_string, date_format)
+            return True
+        except ValueError:
+            return False

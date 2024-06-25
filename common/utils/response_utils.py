@@ -13,7 +13,7 @@ class ApiResponse:
     """
 
     @staticmethod
-    def success(response, data={}, message="Request was successful"):
+    def success(response, data={}, message="Request was successful", status_code=HTTP_200_OK):
         print('success------------------')
         """
         Generates a success response.
@@ -26,16 +26,16 @@ class ApiResponse:
             Response: A Response object with HTTP status 200.
         """
         response.data = {
-            "status_code": HTTP_200_OK,
+            "status_code": status_code,
             "success": True,
             "message": message,
             "body": data
         }
-        response.status=HTTP_200_OK
+        response.status_code = status_code
         return response
     
     @staticmethod
-    def error(response, data={}, message="An error occurred"):
+    def error(response, data={}, message="An error occurred", status_code=HTTP_400_BAD_REQUEST):
         """
         Generates an error response.
 
@@ -47,16 +47,16 @@ class ApiResponse:
             Response: A Response object with HTTP status 400.
         """
         response.data = {
-            "status_code": HTTP_400_BAD_REQUEST,
+            "status_code": status_code,
             "success": False,
             "message": message,
             "body": data
         }
-        response.status_code = HTTP_400_BAD_REQUEST
+        response.status_code = status_code
         return response
     
     @staticmethod
-    def not_found(response, data={}, message="The resource you are looking for does not exist."):
+    def not_found(response, data={}, message="The resource you are looking for does not exist.", status_code=HTTP_404_NOT_FOUND):
         """
         Creates a 404 Not Found response.
 
@@ -69,17 +69,17 @@ class ApiResponse:
         """
 
         response.data = {
-                "status_code": HTTP_404_NOT_FOUND,
+                "status_code": status_code,
                 "success": False,
                 "message": message,
                 "body": data
             }
-        response.status_code = HTTP_404_NOT_FOUND
+        response.status_code = status_code
         
         return response
     
     @staticmethod
-    def auth_failed(response, data={}, message="Authentication failed"):
+    def auth_failed(response, data={}, message="Authentication failed", status_code=HTTP_401_UNAUTHORIZED):
         """
         Generates an authentication failed response.
 
@@ -91,16 +91,16 @@ class ApiResponse:
             Response: A Response object with HTTP status 401.
         """
         response.data = {
-            "status_code": HTTP_401_UNAUTHORIZED,
+            "status_code": status_code,
             "success": False,
             "message": message,
             "body": data
         }
-        response.status_code = HTTP_401_UNAUTHORIZED
+        response.status_code = status_code
         return response
     
     @staticmethod
-    def login_not_allowed(response, data={}, message="Login not allowed"):
+    def login_not_allowed(response, data={}, message="Login not allowed", status_code=HTTP_403_FORBIDDEN):
         """
         Generates a login not allowed response.
 
@@ -112,16 +112,16 @@ class ApiResponse:
             Response: A Response object with HTTP status 403.
         """
         response.data = {
-            "status_code": HTTP_403_FORBIDDEN,
+            "status_code": status_code,
             "success": False,
             "message": message,
             "body": data
         }
-        response.status_code = HTTP_403_FORBIDDEN
+        response.status_code = status_code
         return response
     
     @staticmethod
-    def user_blocked(response, data={}, message="User is blocked"):
+    def user_blocked(response, data={}, message="User is blocked", status_code=HTTP_403_FORBIDDEN):
         """
         Generates a user blocked response.
 
@@ -133,16 +133,16 @@ class ApiResponse:
             Response: A Response object with HTTP status 403.
         """
         response.data = {
-            "status_code": HTTP_403_FORBIDDEN,
+            "status_code": status_code,
             "success": False,
             "message": message,
             "body": data if data else "The user has been blocked due to multiple failed login attempts."
         }
-        response.status_code = HTTP_403_FORBIDDEN
+        response.status_code = status_code
         return response
     
     @staticmethod
-    def exceeded_max_attempts(response, data={}, message="Exceeded maximum attempts"):
+    def exceeded_max_attempts(response, data={}, message="Exceeded maximum attempts", status_code=HTTP_429_TOO_MANY_REQUESTS):
         """
         Generates an exceeded maximum attempts response.
 
@@ -154,16 +154,16 @@ class ApiResponse:
             Response: A Response object with HTTP status 429.
         """
         response.data = {
-            "status_code": HTTP_429_TOO_MANY_REQUESTS,
+            "status_code": status_code,
             "success": False,
             "message": message,
             "body": data
         }
-        response.status_code = HTTP_429_TOO_MANY_REQUESTS
+        response.status_code = status_code
         return response
     
     @staticmethod
-    def internal_server_error(response, data={}, message="Internal server error"):
+    def internal_server_error(response, data={}, message="Internal server error", status_code=HTTP_500_INTERNAL_SERVER_ERROR):
         """
         Generates an internal server error response.
 
@@ -175,16 +175,16 @@ class ApiResponse:
             Response: A Response object with HTTP status 500.
         """
         response.data = {
-            "status_code": HTTP_500_INTERNAL_SERVER_ERROR,
+            "status_code": status_code,
             "success": False,
             "message": message,
             "body": data
         }
-        response.status_code = HTTP_500_INTERNAL_SERVER_ERROR
+        response.status_code = status_code
         return response
     
     @staticmethod
-    def validation_error(response, errors, message="Validation error"):
+    def validation_error(response, errors, message="Validation error", status_code=HTTP_422_UNPROCESSABLE_ENTITY):
         """
         Generates a validation error response.
 
@@ -196,16 +196,16 @@ class ApiResponse:
             Response: A Response object with HTTP status 422.
         """
         response.data = {
-            "status_code": HTTP_422_UNPROCESSABLE_ENTITY,
+            "status_code": status_code,
             "success": False,
             "message": message,
             "body": errors
         }
-        response.status_code = HTTP_422_UNPROCESSABLE_ENTITY
+        response.status_code = status_code
         return response
     
     @staticmethod
-    def required(response, data={}, message="Required field missing"):
+    def required(response, data={}, message="Required field missing", status_code=HTTP_400_BAD_REQUEST):
         """
         Generates a required field missing response.
 
@@ -217,10 +217,10 @@ class ApiResponse:
             Response: A Response object with HTTP status 400.
         """
         response.data = {
-            "status_code": HTTP_400_BAD_REQUEST,
+            "status_code": status_code,
             "success": False,
             "message": message,
             "body": {"required_fields": data} if data else {}
         }
-        response.status_code = HTTP_400_BAD_REQUEST
+        response.status_code = status_code
         return response

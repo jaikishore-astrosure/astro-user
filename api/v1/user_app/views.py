@@ -844,7 +844,13 @@ class UserProfileCreateRetrieveUpdateView(APIView):
             "_id": ObjectId(profile_id),
             "user_id": user_id
         }
-        profile = fetch_user_profile(query=query, remove_unnecessary_fields=True)
+        projection = {
+            'username': 0,
+            'location': 0, 
+            'created_at': 0, 
+            'updated_at': 0
+        }
+        profile = fetch_user_profile(query=query, projection=projection, remove_unnecessary_fields=True)
 
         if not profile:
             return ApiResponse.not_found(response=response, data={"error": f"User profile not found for profile ID : {profile_id}"}, message="User profile not found")
@@ -868,11 +874,16 @@ class UserProfileCreateRetrieveUpdateView(APIView):
         user_id = request.user.get('id')
         profile_id = request.query_params.get('profile_id')
         
+        payload = request.data
+
         if not user_id:
             return ApiResponse.auth_failed(response, data={"error": "You are not authorized to perform this operation."}, message="Permission denied.")
         
         if not ValidationHelper.validate_object_id(object_id=profile_id):
             return ApiResponse.error(response, data={"error": f"Invalid profile ID : {profile_id}"}, message="Invalid profile ID")
+        
+        if not ValidationHelper.validate_date_string(date_string=payload.get('date_of_birth', None)):
+            return ApiResponse.error(response, data={"error": "Invalid Date of Birth"}, message="Invalid Date of Birth format")
 
         query = {
             "_id": ObjectId(profile_id),
@@ -884,13 +895,12 @@ class UserProfileCreateRetrieveUpdateView(APIView):
         if not profile:
             return ApiResponse.not_found(response=response, data={"error": f"User profile not found for profile ID : {profile_id}"}, message="User profile not found")
         
-        update_data = request.data
         
-        if not update_data:
+        if not payload:
             return ApiResponse.error(response=response, data={"error": "No data to update."}, message="No data to update.")
         
-        if 'email' in update_data:
-            update_data.pop('email')
+        if 'email' in payload:
+            payload.pop('email')
             
         mongodb_service_manager_object = MongoDBServiceManager()
         user_profiles_collection = MongoDBDocuments.USER_PROFILE_COLLECTION
@@ -909,7 +919,7 @@ class UserProfileCreateRetrieveUpdateView(APIView):
         user_profile_result = mongodb_service_manager_object.update_document(
             collection_name=user_profiles_collection, 
             query=query, 
-            update_data=update_data
+            update_data=payload
         )
 
         if not user_profile_result:
@@ -919,7 +929,13 @@ class UserProfileCreateRetrieveUpdateView(APIView):
             "_id": ObjectId(profile_id),
             "user_id": user_id
         }
-        profile = fetch_user_profile(query=query, remove_unnecessary_fields=True)
+        projection = {
+            'username': 0,
+            'location': 0, 
+            'created_at': 0, 
+            'updated_at': 0
+        }
+        profile = fetch_user_profile(query=query, projection=projection, remove_unnecessary_fields=True)
         profile["profile_id"] = str(profile.pop("_id"))
         
         return ApiResponse.success(response=response, data=profile, message="Profile updated successfully")
@@ -939,7 +955,8 @@ class UserProfileCreateRetrieveUpdateView(APIView):
         payload = request.data.copy()
         pretty_print(payload)
         
-        # self.set_astrology(payload=payload, country=country_name)
+        if not ValidationHelper.validate_object_id(object_id=user_id):
+            return ApiResponse.error(response, data={"error": f"Invalid user ID : {user_id}"}, message="Invalid user ID")
         
         required_fields = self.fetch_required_fields(payload)
         pretty_print(required_fields)
@@ -952,65 +969,50 @@ class UserProfileCreateRetrieveUpdateView(APIView):
                 data={'error': 'Please enter required field.', 'missing_fields': missing_fields}, 
                 message="Missing required fields"
             )
-            
-        # serializer = serializers.RequestUpdateUserProfileSerializer(data=request.data)
-        # if serializer.is_valid():
-        #     data = serializer.validated_data
-        #     data['is_primary_profile'] = False  # Ensure the profile is marked as not primary
-
-        #     # client = MongoClient(settings.MONGO_URI)
-        #     # db = client[settings.MONGO_DB_NAME]
-        #     # user_profiles = db.user_profiles
-
-        #     # user_profiles.insert_one(data)
-            
-        #     user_profile_collection = MongoDBDocuments.USER_PROFILE_COLLECTION
-        #     mongodb_service_manager_object = MongoDBServiceManager()
-        #     mongodb_service_manager_object.create_document(collection_name=user_profile_collection, document={})
-
-        return Response({"message": "Profile created successfully"}, status=status.HTTP_201_CREATED)
-        # return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+        
+        parsed_date = datetime.fromisoformat(str(timezone.now()))
+        date_of_join = parsed_date.strftime("%B %d, %Y")
+        
+        updated_document = {
+            'user_id' : user_id,
+        }
+        
+        updated_document.update({
+            **payload,
+            'birth_timezone': None,
+            'date_of_join': date_of_join,
+            'is_primary_profile': False,
+            'is_active': True,  
+        })
+        
+        user_profile_collection = MongoDBDocuments.USER_PROFILE_COLLECTION
+        mongodb_service_manager_object = MongoDBServiceManager()
+        mongodb_service_manager_object.create_document(collection_name=user_profile_collection, document=updated_document)
+        
+        if '_id' in updated_document:
+            updated_document["profile_id"] = str(updated_document.pop("_id"))
+        
+        if 'created_at' in updated_document:
+            updated_document.pop('created_at')
+        
+        if 'updated_at' in updated_document:
+            updated_document.pop('updated_at')
+        
+        return ApiResponse.success(response=response, data=updated_document, message="Profile created successfully", status_code=201)
 
     def fetch_required_fields(self, payload):
         # Determine required fields based on is_social_login and login_type
         required_fields = [
             "full_name", "gender", "date_of_birth", 
-            "birth_time", "birth_place", "mobile_number", "email"
+            "birth_time", "birth_place"
         ]
         
         if not payload.get("birth_place"):
             required_fields += [
-                "birth_time", "latitude", "longitude"
+                "latitude", "longitude"
             ]
         
         return required_fields
-    
-    def get_target_credentials(self, payload):
-        
-        if payload.get("login_type") == "email":
-            return payload.get("email")
-        
-        elif payload.get("login_type") == "mobile_number":
-            return payload.get("country_code") + payload.get("mobile_number")
-        
-        else:
-            if payload.get("email"):
-                return payload.get("email")
-            
-            if payload.get("mobile_number"):
-                return payload.get("country_code") + payload.get("mobile_number")
-            
-            if payload.get("username"):
-                return payload.get("username")
-
-    def set_astrology(self, payload, country):
-        if country:
-            if country in VEDIC_ASTROLOGY_COUNTRIES:
-                payload['default_astrology'] = 'vedic north'
-            else:
-                payload['default_astrology'] = 'western'
-        else:    
-            payload['default_astrology'] = 'vedic north'
 
 
 class ListUserProfilesView(APIView):
@@ -1028,7 +1030,12 @@ class ListUserProfilesView(APIView):
         user_id = request.user.get('id')  # Assuming user ID is stored in the request object
           
         user_profile_collection = MongoDBDocuments.USER_PROFILE_COLLECTION
-        projection = {'created_at': 0, 'updated_at': 0}
+        projection = {
+            'username': 0,
+            'location': 0, 
+            'created_at': 0, 
+            'updated_at': 0
+        }
         mongodb_service_manager_object = MongoDBServiceManager()
         user_profiles = mongodb_service_manager_object.list_documents(collection_name=user_profile_collection, filters={"user_id": str(user_id), 'is_active': True}, projection=projection)
 
