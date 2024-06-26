@@ -68,12 +68,12 @@ def create_user(payload):
     document = mongodb_manager.create_document(collection_name=user_collection, document=payload)
     return document
 
-def create_user_profile(payload, extra_indexing=None):
+def create_user_profile(payload,):
     user_profiles_collection = MongoDBDocuments.USER_PROFILE_COLLECTION
     
     db_name = settings.MONGODB_PRIMARY_DB_NAME
     mongodb_manager = MongoDBServiceManager(db_name=db_name)
-    document = mongodb_manager.create_document(collection_name=user_profiles_collection, document=payload, extra_indexing=extra_indexing)
+    document = mongodb_manager.create_document(collection_name=user_profiles_collection, document=payload)
     return document
 
 def update_user(user_id, payload):
