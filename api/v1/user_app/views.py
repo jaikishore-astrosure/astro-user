@@ -245,7 +245,7 @@ class UserLoginView(APIView):
             'login_type': payload.get("login_type"),
             'social_user_id': payload.get("social_user_id"),
             'mobile_number': payload.get("mobile_number"),
-            'email': payload.get("email").lower(),
+            'email': payload.get("email").lower() if payload.get("email") else None,
             'is_verified': False,
             'is_active': True
         }
@@ -284,7 +284,7 @@ class UserLoginView(APIView):
                     'location': payload.get("location", {}),
                     'ip_address': payload.get("ip_address"),
                     'mobile_number': payload.get("mobile_number"),
-                    'email': payload.get("email").lower(),
+                    'email': payload.get("email").lower() if payload.get("email") else None,
                     'default_language': default_language,
                     'default_astrology': payload.get("default_astrology"),
                     'date_of_join': date_of_join,
@@ -459,12 +459,13 @@ class ResendOTPView(APIView):
         default_language = extracted_payload.get('default_language', 'en')
         
         pretty_print(extracted_payload)
-        record = check_user_exists(extracted_payload.get("email").lower(), extracted_payload.get("mobile_number"), login_type=extracted_payload.get("login_type"))
+        extracted_payload_email = extracted_payload.get("email").lower() if extracted_payload.get("email") else None
+        record = check_user_exists(extracted_payload_email, extracted_payload.get("mobile_number"), login_type=extracted_payload.get("login_type"))
         pretty_print('record: ', record)
 
         is_previous_login = False
         if not record:
-            user_id = extracted_payload.get("email").lower() or extracted_payload.get("mobile_number") 
+            user_id = extracted_payload_email or extracted_payload.get("mobile_number") 
         else:
             user_id = str(record["_id"])
             
@@ -618,8 +619,8 @@ class VerifyOTPView(APIView):
         extracted_payload = base64_to_dict(extracted_payload)
         
         default_language = extracted_payload.get("default_language")
-        
-        record = check_user_exists(extracted_payload.get("email").lower(), extracted_payload.get("mobile_number"), login_type=extracted_payload.get("login_type"))
+        extracted_payload_email = extracted_payload.get("email").lower() if extracted_payload.get("email") else None
+        record = check_user_exists(extracted_payload_email, extracted_payload.get("mobile_number"), login_type=extracted_payload.get("login_type"))
         
         is_previous_login = False
         if record:
@@ -687,7 +688,7 @@ class VerifyOTPView(APIView):
                     'birth_timezone': None,
                     'location': extracted_payload.get('location', {}),
                     'mobile_number': extracted_payload.get("mobile_number"),
-                    'email': extracted_payload.get("email").lower(),
+                    'email': extracted_payload.get("email").lower() if extracted_payload.get("email") else None,
                     'default_language': default_language,
                     'default_astrology': extracted_payload.get("default_astrology"),
                     'date_of_join': date_of_join,
@@ -742,10 +743,12 @@ class VerifyOTPView(APIView):
                 
                 if record:
                     user_id = str(record.get('_id'))
-                    recipient_email = record.get('email').lower()
+                    recipient_email = record.get('email')
+                    recipient_email = recipient_email.lower() if recipient_email else None
                 else:
                     user_id = target_cred
-                    recipient_email = extracted_payload.get("email").lower()
+                    recipient_email = extracted_payload.get("email")
+                    recipient_email = recipient_email.lower() if recipient_email else None
                 
                 is_success, _ = send_welcome_mail(recipient_email=recipient_email, username='user', language=default_language)
                 
