@@ -1,12 +1,12 @@
 # This is a YAML-formatted file.
 # Declare variables to be passed into your templates.
 client: astrokure
-appGroup: dev
+appGroup: uat
 debug: "*"
 nodenv: development
 replicaCount: 1
 image:
-  repository: 543541489704.dkr.ecr.me-central-1.amazonaws.com/astrokure/user-dev
+  repository: 543541489704.dkr.ecr.me-central-1.amazonaws.com/astrokure/user-uat
   tag: latest
   pullPolicy: Always
   imagePullSecret: astrokure-imagesecret
@@ -14,9 +14,9 @@ service:
   type: NodePort
   externalPort: 8000
   internalPort: 8000
-  horoscope: astrokure-horoscope-dev
-  language: astrokure-language-dev
-  llm: astrokure-llm-dev
+  horoscope: astrokure-horoscope-uat
+  language: astrokure-language-uat
+  llm: astrokure-llm-uat
 resources:
   limits:
     memory: "600Mi"
@@ -26,7 +26,7 @@ resources:
     cpu: "200m"
 alb:
   group: k8s-kuremedsdevglobal
-domain: dev-api-astrokure
+domain: uat-api-astrokure
 livenessProbe:
   initialDelaySeconds: 30
   periodSeconds: 10
@@ -38,4 +38,4 @@ tolerations:
 nodeSelector:
   spot: "true"
 files:
-      vcapfile: 'astrokure-env/dev/envconfig.txt'
+      vcapfile: 'astrokure-env/uat/envconfig.txt'

@@ -1,10 +1,10 @@
 {
   "dev": {
     "cluster_name": "kuremeds-eks-dev",
-    "value_file": "values-dev.yaml",
-    "namespace": "astrokure-dev",
+    "value_file": "values-uat.yaml",
+    "namespace": "astrokure-uat",
     "release_name": {
-      "astrokure_user": "astrokure-user-dev"
+      "astrokure_user": "astrokure-user-uat"
     }
   }
 }
