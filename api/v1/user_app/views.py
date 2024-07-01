@@ -1012,53 +1012,26 @@ class UserProfileCreateRetrieveUpdateView(APIView):
         if payload.get('date_of_birth', '') and not ValidationHelper.validate_date_string(date_string=payload.get('date_of_birth', '')):
             return ApiResponse.error(response, data={"error": "Invalid Date of Birth"}, message="Invalid Date of Birth format")
         
-        # if 'place_of_birth' not in payload:
-        #     return ApiResponse.error(response, data={"error": "Please provide place of birth details.", "message": "Please provide place of birth details. Missing place of birth details."}, message="Please provide place of birth details.")
-        
-        if not payload.get('place_of_birth', None):
-            return ApiResponse.error(response, data={"error": "Invalid place of birth details. xxxxx", "message": "Please provide valid place of birth details."}, message="Invalid place of birth details.")
-
-        # query = {
-        #     "_id": ObjectId(profile_id),
-        #     "user_id": ObjectId(user_id)
-        # }
-        # projection = {'is_previous_login': 1}
-        # profile = fetch_user_profile(query=query, projection=projection)
-
-        # if not profile:
-        #     return ApiResponse.not_found(response=response, data={"error": f"User profile not found for profile ID : {profile_id}"}, message="User profile not found")
-        
+        if payload.get('place_of_birth', '') and not payload.get('place_of_birth', None):
+            return ApiResponse.error(response, data={"error": "Invalid place of birth details.", "message": "Please provide valid place of birth details."}, message="Invalid place of birth details.")
+     
         if not payload:
             return ApiResponse.error(response=response, data={"error": "No data to update."}, message="No data to update.")
         
-        # if 'email' in payload:
-        #     payload.pop('email')
-        
-        # if 'mobile_number' in payload:
-        #     payload.pop('mobile_number')
-        
         mongodb_service_manager_object = MongoDBServiceManager()
         user_profiles_collection = MongoDBDocuments.USER_PROFILE_COLLECTION
-        
-        # if profile and not profile.get('is_previous_login'):
-        #     user_collection = MongoDBDocuments.USER_COLLECTION
-        #     user_result = mongodb_service_manager_object.update_document(
-        #         collection_name=user_collection, 
-        #         query={"_id": ObjectId(user_id)}, 
-        #         update_data={'is_previous_login': True}
-        #     )
-            
-        #     if not user_result:
-        #         return ApiResponse.not_found(response=response, data={"error": f"User not found for user ID : {user_id}"}, message="User not found")
-        
-        # if profile and not profile.get('is_previous_login'):
-        #     payload['is_previous_login'] = True
         
         query = {
             "_id": ObjectId(profile_id),
             "user_id": ObjectId(user_id),
             'is_active': True
         }
+        
+        if 'first_name' in payload:
+            payload['full_name'] = payload['first_name']
+        
+        if  'last_name' in payload:
+            payload['full_name'] = payload['full_name'] + ' ' + payload['last_name']
         
         user_profile_result = mongodb_service_manager_object.update_document(
             collection_name=user_profiles_collection, 
@@ -1099,7 +1072,6 @@ class UserProfileCreateRetrieveUpdateView(APIView):
         pretty_print(user_id)
         
         payload = request.data.copy()
-        pretty_print(payload)
         
         if not ValidationHelper.validate_object_id(object_id=user_id):
             return ApiResponse.auth_failed(response, data={"error": "You do not have to permission to perform this action"})
@@ -1123,6 +1095,12 @@ class UserProfileCreateRetrieveUpdateView(APIView):
             'user_id' : ObjectId(user_id)
         }
         
+        if 'first_name' in payload:
+            payload['full_name'] = payload['first_name']
+        
+        if  'last_name' in payload:
+            payload['full_name'] = payload['full_name'] + ' ' + payload['last_name']
+            
         updated_document.update({
             **payload,
             'date_of_join': date_of_join,
@@ -1152,7 +1130,7 @@ class UserProfileCreateRetrieveUpdateView(APIView):
     def fetch_required_fields(self, payload):
         # Determine required fields based on is_social_login and login_type
         required_fields = [
-            "first_name", "last_name", "full_name", "gender", "date_of_birth", "birth_time", "place_of_birth"
+            "first_name", "last_name", "gender", "date_of_birth", "birth_time", "place_of_birth"
         ]
         
         return required_fields
