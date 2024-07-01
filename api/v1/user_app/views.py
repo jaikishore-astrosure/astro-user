@@ -26,7 +26,7 @@ from common import (CustomTokenAuthentication, OneFactorAuthentication, UserPerm
 from rest_framework.permissions import AllowAny
 
 from config import Constants, MongoDBDocuments
-from common.utils import (get_expiry_timestamp, mask_email, mask_mobile, 
+from common.utils import (get_traceback_str, get_expiry_timestamp, mask_email, mask_mobile, 
                           ApiResponse, CookieService, get_language_config, 
                           VEDIC_ASTROLOGY_COUNTRIES, SUPPORTED_LOGIN_TYPES, execution_timer)
 
@@ -1440,9 +1440,9 @@ class SearchAPI(APIView):
         summary="City search API",
         parameters=[
             serializers.UserLanguageInputSerializer,
-            serializers.SearchInputSerializer
+            serializers.SearchInputSerializer,
+            serializers.PageNumberSerializer
         ],
-        # responses=serializers.ResponseUserProfileSerializer
     )
     @log_execution_time
     def get(self, request, format=None):
@@ -1454,106 +1454,19 @@ class SearchAPI(APIView):
                 return ApiResponse.auth_failed(response, data={"error": "You do not have to permission to perform this action"})
 
             query = request.query_params.get('q', '')
+            page_number = int(request.query_params.get('page', 1))
             
             if not query:
                 return ApiResponse.error(response=response, data={"error": "No search query provided."}, message="No search query provided.")
             
-            # Split the search string into keywords
-            # keywords = query.split()
-            
             world_cities_collection = MongoDBDocuments.WORLD_CITIES_COLLECTION
             mongodb_service_manager_object = MongoDBServiceManager()
-            
-            # # # Build the search criteria
-            # search_criteria = {
-            #     "$or": [
-            #         {"display_name": {"$regex": query, "$options": "i"}},
-            #     ]
-            # }
-            
-            # projection = {
-            #     # Exclude fields
-            #     '_id': 0,
-            #     'iso3': 0,
-            #     'capital': 0,
-            # }
-            
-            # results = mongodb_service_manager_object.list_documents(collection_name=world_cities_collection, filters=search_criteria, projection=projection, limit=15)
-            
-            # pipeline = [
-            #     {
-            #         '$match': {
-            #             '$or': [
-            #                 {
-            #                     'display_name': {
-            #                         '$options': 'i', 
-            #                         '$regex': f'^{query}'
-            #                     }
-            #                 }, {
-            #                     'display_name': {
-            #                         '$options': 'i', 
-            #                         '$regex': f'.*{query}.*'
-            #                     }
-            #                 }, {
-            #                     'display_name': {
-            #                         '$options': 'i', 
-            #                         '$regex': f'{query}$'
-            #                     }
-            #                 }
-            #             ]
-            #         }
-            #     }, {
-            #         '$project': {
-            #             '_id': 0, 
-            #             'iso3': 0, 
-            #             'capital': 0
-            #         }
-            #     }, {
-            #         '$limit': 15
-            #     }
-            # ]
 
-            pipeline = [
-                {
-                    "$search": {
-                        "index": "city_display_name_index",  # Use the name of the search index you created
-                        "text": {
-                            "query": query,
-                            "path": "display_name",
-                            "fuzzy": {
-                                "maxEdits": 2,  # Maximum number of character changes to consider a match
-                                "prefixLength": 3,  # Number of initial characters that must exactly match
-                                "maxExpansions": 7
-                            }
-                        }
-                    }
-                },
-                {
-                    "$project": {
-                        "_id": 0,
-                        "id": 1,
-                        "display_name": 1,
-                        "city_name": 1,
-                        "state_name": 1,
-                        "country_name": 1,
-                        "latitude": 1,
-                        "longitude": 1,
-                        "iso2": 1,
-                        "iso3": 1,
-                        "timezone": 1,
-                        "utc_offset": 1,
-                        "score": {"$meta": "searchScore"}  # Get the relevance score
-                    }
-                },
-                {
-                    "$sort": {
-                        "score": -1  # Sort by relevance score
-                    }
-                }
-            ]
-
-            # pretty_print(pipeline)
+            pipeline = self.prepare_search_pipeline(search_string=query, page_number=page_number)
             
+            if not pipeline:
+                return ApiResponse.success(response=response, data=[], message="No result found")
+                
             results = mongodb_service_manager_object.list_documents_with_aggregate(collection_name=world_cities_collection, pipeline=pipeline, skip_count=0, page_size=20)
             
             if not results:
@@ -1564,6 +1477,69 @@ class SearchAPI(APIView):
         except Exception as e:
             return ApiResponse.internal_server_error(response=response, data={"error": str(e)})
 
+
+    def prepare_search_pipeline(self, search_string, page_number):
+        
+        try:
+            
+            PAGE_SIZE = 20
+            skip = (page_number - 1) * PAGE_SIZE
+              
+            pipeline = [
+                {
+                    '$search': {
+                        'index': 'city_display_name_index', 
+                        'compound': {
+                            'should': [
+                                {
+                                    'autocomplete': {
+                                        'path': 'display_name', 
+                                        'query': f'{search_string}', 
+                                        'fuzzy': {
+                                            'maxEdits': 2, 
+                                            'prefixLength': 7, 
+                                            'maxExpansions': 256
+                                        }
+                                    }
+                                }, {
+                                    'text': {
+                                        'query': f'{search_string}', 
+                                        'path': {
+                                            'wildcard': 'display_name.*'
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }, {
+                    '$project': {
+                        "_id": 0,
+                        # "id": 0,
+                        "display_name": 1,
+                        "city_name": 1,
+                        "state_name": 1,
+                        "country_name": 1,
+                        "latitude": 1,
+                        "longitude": 1,
+                        "iso2": 1,
+                        # "iso3": 0,
+                        "timezone": 1,
+                        "utc_offset": 1,
+                    }
+                }, {
+                    '$skip': skip
+                }, {
+                    '$limit': PAGE_SIZE
+                }
+            ]
+            
+            return pipeline
+        except Exception as e:
+            error = str(e)
+            logger.error(f"FETCH SEARCH RESULT ERROR : {error}")
+            get_traceback_str(error)
+            return None
 
 class ImageUploadView(APIView):
     authentication_classes = [CustomTokenAuthentication]

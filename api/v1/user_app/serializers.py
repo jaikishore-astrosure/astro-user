@@ -9,8 +9,14 @@ class UserLanguageInputSerializer(serializers.Serializer):
 class SearchInputSerializer(serializers.Serializer):
     q = serializers.CharField(help_text="The search query to be processed.")
 
+
+class PageNumberSerializer(serializers.Serializer):
+    page = serializers.CharField(required=False, help_text="The page number.")
+
+
 class ProfileIdInputSerializer(serializers.Serializer):
     profile_id = serializers.CharField(required=True)
+
 
 class CommonResponseSerializer(serializers.Serializer):
     status_code = serializers.IntegerField(read_only=True, help_text="The status code of the response")
@@ -144,19 +150,23 @@ class VerifyEmailOTPSerializer(serializers.Serializer):
     
 
 class BodyCitySearchSerializer(serializers.Serializer):
-    id = serializers.IntegerField(read_only=True, help_text="The ID of the city.")
+    # id = serializers.IntegerField(read_only=True, help_text="The ID of the city.")
     city_name = serializers.CharField(read_only=True, help_text="The name of the city.")
     state_name = serializers.CharField(read_only=True, help_text="The name of the state.")
     country_name = serializers.CharField(read_only=True, help_text="The name of the country.")
     iso2 = serializers.CharField(read_only=True, help_text="The ISO2 code of the country.")
     latitude = serializers.CharField(read_only=True, help_text="The latitude of the city.")
     longitude = serializers.CharField(read_only=True, help_text="The longitude of the city.")
+    timezone = serializers.CharField(read_only=True, help_text="The timezone of the city.")
+    utc_offset = serializers.CharField(read_only=True, help_text="The utc offset of the city.")
     display_name = serializers.CharField(read_only=True, help_text="The display name of the city, including city, state, and country.")
 
 
 class ResponseCitySearchSerializer(CommonResponseSerializer):
     body = serializers.ListSerializer(child=BodyCitySearchSerializer(), help_text="A list of city search results, serialized using BodyCitySearchSerializer.")
 
+
 class ImageUploadSerializer(serializers.Serializer):
     image = serializers.CharField(required=True, help_text="Image to be uploaded")
+
 
