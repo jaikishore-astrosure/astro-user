@@ -1,5 +1,6 @@
 import sys
 import os
+import time
 from datetime import datetime, timezone, timedelta
 from django.conf import settings
 
@@ -174,3 +175,24 @@ def get_client_ip(request):
     else:
         ip = request.META.get('REMOTE_ADDR')
     return ip
+
+
+def execution_timer(start_time, message="Line's of Code execution timer"):
+    """
+    This function logs the execution time of an API request.
+    """
+    # API Timing Loggers
+    end_time = time.time()
+    
+    duration = end_time - start_time
+    milliseconds = int(duration * 1000)
+    microseconds = int(duration * 1000000)
+    
+    execution_timer = f" ===> TOTAL EXECUTION TIME :: {message} | " \
+                f"Start Time: {start_time} | " \
+                f"End Time: {end_time} | " \
+                f"Duration: {duration:4f} seconds, {milliseconds} milliseconds, {microseconds} microseconds"
+    
+    pretty_print(execution_timer)
+    logger.debug(execution_timer)
+    

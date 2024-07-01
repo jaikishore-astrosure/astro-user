@@ -52,6 +52,7 @@ class MongoDBDocuments:
     """
     
     BLACKLISTED_TOKENS_COLLECTION = 'blacklisted_tokens'
+    WHITELISTED_TOKENS_COLLECTION = 'whitelisted_tokens'
     
     CONFIGURATIONS_COLLECTION = 'configurations'
     VAULT_TOKEN_EXPIRY_ID = "vault_token_expiry"

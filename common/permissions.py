@@ -26,10 +26,6 @@ class UserPermission(BasePermission):
         auth_token = request.user
         auth_success = request.auth
 
-        print(auth_token, auth_success)
-        print('auth_success: ', auth_success)
-        print('auth_token: ', auth_token)
-
         if auth_token and auth_success:
             # Check if the user has the necessary permissions based on the authentication
             # You can also access the stored cookie data using request.COOKIES dictionary

@@ -10,21 +10,25 @@ def save_or_get_user_device_token(token, user_id=None, user_type="customer", pla
 
     mongodb_manager = MongoDBServiceManager(db_name=db_name)
     device_data = {
-        "user_id": user_id,
+        "user_id": ObjectId(user_id),
         "platform_type": platform_type,
         "device_type": device_type,
         "user_type": user_type
     }
+    
     document = mongodb_manager.read_document(collection_name=user_device_token_collection, query={"_id": token, "platform_type": platform_type, "device_type": device_type}, projection=None)
+    
     if document:
         mongodb_manager.update_document(collection_name=user_device_token_collection, query={"_id": token}, update_data={
             **device_data
         })
         return document
+    
     document = mongodb_manager.create_document(collection_name=user_device_token_collection, document={
         "_id": token,
         **device_data
     }, extra_indexing=["user_id", "platform_type", "device_type", "user_type"])
+    
     return document
 
 
@@ -42,22 +46,20 @@ def check_user_exists(email, mobile_number, username=None, login_type=None, is_s
         queries = [{"mobile_number": mobile_number}]
 
     query={"$or": queries}
+    print('query: ', query)
 
     document = mongodb_manager.read_document(collection_name=user_collection, query=query, projection=None)        
+    print('document: ', document)
 
     # return document if document and document.get("username") not in ["", None] else None
     return document if document else None
 
-def fetch_user_profile(query, projection=None, remove_unnecessary_fields=False):
+def fetch_user_profile(query, projection={}):
     mongodb_service_manager_object = MongoDBServiceManager()
     user_profiles_collection = MongoDBDocuments.USER_PROFILE_COLLECTION
     
     document = mongodb_service_manager_object.read_document(collection_name=user_profiles_collection, query=query, projection=projection)
-    
-    # if document and remove_unnecessary_fields:
-    #     del document["created_at"]
-    #     del document["updated_at"]
-        
+            
     return document
 
 def create_user(payload):
@@ -65,15 +67,17 @@ def create_user(payload):
     
     db_name = settings.MONGODB_PRIMARY_DB_NAME
     mongodb_manager = MongoDBServiceManager(db_name=db_name)
-    document = mongodb_manager.create_document(collection_name=user_collection, document=payload)
+    extra_indexing = ['mobile_number', 'email', 'is_active', 'login_type']
+    document = mongodb_manager.create_document(collection_name=user_collection, document=payload, extra_indexing=extra_indexing)
     return document
 
-def create_user_profile(payload,):
+def create_user_profile(payload):
     user_profiles_collection = MongoDBDocuments.USER_PROFILE_COLLECTION
     
     db_name = settings.MONGODB_PRIMARY_DB_NAME
     mongodb_manager = MongoDBServiceManager(db_name=db_name)
-    document = mongodb_manager.create_document(collection_name=user_profiles_collection, document=payload)
+    extra_indexing = ['user_id', 'email', 'is_active', 'default_language', 'date_of_birth', 'birth_time', 'latitude', 'longitude', 'birth_timezone', 'default_astrology', 'is_primary_profile']
+    document = mongodb_manager.create_document(collection_name=user_profiles_collection, document=payload, extra_indexing=extra_indexing)
     return document
 
 def update_user(user_id, payload):

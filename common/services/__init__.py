@@ -6,10 +6,13 @@ from .vault import VaultServiceManager
 from .mail import EmailServiceManager
 from .sms import SMSServiceManager
 from .geoip import GeoIPServiceManager
+from .aws import S3ServiceManager
 
-__all__ = ['MongoDBServiceManager', 'GridFSServiceManager' 
+__all__ = ['MongoDBServiceManager', 
+           'GridFSServiceManager',
            'SocialLoginServiceManager', 
            'VaultServiceManager', 
            'EmailServiceManager', 
            'SMSServiceManager', 
-           'GeoIPServiceManager']
+           'GeoIPServiceManager',
+           'S3ServiceManager']

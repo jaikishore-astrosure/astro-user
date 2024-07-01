@@ -5,6 +5,8 @@ from rest_framework.views import APIView
 from drf_spectacular.utils import extend_schema
 from rest_framework.response import Response
 
+from django.conf import settings
+
 from api.v1.user_app import serializers
 from api.v1.user_app.utils import (prepare_jwt_data_handler, create_jwt_token,
                                extract_token, extract_jwt_payload,
@@ -17,7 +19,7 @@ from common.utils.mongo_utils import (save_or_get_user_device_token,
                                      create_user_profile, fetch_user_profile)
 
 from common.services import (VaultServiceManager, MongoDBServiceManager, GridFSServiceManager, 
-                             SocialLoginServiceManager, GeoIPServiceManager)
+                             SocialLoginServiceManager, GeoIPServiceManager, S3ServiceManager)
 
 from common import (CustomTokenAuthentication, OneFactorAuthentication, UserPermission, ValidationHelper)
 
@@ -26,10 +28,11 @@ from rest_framework.permissions import AllowAny
 from config import Constants, MongoDBDocuments
 from common.utils import (get_expiry_timestamp, mask_email, mask_mobile, 
                           ApiResponse, CookieService, get_language_config, 
-                          VEDIC_ASTROLOGY_COUNTRIES)
+                          VEDIC_ASTROLOGY_COUNTRIES, SUPPORTED_LOGIN_TYPES, execution_timer)
 
-from common.decorators import log_and_time
+from common.decorators import log_execution_time
 
+import time
 import base64
 from rest_framework import status
 from uuid import uuid4
@@ -114,6 +117,7 @@ class UserLoginView(APIView):
         tags=["Authentication APIs"],
         description='User Login API',
         summary="User Login API",
+        responses=serializers.ResponseAuthLoginSerializer
     )
     def post(self, request, **kwargs):
         
@@ -121,42 +125,15 @@ class UserLoginView(APIView):
         
         payload = request.data.copy()
         
-        country_name = payload.get("country", None)
-        
-        if 'country' not in payload:
-
-            geoip_service_manager_object = GeoIPServiceManager()
-            
-            ip_address = geoip_service_manager_object.get_client_ip(request)
-            
-            success, geolocation = geoip_service_manager_object.get_location(ip_address)
-            
-            # True {'country': 'India', 'country_code': 'IN', 'region': 'Karnataka', 'city': 'Bengaluru', 'latitude': 12.9634, 'longitude': 77.5855, 'postal_code': '560008'}
-
-            print('success, geolocation: ', success, geolocation)
-            
-            if success and geolocation:
-                payload['location'] = geolocation
-                country_name = geolocation.get("country", None)
-                
-            payload['ip_address'] = ip_address
-        else:
-            payload['location'] = {'country': payload.pop('country')}
-        
-        self.set_astrology(payload=payload, country=country_name)
-        
-        required_fields = self.fetch_required_fields(payload)
-        missing_fields = ValidationHelper.validate_required_fields(payload, required_fields)
-        
-        if missing_fields:
-            return ApiResponse.error(
-                response=response, 
-                data={'error': 'Please enter required field.', 'missing_fields': missing_fields}, 
-                message="Missing required fields"
-            )
-        
         login_type = payload.get("login_type")
         default_language = payload.get('default_language', 'en')
+        
+        if login_type not in SUPPORTED_LOGIN_TYPES:
+            return ApiResponse.error(
+                response=response, 
+                data={'error': 'Please choose a valid login type.', 'message': 'Unsupported login type. please choose a valid login type.'},
+                message='Unsupported login type.'
+            )
         
         if not ValidationHelper.validate_language(default_language):
             return ApiResponse.error(
@@ -181,6 +158,40 @@ class UserLoginView(APIView):
                 message='Invalid Email ID.'
             )
 
+        required_fields = self.fetch_required_fields(payload)
+        missing_fields = ValidationHelper.validate_required_fields(payload, required_fields)
+        
+        if missing_fields:
+            return ApiResponse.error(
+                response=response, 
+                data={'error': 'Please enter required field.', 'missing_fields': missing_fields}, 
+                message="Missing required fields"
+            )
+        
+        country_name = payload.get("country", None)
+        
+        if 'country' not in payload:
+
+            geoip_service_manager_object = GeoIPServiceManager()
+            
+            ip_address = geoip_service_manager_object.get_client_ip(request)
+            
+            success, geolocation = geoip_service_manager_object.get_location(ip_address)
+            
+            # True {'country': 'India', 'country_code': 'IN', 'region': 'Karnataka', 'city': 'Bengaluru', 'latitude': 12.9634, 'longitude': 77.5855, 'postal_code': '560008'}
+
+            print('success, geolocation: ', success, geolocation)
+            
+            if success and geolocation:
+                payload['current_location'] = geolocation
+                country_name = geolocation.get("country", None)
+                
+            payload['ip_address'] = ip_address
+        else:
+            payload['current_location'] = {'country': payload.pop('country', None)}
+        
+        self.set_astrology(payload=payload, country=country_name)
+        
         registration_required = True
         target_cred = self.get_target_credentials(payload)
         
@@ -223,8 +234,9 @@ class UserLoginView(APIView):
             user_id = str(record["_id"])
             projection = {"default_language": 1}
             query = {
-                "user_id": user_id,
-                'is_primary_profile': True
+                "user_id": ObjectId(user_id),
+                'is_primary_profile': True,
+                'is_active': True
             }
             user_profile = fetch_user_profile(query=query, projection=projection)
             
@@ -271,7 +283,7 @@ class UserLoginView(APIView):
                 date_of_join = parsed_date.strftime("%B %d, %Y")
 
                 user_profiles_payload = {
-                    'user_id': new_user_id,
+                    'user_id': ObjectId(new_user_id),
                     'full_name': payload.get('full_name'),
                     'username': None,
                     'gender': None,
@@ -334,7 +346,7 @@ class UserLoginView(APIView):
             
             projection = {"default_language": 1}
             query = {
-                'user_id': user_id,
+                'user_id': ObjectId(user_id),
                 'is_primary_profile': True
             }
             user_profile = fetch_user_profile(query=query, projection=projection)
@@ -342,9 +354,7 @@ class UserLoginView(APIView):
             default_language = user_profile.get("default_language")
             
             registration_required = False
-            print('user_id: ', user_id)
             login_success, success, token_hash, token_secret_path, expiry, user_blocked, remaining_hour, remaining_minutes = authenticate(user_id=user_id, raw_password=None, admin=admin_flag)
-            print('login_success, success, token_hash, token_secret_path, expiry, user_blocked, remaining_hour, remaining_minutes: ', login_success, success, token_hash, token_secret_path, expiry, user_blocked, remaining_hour, remaining_minutes)
             
             if login_success and success and not user_blocked:
                 
@@ -471,7 +481,7 @@ class ResendOTPView(APIView):
             
             projection = {"default_language": 1}
             query = {
-                'user_id': user_id,
+                'user_id': ObjectId(user_id),
                 'is_primary_profile': True
             }
             user_profile = fetch_user_profile(query=query, projection=projection)
@@ -599,192 +609,262 @@ class VerifyOTPView(APIView):
         tags=["Authentication APIs"],
         description='Verify OTP API',
         summary="Verify OTP API",
+        responses=serializers.ResponseOtpVerifySerializer
     )
     def post(self, request, **kwargs):
-        response = Response()
-
-        token = extract_token(request)
-        prepare_jwt_data = extract_jwt_payload(token)
-
-        payload = request.data
-        otp = payload.get("otp")
-        target_cred = prepare_jwt_data["id"]
-        token_hash = prepare_jwt_data["token_key"]
+       
+        try:
         
-        user_block_status = False
-        message = None
-        final_jwt_token = None
-        
-        extracted_payload = prepare_jwt_data["payload"]
-        extracted_payload = base64_to_dict(extracted_payload)
-        
-        default_language = extracted_payload.get("default_language")
-        extracted_payload_email = extracted_payload.get("email").lower() if extracted_payload.get("email") else None
-        record = check_user_exists(extracted_payload_email, extracted_payload.get("mobile_number"), login_type=extracted_payload.get("login_type"))
-        
-        is_previous_login = False
-        if record:
-            user_id = str(record["_id"])
-            projection = {"default_language": 1}
-            query = {
-                'user_id': user_id,
-                'is_primary_profile': True
-            }
-            user_profile = fetch_user_profile(query=query, projection=projection)
+            response = Response()
+            mongodb_service_manager_object = None
             
-            default_language = user_profile.get("default_language")
-            is_previous_login = record.get('is_previous_login', False)
-            
-        language_config = get_language_config(language=default_language)
-        pretty_print(language_config)
+            token = extract_token(request)
+            prepare_jwt_data = extract_jwt_payload(token)
 
-        vault_manager_object = VaultServiceManager()
-
-        login_success, success, token_hash, token_secret_path, otp_counter, expiry, user_email, message, user_blocked, remaining_hour, remaining_minutes = vault_manager_object.authenticate_otp(otp=otp, token_hash=token_hash)
-        print('login_success, success, token_hash, token_secret_path, otp_counter, expiry, user_email, message, user_blocked, remaining_hour, remaining_minutes: ', login_success, success, token_hash, token_secret_path, otp_counter, expiry, user_email, message, user_blocked, remaining_hour, remaining_minutes)
-        
-        if not login_success and otp_counter > 0:
-
-            if otp_counter == 1:
-                message = language_config.get('otp_failed_one_time_message')
-            elif otp_counter in [2, 3]:
-                message =  language_config.get('otp_failed_two_three_time_message').format(otp_counter, Constants.OTP_MAX_TRIES)
-            elif otp_counter == 4:
-                message = language_config.get('otp_failed_four_time_message').format(otp_counter, Constants.OTP_MAX_TRIES)
-            else:  # ATTEMPT 5
-                user_block_status = True
-                message = language_config.get('otp_block_error_message').format(remaining_hour, remaining_minutes)
-        
-        elif login_success and success:
+            payload = request.data
+            otp = payload.get("otp")
+            target_cred = prepare_jwt_data["id"]
+            token_hash = prepare_jwt_data["token_key"]
             
-            user_payload = {
-                'user_device_token': extracted_payload.get("user_device_token"),
-                'platform_type': extracted_payload.get("platform_type"),
-                'device_type': extracted_payload.get("device_type"),
-                'access_token': extracted_payload.get("access_token"),
-                'social_user_id': None,
-                'is_welcome_message_sent': False,
-                'is_active': True
-            }
-            user_payload.update(extracted_payload)
+            user_block_status = False
+            message = None
+            final_jwt_token = None
             
-            if not record:
-                user_payload['is_verified'] = extracted_payload['is_verified'] = True
-                new_user_id = str(create_user(user_payload))
+            extracted_payload = prepare_jwt_data["payload"]
+            extracted_payload = base64_to_dict(extracted_payload)
+            
+            default_language = extracted_payload.get("default_language")
+            extracted_payload_email = extracted_payload.get("email").lower() if extracted_payload.get("email") else None
+            record = check_user_exists(extracted_payload_email, extracted_payload.get("mobile_number"), login_type=extracted_payload.get("login_type"))
+            
+            is_previous_login = False
+            if record:
+                user_id = str(record["_id"])
+                projection = {"default_language": 1}
+                query = {
+                    'user_id': ObjectId(user_id),
+                    'is_primary_profile': True
+                }
+                user_profile = fetch_user_profile(query=query, projection=projection)
                 
-                parsed_date = datetime.fromisoformat(str(timezone.now()))
-                date_of_join = parsed_date.strftime("%B %d, %Y")
+                default_language = user_profile.get("default_language")
+                is_previous_login = record.get('is_previous_login', False)
                 
-                user_profiles_payload = {
-                    'user_id': new_user_id,
-                    'full_name': extracted_payload.get('full_name'),
-                    'username': None,
-                    'gender': None,
-                    'date_of_birth': None,
-                    'birth_time': None,
-                    'birth_place': None,
-                    'latitude': None,
-                    'longitude': None,
-                    'birth_timezone': None,
-                    'location': extracted_payload.get('location', {}),
-                    'mobile_number': extracted_payload.get("mobile_number"),
-                    'email': extracted_payload.get("email").lower() if extracted_payload.get("email") else None,
-                    'default_language': default_language,
-                    'default_astrology': extracted_payload.get("default_astrology"),
-                    'date_of_join': date_of_join,
-                    'is_primary_profile': True,
+            language_config = get_language_config(language=default_language)
+            pretty_print(language_config)
+
+            vault_manager_object = VaultServiceManager()
+
+            login_success, success, token_hash, token_secret_path, otp_counter, expiry, user_email, message, _, remaining_hour, remaining_minutes = vault_manager_object.authenticate_otp(otp=otp, token_hash=token_hash)
+            
+            if not login_success and otp_counter > 0:
+
+                if otp_counter == 1:
+                    message = language_config.get('otp_failed_one_time_message')
+                elif otp_counter in [2, 3]:
+                    message =  language_config.get('otp_failed_two_three_time_message').format(otp_counter, Constants.OTP_MAX_TRIES)
+                elif otp_counter == 4:
+                    message = language_config.get('otp_failed_four_time_message').format(otp_counter, Constants.OTP_MAX_TRIES)
+                else:  # ATTEMPT 5
+                    user_block_status = True
+                    message = language_config.get('otp_block_error_message').format(remaining_hour, remaining_minutes)
+            
+            elif login_success and success:
+                
+                user_payload = {
+                    'user_device_token': extracted_payload.get("user_device_token"),
+                    'platform_type': extracted_payload.get("platform_type"),
+                    'device_type': extracted_payload.get("device_type"),
+                    'access_token': extracted_payload.get("access_token"),
+                    'social_user_id': None,
+                    'is_welcome_message_sent': False,
                     'is_active': True
                 }
+                user_payload.update(extracted_payload)
                 
-                new_user_profile_id = str(create_user_profile(user_profiles_payload))
-                
-                pretty_print(new_user_profile_id)
-                
-                token_secret_path, user_cred_secret_path = vault_manager_object.get_token_and_secret_paths(token_hash, user_email, False)
-                
-                pretty_print(token_secret_path)
-                pretty_print(user_cred_secret_path)
-                
-                vault_manager_object.delete_old_token(token_secret_path)
-                vault_manager_object.delete_old_token(user_cred_secret_path)
-                
-                extra_secret_data = extracted_payload.copy()
-                
-                success, token_hash, token_secret_path, expiry = vault_manager_object.save_token_to_vault(user_id=new_user_id, **extra_secret_data)
-                
-            else:
-                new_user_id = str(record["_id"])
-                
-            target_cred = new_user_id
-            jwt_type = "2f"
-            prepare_new_jwt_data = prepare_jwt_data_handler(
-                token_hash=token_hash,
-                token_secret_path=token_secret_path,
-                expiry=expiry,
-                jwt_type=jwt_type,
-                registration_required=False,
-                idx=target_cred
-            )
-
-            print('prepare_new_jwt_data: ', prepare_new_jwt_data)
-            final_jwt_token = create_jwt_token(prepare_new_jwt_data)
-            print('final_jwt_token: ', final_jwt_token)
-
-            response = CookieService.create_session_cookie(response=response, key="session-id", value=final_jwt_token, expiry=expiry)
-
-            # Save device token to send notification
-            if not record and payload.get("user_device_token"):
-                user_type = payload.get("user_type", "customer")
-                save_or_get_user_device_token(payload.get("user_device_token"), target_cred, user_type, extracted_payload.get("platform_type"),  extracted_payload.get("device_type"))
-
-            required_to_sent_welcome_message = False if record and record.get('is_welcome_message_sent') else True
-            
-            if required_to_sent_welcome_message and not extracted_payload.get("is_social_login") and extracted_payload.get('login_type') == 'email' and extracted_payload.get("email"):
-                
-                if record:
-                    user_id = str(record.get('_id'))
-                    recipient_email = record.get('email')
-                    recipient_email = recipient_email.lower() if recipient_email else None
-                else:
-                    user_id = target_cred
-                    recipient_email = extracted_payload.get("email")
-                    recipient_email = recipient_email.lower() if recipient_email else None
-                
-                is_success, _ = send_welcome_mail(recipient_email=recipient_email, username='user', language=default_language)
-                
-                if is_success:
-                    document = update_user(user_id, payload={'is_welcome_message_sent': True})
-                    pretty_print(document)
+                if not record:
+                    user_payload['is_verified'] = extracted_payload['is_verified'] = True
+                    new_user_id = str(create_user(user_payload))
                     
-        if message == 'OTP is expired':
-            login_success, expiry, final_jwt_token = False, None, None
-        
-        response_data = {
-            "id": target_cred,
-            "otp_block_status": user_block_status,
-            "otp_counter": otp_counter,
-            "otp_max_tries": Constants.OTP_MAX_TRIES,
-            'is_previous_login': is_previous_login
-        }
-        
-        if login_success and success and final_jwt_token:
-            if not record:
-                response_data['profile_id'] = new_user_profile_id
-            else:
-                response_data['profile_id'] = str(user_profile.get('_id'))
+                    parsed_date = datetime.fromisoformat(str(timezone.now()))
+                    date_of_join = parsed_date.strftime("%B %d, %Y")
+                    
+                    user_profiles_payload = {
+                        'user_id': ObjectId(new_user_id),
+                        'username': None,
+                        'first_name': None,
+                        'last_name': None,
+                        'full_name': extracted_payload.get('full_name'),
+                        'gender': None,
+                        'date_of_birth': None,
+                        'birth_time': None,
+                        # 'birth_place': None,
+                        # 'latitude': None,
+                        # 'longitude': None,
+                        # 'birth_timezone': None,
+                        'place_of_birth': {},
+                        'current_location': extracted_payload.get('current_location', {}),
+                        'mobile_number': extracted_payload.get("mobile_number", None),
+                        'email': extracted_payload.get("email").lower() if extracted_payload.get("email") else None,
+                        'default_language': default_language,
+                        'default_astrology': extracted_payload.get("default_astrology", 'Vedic north'),
+                        'date_of_join': date_of_join,
+                        'is_primary_profile': True,
+                        'is_active': True
+                    }
+                    
+                    new_user_profile_id = str(create_user_profile(user_profiles_payload))
+                    
+                    pretty_print(new_user_profile_id)
+                    
+                    token_secret_path, user_cred_secret_path = vault_manager_object.get_token_and_secret_paths(token_hash, user_email, False)
+                    
+                    pretty_print(token_secret_path)
+                    pretty_print(user_cred_secret_path)
+                    
+                    vault_manager_object.delete_old_token(token_secret_path)
+                    vault_manager_object.delete_old_token(user_cred_secret_path)
+                    
+                    extra_secret_data = extracted_payload.copy()
+                    
+                    success, token_hash, token_secret_path, expiry = vault_manager_object.save_token_to_vault(user_id=new_user_id, **extra_secret_data)
+                    
+                else:
+                    new_user_id = str(record["_id"])
+                    
+                target_cred = new_user_id
+                jwt_type = "2f"
+                prepare_new_jwt_data = prepare_jwt_data_handler(
+                    token_hash=token_hash,
+                    token_secret_path=token_secret_path,
+                    expiry=expiry,
+                    jwt_type=jwt_type,
+                    registration_required=False,
+                    idx=target_cred
+                )
+
+                final_jwt_token = create_jwt_token(prepare_new_jwt_data)
+
+                response = CookieService.create_session_cookie(response=response, key="session-id", value=final_jwt_token, expiry=expiry)
+
+                # Save device token to send notification
+                if not record and payload.get("user_device_token"):
+                    user_type = payload.get("user_type", "customer")
+                    save_or_get_user_device_token(payload.get("user_device_token"), target_cred, user_type, extracted_payload.get("platform_type"),  extracted_payload.get("device_type"))
+
+                required_to_sent_welcome_message = False if record and record.get('is_welcome_message_sent') else True
                 
-            response_data["auth_token"] = final_jwt_token
-            response_data['expiry'] = expiry
-            response_data["registration_required"] = False
-            if not message:
-                message = language_config.get('login_successful_message')
-            response = ApiResponse.success(response=response, data=response_data, message=message)
-        else:
-            response_data["error"] = message
-            message = language_config.get('otp_verification_failed_message')
-            response = ApiResponse.auth_failed(response=response, data=response_data, message=message)
+                user_id = str(record.get('_id')) if record else target_cred
+                    
+                if required_to_sent_welcome_message and not extracted_payload.get("is_social_login") and extracted_payload.get('login_type') == 'email' and extracted_payload.get("email"):
+                    
+                    if record:
+                        recipient_email = record.get('email')
+                        recipient_email = recipient_email.lower() if recipient_email else None
+                    else:
+                        recipient_email = extracted_payload.get("email")
+                        recipient_email = recipient_email.lower() if recipient_email else None
+                    
+                    is_success, _ = send_welcome_mail(recipient_email=recipient_email, username='user', language=default_language)
+                    
+                    if is_success:
+                        document = update_user(user_id, payload={'is_welcome_message_sent': True})
+                        pretty_print(document)
+                        
+            if message == 'OTP is expired':
+                login_success, expiry, final_jwt_token = False, None, None
             
-        return response
+            response_data = {
+                "id": target_cred,
+                "otp_block_status": user_block_status,
+                "otp_counter": otp_counter,
+                "otp_max_tries": Constants.OTP_MAX_TRIES,
+                'is_previous_login': is_previous_login
+            }
+            
+            if login_success and success and final_jwt_token:
+                if not record:
+                    response_data['profile_id'] = new_user_profile_id
+                else:
+                    response_data['profile_id'] = str(user_profile.get('_id'))
+                    
+                response_data["auth_token"] = final_jwt_token
+                response_data['expiry'] = expiry
+                response_data["registration_required"] = False
+                
+                if not message:
+                    message = language_config.get('login_successful_message')
+                
+                whitelisted_tokens_collection = MongoDBDocuments.WHITELISTED_TOKENS_COLLECTION
+                mongodb_service_manager_object = MongoDBServiceManager()
+                
+                # Fetch whitelisted tokens
+                read_whitelisted_tokens = mongodb_service_manager_object.read_document(
+                    collection_name=whitelisted_tokens_collection,
+                    query={
+                        "user_id": ObjectId(user_id),
+                        "platform_type": extracted_payload.get("platform_type"),
+                        "device_type": extracted_payload.get("device_type")
+                    },
+                    projection={
+                        "token": 1,
+                    }
+                )
+                    
+                if read_whitelisted_tokens:
+                    # Create blacklisted tokens
+                    token = read_whitelisted_tokens.get('token')
+                    blacklisted_tokens_collection = MongoDBDocuments.BLACKLISTED_TOKENS_COLLECTION
+                    mongodb_service_manager_object.create_document(
+                        collection_name=blacklisted_tokens_collection, 
+                        document={
+                            "token": str(token)
+                        }
+                    )
+
+                    # Update whitelisted tokens
+                    mongodb_service_manager_object.update_document(
+                        collection_name=whitelisted_tokens_collection,
+                        query={
+                            "user_id": ObjectId(user_id),
+                            "platform_type": extracted_payload.get("platform_type"),
+                            "device_type": extracted_payload.get("device_type")
+                        },
+                        update_data={
+                            "token": str(final_jwt_token),
+                            "expiry": expiry,
+                            "updated_at": datetime.now()
+                        }
+                    )
+                else:
+                    # Create whitelisted tokens
+                    mongodb_service_manager_object.create_document(
+                        collection_name=whitelisted_tokens_collection,
+                        document={
+                            "user_id": ObjectId(user_id),
+                            "token": str(final_jwt_token),
+                            "expiry": expiry,
+                            "platform_type": extracted_payload.get("platform_type"),
+                            "device_type": extracted_payload.get("device_type"),
+                            "created_at": datetime.now()
+                        }
+                    )
+                    
+                response = ApiResponse.success(response=response, data=response_data, message=message)
+            else:
+                response_data["error"] = message
+                message = language_config.get('otp_verification_failed_message')
+                response = ApiResponse.auth_failed(response=response, data=response_data, message=message)
+                
+            return response
+        
+        except Exception as e:
+            # Exception for invalid login and with error message
+            return ApiResponse.internal_server_error(response=response, data={'error': 'An exception occurred', 'exception': str(e)})
+        
+        finally:
+            if mongodb_service_manager_object:
+                mongodb_service_manager_object.disconnect()
     
 
 class LogoutView(APIView):
@@ -801,17 +881,57 @@ class LogoutView(APIView):
 
         try:
             response = Response()
+            
+            user_id = request.user.get('id', None)
+            
+            if not ValidationHelper.validate_object_id(object_id=user_id):
+                return ApiResponse.auth_failed(response, data={"error": "You do not have to permission to perform this action"})
+            
             token = extract_token(request)
             
             mongodb_service_manager_object = None
-            blacklisted_tokens_collection = MongoDBDocuments.BLACKLISTED_TOKENS_COLLECTION
-            mongodb_service_manager_object = MongoDBServiceManager()
-            mongodb_service_manager_object.create_document(collection_name=blacklisted_tokens_collection, document={"token": str(token)})
+            # blacklisted_tokens_collection = MongoDBDocuments.BLACKLISTED_TOKENS_COLLECTION
+            # mongodb_service_manager_object = MongoDBServiceManager()
+            # mongodb_service_manager_object.create_document(collection_name=blacklisted_tokens_collection, document={"token": str(token)})
 
+
+            whitelisted_tokens_collection = MongoDBDocuments.WHITELISTED_TOKENS_COLLECTION
+            mongodb_service_manager_object = MongoDBServiceManager()
+            
+            # Fetch whitelisted tokens
+            read_whitelisted_tokens = mongodb_service_manager_object.read_document(
+                collection_name=whitelisted_tokens_collection,
+                query={
+                    "user_id": ObjectId(user_id),
+                    "token": str(token)
+                },
+                projection={
+                    "token": 1,
+                }
+            )
+                
+            if read_whitelisted_tokens:
+                # delete whitelisted tokens
+                mongodb_service_manager_object.delete_document(
+                    collection_name=whitelisted_tokens_collection,
+                    query={
+                        "user_id": ObjectId(user_id),
+                        "token": str(token)
+                    }
+                )
+            
+            blacklisted_tokens_collection = MongoDBDocuments.BLACKLISTED_TOKENS_COLLECTION
+            mongodb_service_manager_object.create_document(
+                collection_name=blacklisted_tokens_collection, 
+                document={
+                    "token": str(token)
+                }
+            )
+            
             return Response(status=status.HTTP_200_OK)
         
         except Exception as e:
-            return ApiResponse.internal_server_error(response=response, data={'error': str(e)} )
+            return ApiResponse.internal_server_error(response=response, data={'error': 'Something went wrong.', 'exception': str(e)} )
         finally:
             if mongodb_service_manager_object:
                 mongodb_service_manager_object.disconnect()
@@ -840,27 +960,29 @@ class UserProfileCreateRetrieveUpdateView(APIView):
         print('user_id: ', user_id)
         
         if not ValidationHelper.validate_object_id(object_id=user_id):
-            return ApiResponse.error(response, data={"error": f"Invalid user ID : {user_id}"}, message="Invalid user ID")
+            return ApiResponse.auth_failed(response, data={"error": "You do not have to permission to perform this action"})
         
         if not ValidationHelper.validate_object_id(object_id=profile_id):
             return ApiResponse.error(response, data={"error": f"Invalid profile ID : {profile_id}"}, message="Invalid profile ID")
 
         query = {
             "_id": ObjectId(profile_id),
-            "user_id": user_id
+            "user_id": ObjectId(user_id),
+            'is_active': True
         }
         projection = {
-            'username': 0,
-            'location': 0, 
+            'ip_address': 0,
+            'current_location': 0, 
             'created_at': 0, 
             'updated_at': 0
         }
-        profile = fetch_user_profile(query=query, projection=projection, remove_unnecessary_fields=True)
+        profile = fetch_user_profile(query=query, projection=projection)
 
         if not profile:
-            return ApiResponse.not_found(response=response, data={"error": f"User profile not found for profile ID : {profile_id}"}, message="User profile not found")
+            return ApiResponse.not_found(response=response, data={"error": f"User profile not found."}, message="User profile not found")
         
         profile["profile_id"] = str(profile.pop("_id"))
+        profile["user_id"] = str(profile.pop("user_id"))
         
         return ApiResponse.success(response=response, data=profile)
 
@@ -881,45 +1003,62 @@ class UserProfileCreateRetrieveUpdateView(APIView):
         
         payload = request.data
 
-        if not user_id:
-            return ApiResponse.auth_failed(response, data={"error": "You are not authorized to perform this operation."}, message="Permission denied.")
+        if not ValidationHelper.validate_object_id(object_id=user_id):
+            return ApiResponse.auth_failed(response, data={"error": "You do not have to permission to perform this action"})
         
         if not ValidationHelper.validate_object_id(object_id=profile_id):
             return ApiResponse.error(response, data={"error": f"Invalid profile ID : {profile_id}"}, message="Invalid profile ID")
         
-        if not ValidationHelper.validate_date_string(date_string=payload.get('date_of_birth', None)):
+        if payload.get('date_of_birth', '') and not ValidationHelper.validate_date_string(date_string=payload.get('date_of_birth', '')):
             return ApiResponse.error(response, data={"error": "Invalid Date of Birth"}, message="Invalid Date of Birth format")
-
-        query = {
-            "_id": ObjectId(profile_id),
-            "user_id": user_id
-        }
-        projection = {'is_previous_login': 1}
-        profile = fetch_user_profile(query=query, projection=projection)
-
-        if not profile:
-            return ApiResponse.not_found(response=response, data={"error": f"User profile not found for profile ID : {profile_id}"}, message="User profile not found")
         
+        # if 'place_of_birth' not in payload:
+        #     return ApiResponse.error(response, data={"error": "Please provide place of birth details.", "message": "Please provide place of birth details. Missing place of birth details."}, message="Please provide place of birth details.")
+        
+        if payload.get('place_of_birth', None):
+            return ApiResponse.error(response, data={"error": "Invalid place of birth details.", "message": "Please provide valid place of birth details."}, message="Invalid place of birth details.")
+
+        # query = {
+        #     "_id": ObjectId(profile_id),
+        #     "user_id": ObjectId(user_id)
+        # }
+        # projection = {'is_previous_login': 1}
+        # profile = fetch_user_profile(query=query, projection=projection)
+
+        # if not profile:
+        #     return ApiResponse.not_found(response=response, data={"error": f"User profile not found for profile ID : {profile_id}"}, message="User profile not found")
         
         if not payload:
             return ApiResponse.error(response=response, data={"error": "No data to update."}, message="No data to update.")
         
-        if 'email' in payload:
-            payload.pop('email')
-            
+        # if 'email' in payload:
+        #     payload.pop('email')
+        
+        # if 'mobile_number' in payload:
+        #     payload.pop('mobile_number')
+        
         mongodb_service_manager_object = MongoDBServiceManager()
         user_profiles_collection = MongoDBDocuments.USER_PROFILE_COLLECTION
         
-        if profile and not profile.get('is_previous_login'):
-            user_collection = MongoDBDocuments.USER_COLLECTION
-            user_result = mongodb_service_manager_object.update_document(
-                collection_name=user_collection, 
-                query={"_id": ObjectId(user_id)}, 
-                update_data={'is_previous_login': True}
-            )
+        # if profile and not profile.get('is_previous_login'):
+        #     user_collection = MongoDBDocuments.USER_COLLECTION
+        #     user_result = mongodb_service_manager_object.update_document(
+        #         collection_name=user_collection, 
+        #         query={"_id": ObjectId(user_id)}, 
+        #         update_data={'is_previous_login': True}
+        #     )
             
-            if not user_result:
-                return ApiResponse.not_found(response=response, data={"error": f"User not found for user ID : {user_id}"}, message="User not found")
+        #     if not user_result:
+        #         return ApiResponse.not_found(response=response, data={"error": f"User not found for user ID : {user_id}"}, message="User not found")
+        
+        # if profile and not profile.get('is_previous_login'):
+        #     payload['is_previous_login'] = True
+        
+        query = {
+            "_id": ObjectId(profile_id),
+            "user_id": ObjectId(user_id),
+            'is_active': True
+        }
         
         user_profile_result = mongodb_service_manager_object.update_document(
             collection_name=user_profiles_collection, 
@@ -928,20 +1067,22 @@ class UserProfileCreateRetrieveUpdateView(APIView):
         )
 
         if not user_profile_result:
-            return ApiResponse.not_found(response=response, data={"error": f"User profile not found for profile ID : {user_id}"}, message="User profile not found")
+            return ApiResponse.error(response=response, data={"error": "User profile not updated.", "message": "User profile not updated. Please provide valid details for profile update."}, message="User profile not updated.")
         
         query = {
             "_id": ObjectId(profile_id),
-            "user_id": user_id
+            "user_id": ObjectId(user_id),
+            'is_active': True
         }
         projection = {
-            'username': 0,
-            'location': 0, 
+            'ip_address': 0, 
+            'current_location': 0, 
             'created_at': 0, 
             'updated_at': 0
         }
-        profile = fetch_user_profile(query=query, projection=projection, remove_unnecessary_fields=True)
+        profile = fetch_user_profile(query=query, projection=projection)
         profile["profile_id"] = str(profile.pop("_id"))
+        profile["user_id"] = str(profile.pop("user_id"))
         
         return ApiResponse.success(response=response, data=profile, message="Profile updated successfully")
     
@@ -961,7 +1102,7 @@ class UserProfileCreateRetrieveUpdateView(APIView):
         pretty_print(payload)
         
         if not ValidationHelper.validate_object_id(object_id=user_id):
-            return ApiResponse.error(response, data={"error": f"Invalid user ID : {user_id}"}, message="Invalid user ID")
+            return ApiResponse.auth_failed(response, data={"error": "You do not have to permission to perform this action"})
         
         required_fields = self.fetch_required_fields(payload)
         pretty_print(required_fields)
@@ -979,12 +1120,11 @@ class UserProfileCreateRetrieveUpdateView(APIView):
         date_of_join = parsed_date.strftime("%B %d, %Y")
         
         updated_document = {
-            'user_id' : user_id,
+            'user_id' : ObjectId(user_id)
         }
         
         updated_document.update({
             **payload,
-            'birth_timezone': None,
             'date_of_join': date_of_join,
             'is_primary_profile': False,
             'is_active': True,  
@@ -992,10 +1132,14 @@ class UserProfileCreateRetrieveUpdateView(APIView):
         
         user_profile_collection = MongoDBDocuments.USER_PROFILE_COLLECTION
         mongodb_service_manager_object = MongoDBServiceManager()
-        mongodb_service_manager_object.create_document(collection_name=user_profile_collection, document=updated_document)
+        profile_created = mongodb_service_manager_object.create_document(collection_name=user_profile_collection, document=updated_document)
+        
+        if not profile_created:
+            return ApiResponse.not_found(response=response, data={"error": "User profile not created", "message": "User profile not created. Please provide valid details for profile creation."}, message="User profile not created")
         
         if '_id' in updated_document:
             updated_document["profile_id"] = str(updated_document.pop("_id"))
+            updated_document["user_id"] = str(updated_document.pop("user_id"))
         
         if 'created_at' in updated_document:
             updated_document.pop('created_at')
@@ -1008,14 +1152,8 @@ class UserProfileCreateRetrieveUpdateView(APIView):
     def fetch_required_fields(self, payload):
         # Determine required fields based on is_social_login and login_type
         required_fields = [
-            "full_name", "gender", "date_of_birth", 
-            "birth_time", "birth_place"
+            "first_name", "last_name", "full_name", "gender", "date_of_birth", "birth_time", "place_of_birth"
         ]
-        
-        if not payload.get("birth_place"):
-            required_fields += [
-                "latitude", "longitude"
-            ]
         
         return required_fields
 
@@ -1033,20 +1171,40 @@ class ListUserProfilesView(APIView):
     def get(self, request):
         response = Response()
         user_id = request.user.get('id')  # Assuming user ID is stored in the request object
-          
+        
+        if not ValidationHelper.validate_object_id(object_id=user_id):
+            return ApiResponse.auth_failed(response, data={"error": "You do not have to permission to perform this action"})
+        
+        start_time = time.time()
+        
         user_profile_collection = MongoDBDocuments.USER_PROFILE_COLLECTION
         projection = {
-            'username': 0,
-            'location': 0, 
+            'ip_address': 0, 
+            'current_location': 0, 
             'created_at': 0, 
             'updated_at': 0
         }
+        query = {
+            "user_id": ObjectId(user_id), 
+            'is_active': True
+        }
         mongodb_service_manager_object = MongoDBServiceManager()
-        user_profiles = mongodb_service_manager_object.list_documents(collection_name=user_profile_collection, filters={"user_id": str(user_id), 'is_active': True}, projection=projection)
-
+        user_profiles = mongodb_service_manager_object.list_documents(
+            collection_name=user_profile_collection, 
+            filters=query, 
+            projection=projection,
+            order_by='created_at',
+            order_type='ASC'
+        )
+        execution_timer(start_time=start_time, message="MongoDBServiceManager list_documents mongodb")
+        
+        start_time = time.time()
         for profile in user_profiles:
             profile['profile_id'] = str(profile.pop('_id'))
-          
+            profile['user_id'] = str(profile.pop('user_id'))
+        
+        execution_timer(start_time=start_time, message="ListUserProfilesView For Loop")
+        
         return ApiResponse.success(response=response, data=user_profiles)
   
      
@@ -1083,17 +1241,13 @@ class EmailUpdateView(APIView):
         response = Response()
         
         user_id = request.user.get('id', None)
-        profile_id = request.query_params('profile_id', None)
+        profile_id = request.query_params.get('profile_id', None)
     
-        if not user_id:
-            return ApiResponse.auth_failed(response, data={"error": "You are not authorized to perform this operation."}, message="Permission denied.")
-
         if not ValidationHelper.validate_object_id(object_id=user_id):
-            return ApiResponse.error(response, data={"error": f"Invalid user ID : {user_id}"}, message="Invalid user ID")
+            return ApiResponse.auth_failed(response, data={"error": "You do not have to permission to perform this action"})
         
         if not ValidationHelper.validate_object_id(object_id=profile_id):
-            return ApiResponse.error(response, data={"error": f"Invalid profile ID : {profile_id}"}, message="Invalid profile ID")
-
+            return ApiResponse.error(response, data={"error": "Invalid profile"}, message="Invalid profile ID")
 
         user_email = request.data.get('email', None)
         user_email = user_email.lower() if user_email else None
@@ -1112,7 +1266,8 @@ class EmailUpdateView(APIView):
         projection = {"default_language": 1}
         query = {
             '_id': ObjectId(profile_id),
-            'user_id': user_id
+            'user_id': ObjectId(user_id),
+            'is_active': True,
         }
         user_profile = fetch_user_profile(query=query, projection=projection)
         
@@ -1127,7 +1282,7 @@ class EmailUpdateView(APIView):
         if not status:
             return ApiResponse.error(response=response, data={"error": "Failed to send verification email."}, message="Failed to send verification email")
         
-        input_dict = {'email': user_email, 'iat': int(datetime.now().timestamp()), 'expiry': get_expiry_timestamp(expire_in_mins=5)}
+        input_dict = {'email': user_email, 'iat': int(datetime.now().timestamp()), 'expiry': get_expiry_timestamp(expire_in_mins=10)}
         otp_token = dict_to_base64(input_dict=input_dict)
         
         message = language_config.get('verification_mail_sent_successfully_message')
@@ -1147,12 +1302,12 @@ class VerifyEmailOTPView(APIView):
     authentication_classes = [CustomTokenAuthentication]
     permission_classes = [UserPermission]
     serializer_class = serializers.VerifyEmailOTPSerializer
-    parameters=[serializers.ProfileIdInputSerializer],
 
     @extend_schema(
         tags=["Email Authentication APIs"],
         description='Endpoint to verify the OTP sent to the user\'s email address for updating the email.',
         summary="Verify Email OTP",
+        parameters=[serializers.ProfileIdInputSerializer]
     )
     def post(self, request, *args, **kwargs):
         """
@@ -1171,22 +1326,18 @@ class VerifyEmailOTPView(APIView):
         user_input = request.data
         
         user_id = request.user.get('id')
-        profile_id = request.query_params('profile_id', None)
+        profile_id = request.query_params.get('profile_id', None)
         
         if not ValidationHelper.validate_object_id(object_id=user_id):
-            return ApiResponse.error(response, data={"error": f"Invalid user ID : {user_id}"}, message="Invalid user ID")
+            return ApiResponse.auth_failed(response, data={"error": "You do not have to permission to perform this action"})
         
         if not ValidationHelper.validate_object_id(object_id=profile_id):
-            return ApiResponse.error(response, data={"error": f"Invalid profile ID : {profile_id}"}, message="Invalid profile ID")
-
-
-        if not user_id:
-            return ApiResponse.auth_failed(response, data={"error": "You are not authorized to perform this operation."}, message="Permission denied.")
+            return ApiResponse.error(response, data={"error": "Invalid profile"}, message="Invalid profile ID")
 
         missing_required_field = ValidationHelper.validate_required_fields(user_input=user_input, required_fields=['otp', 'otp_token'])
         
         if missing_required_field:
-            return ApiResponse.error(response, data={'error': 'Please enter required field.', "message": f"Missing required field: {missing_required_field}"}, message="Missing required field")
+            return ApiResponse.error(response, data={'error': 'Please enter required field.', "missing_field": missing_required_field}, message="Missing required field")
         
         email_otp = request.data.get('otp', None)
         otp_token = request.data.get('otp_token', None)
@@ -1200,7 +1351,7 @@ class VerifyEmailOTPView(APIView):
         iat = user_data.get('iat', None)
         
         if not expiry or (int(round(timezone.now().timestamp())) > expiry and (int(round(timezone.now().timestamp())) - iat) > 300):
-            return ApiResponse.error(response, data={"error": "Entered OTP is expired"}, message="OTP is expired")
+            return ApiResponse.error(response, data={"error": "OTP is expired"}, message="OTP is expired")
 
         email = user_data.get('email', None)
         email = email.lower() if email else None
@@ -1216,7 +1367,8 @@ class VerifyEmailOTPView(APIView):
         projection = {"default_language": 1}
         query = {
             '_id': ObjectId(profile_id),
-            'user_id': user_id
+            'user_id': ObjectId(user_id),
+            'is_active': True,
         }
         user_profile = fetch_user_profile(query=query, projection=projection)
         
@@ -1228,21 +1380,47 @@ class VerifyEmailOTPView(APIView):
         
         vault_manager_object = VaultServiceManager()
 
-        login_success, success, token_hash, token_secret_path, otp_counter, expiry, user_email, message, user_blocked, remaining_hour, remaining_minutes = vault_manager_object.authenticate_otp(otp=email_otp, token_hash=token_hash)
+        login_success, success, _, _, _, expiry, _, message, user_blocked, _, _ = vault_manager_object.authenticate_otp(otp=email_otp, token_hash=token_hash)
+        
+        if user_blocked:
+            return ApiResponse.user_blocked(response=response, data={"error": "User is blocked"})
         
         if login_success and success:
             mongodb_service_manager_object = MongoDBServiceManager()
             user_profiles_collection = MongoDBDocuments.USER_PROFILE_COLLECTION
-            result = mongodb_service_manager_object.update_document(
+            profile_result = mongodb_service_manager_object.update_document(
                 collection_name=user_profiles_collection,
-                query={"user_id": user_id},
+                query=query,
+                update_data={"email": email}
+            )
+            
+            query_user = {
+                '_id': ObjectId(user_id),
+                'is_active': True
+            }
+            
+            user_collection = MongoDBDocuments.USER_COLLECTION
+            user_result = mongodb_service_manager_object.update_document(
+                collection_name=user_collection,
+                query=query_user,
                 update_data={"email": email}
             )
 
-            if not result:
-                return ApiResponse.not_found(response=response, data={"error": f"User profile not found for user ID: {user_id}"}, message="User profile not found")
+            if not profile_result or not user_result:
+                return ApiResponse.not_found(response=response, data={"error": "Email update failed", "message": f"User profile not found for id : {profile_id}"}, message="Email update failed")
 
-            profile = fetch_user_profile(query=query, remove_unnecessary_fields=True)
+            projection = {
+                'created_at': 0,
+                'updated_at': 0,
+                'current_location': 0,
+                'ip_address': 0
+            }
+            profile = fetch_user_profile(query=query, projection=projection)
+            
+            if profile:
+                profile['profile_id'] = str(profile.pop('_id'))
+                profile['user_id'] = str(profile.pop('user_id'))
+                
             message = language_config.get('email_updated_successfully_message')
             
             return ApiResponse.success(response=response, data=profile, message=message)
@@ -1266,10 +1444,15 @@ class SearchAPI(APIView):
         ],
         # responses=serializers.ResponseUserProfileSerializer
     )
-    @log_and_time
+    @log_execution_time
     def get(self, request, format=None):
         try:
             response = Response()
+            user_id = request.user.get('id')
+            
+            if not ValidationHelper.validate_object_id(object_id=user_id):
+                return ApiResponse.auth_failed(response, data={"error": "You do not have to permission to perform this action"})
+
             query = request.query_params.get('q', '')
             
             if not query:
@@ -1281,21 +1464,21 @@ class SearchAPI(APIView):
             world_cities_collection = MongoDBDocuments.WORLD_CITIES_COLLECTION
             mongodb_service_manager_object = MongoDBServiceManager()
             
-            # # Build the search criteria
-            search_criteria = {
-                "$or": [
-                    {"display_name": {"$regex": query, "$options": "i"}},
-                ]
-            }
+            # # # Build the search criteria
+            # search_criteria = {
+            #     "$or": [
+            #         {"display_name": {"$regex": query, "$options": "i"}},
+            #     ]
+            # }
             
-            projection = {
-                # Exclude fields
-                '_id': 0,
-                'iso3': 0,
-                'capital': 0,
-            }
+            # projection = {
+            #     # Exclude fields
+            #     '_id': 0,
+            #     'iso3': 0,
+            #     'capital': 0,
+            # }
             
-            results = mongodb_service_manager_object.list_documents(collection_name=world_cities_collection, filters=search_criteria, projection=projection, limit=15)
+            # results = mongodb_service_manager_object.list_documents(collection_name=world_cities_collection, filters=search_criteria, projection=projection, limit=15)
             
             # pipeline = [
             #     {
@@ -1330,45 +1513,49 @@ class SearchAPI(APIView):
             #     }
             # ]
 
-            # # pipeline = [
-            # #     {
-            # #         "$search": {
-            # #             "index": "city_display_name_index",  # Use the name of the search index you created
-            # #             "text": {
-            # #                 "query": keywords,
-            # #                 "path": "display_name",
-            # #                 "fuzzy": {
-            # #                     "maxEdits": 2,  # Maximum number of character changes to consider a match
-            # #                     "prefixLength": 2  # Number of initial characters that must exactly match
-            # #                 }
-            # #             }
-            # #         }
-            # #     },
-            # #     {
-            # #         "$project": {
-            # #             "_id": 0,
-            # #             "id": 1,
-            # #             "display_name": 1,
-            # #             "city_name": 1,
-            # #             "state_name": 1,
-            # #             "country_name": 1,
-            # #             "latitude": 1,
-            # #             "longitude": 1,
-            # #             "iso2": 1,
-            # #             "score": {"$meta": "searchScore"}  # Get the relevance score
-            # #         }
-            # #     },
-            # #     {
-            # #         "$sort": {
-            # #             "score": -1  # Sort by relevance score
-            # #         }
-            # #     }
-            # # ]
-
+            pipeline = [
+                {
+                    "$search": {
+                        "index": "city_display_name_index",  # Use the name of the search index you created
+                        "text": {
+                            "query": query,
+                            "path": "display_name",
+                            "fuzzy": {
+                                "maxEdits": 2,  # Maximum number of character changes to consider a match
+                                "prefixLength": 2,  # Number of initial characters that must exactly match
+                                "maxExpansions": 50
+                                
+                            }
+                        }
+                    }
+                },
+                {
+                    "$project": {
+                        "_id": 0,
+                        "id": 1,
+                        "display_name": 1,
+                        "city_name": 1,
+                        "state_name": 1,
+                        "country_name": 1,
+                        "latitude": 1,
+                        "longitude": 1,
+                        "iso2": 1,
+                        "iso3": 1,
+                        "timezone": 1,
+                        "utc_offset": 1,
+                        "score": {"$meta": "searchScore"}  # Get the relevance score
+                    }
+                },
+                {
+                    "$sort": {
+                        "score": -1  # Sort by relevance score
+                    }
+                }
+            ]
 
             # pretty_print(pipeline)
             
-            # results = mongodb_service_manager_object.list_documents_with_aggregate(collection_name=world_cities_collection, pipeline=pipeline) # , skip_count=1, page_size=15
+            results = mongodb_service_manager_object.list_documents_with_aggregate(collection_name=world_cities_collection, pipeline=pipeline, skip_count=1, page_size=20)
             
             if not results:
                 return ApiResponse.success(response=response, data=[], message="No result found")
@@ -1388,48 +1575,41 @@ class ImageUploadView(APIView):
         tags=["Image Upload"],
         description="",
         summary="",
-        parameters=[serializers.ProfileIdInputSerializer]
     )
     def post(self, request, *args, **kwargs):
-        response = Response()
-        image_data = request.data.get('image')
-
-        if not image_data:
-            return Response({'error': 'No image data provided'}, status=status.HTTP_400_BAD_REQUEST)
         
         try:
-            image_data = base64.b64decode(image_data)
-        except Exception as e:
-            return Response({'error': 'Invalid image data'}, status=status.HTTP_400_BAD_REQUEST)
-        
-        gridfs_service_manager_object = GridFSServiceManager()
-        image_id = gridfs_service_manager_object.upload_file(data=image_data, filename=f"{uuid4()}.png")
-        
-        response_data = {'image_id': str(request.build_absolute_uri(f'/images/{image_id}/'))}
+            
+            response = Response()
+            image_data_base64_encode = request.data.get('image')
 
-        return ApiResponse.success(response=response, data=response_data, message="Image uploaded successfully")
-   
-    
-class ImageView(APIView):
-    
-    authentication_classes = []
-    permission_classes = []
-    serializer_class = None
-    
-    @extend_schema(
-        tags=["Image Upload"],
-        description="",
-        summary="",
-    )
-    def get(self, request, image_id, *args, **kwargs):
-        
-        gridfs_service_manager_object = GridFSServiceManager()
-        gridfs_file = gridfs_service_manager_object.get_file(file_id=ObjectId(image_id))
-        
-        # Retrieve the file from GridFS
-        # gridfs_file = fs.get(ObjectId(image.gridfs_id))
-        response = HttpResponse(gridfs_file.read(), content_type=gridfs_file.content_type)
-        response['Content-Disposition'] = f'inline; filename="{gridfs_file.filename}"'
-        return response
-    
+            if not image_data_base64_encode:
+                return Response({'error': 'No image data provided'}, status=status.HTTP_400_BAD_REQUEST)
+            
+            try:
+                image_data_base64_encode_str = ''.join(image_data_base64_encode.split(",")[1:])
+                image_data_base64_decode = base64.b64decode(image_data_base64_encode_str)
+
+            except Exception as e:
+                return Response({'error': 'Invalid image data'}, status=status.HTTP_400_BAD_REQUEST)
+            
+            s3_service_manager_object = S3ServiceManager()
+            
+            file_name = s3_service_manager_object.generate_filename()
+            
+            object_path = f"{settings.AWS_S3_PROFILE_IMAGE_UPLOAD_PATH}{file_name}"
+
+            success = s3_service_manager_object.put_file(file_data=image_data_base64_decode, object_name=object_path)
+
+            if success:
+                file_url = s3_service_manager_object.fetch_file(file_name=object_path)
+                
+                response_data = {'image_url': file_url}
+
+                return ApiResponse.success(response=response, data=response_data, message="Image uploaded successfully")
+            else:
+                return ApiResponse.error(response=response, data={'error': 'Failed to upload image'}, message="Failed to upload image")
+        except Exception as e:
+            print('An exception occurred')
+            return ApiResponse.internal_server_error(response=response, data={'error': 'An exception occurred', 'exception': str(e)}, message="An exception occurred exception")
     

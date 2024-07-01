@@ -75,13 +75,17 @@ AWS_SECRET_ACCESS_KEY=env.get_value('AWS_SES_SECRET_ACCESS_KEY')
 AWS_SES_REGION_NAME=env.get_value('AWS_SES_REGION_NAME')
 AWS_SES_REGION_ENDPOINT=env.get_value('AWS_SES_REGION_ENDPOINT')
 
+AWS_S3_CUSTOM_DOMAIN=env.get_value('AWS_S3_CUSTOM_DOMAIN')
+AWS_S3_BUCKET_NAME=env.get_value('AWS_S3_BUCKET_NAME')
+AWS_S3_PROFILE_IMAGE_UPLOAD_PATH=env.get_value('AWS_S3_PROFILE_IMAGE_UPLOAD_PATH')
+
+AWS_SES_AUTO_THROTTLE = 0.5  # (default; safety factor applied to rate limit)
+
 # setting default email backend service
 EMAIL_BACKEND=env.get_value('EMAIL_BACKEND')
 
 # setting default email for sending email through SES
 DEFAULT_FROM_EMAIL=env.get_value('DEFAULT_FROM_EMAIL')
-
-AWS_SES_AUTO_THROTTLE = 0.5  # (default; safety factor applied to rate limit)
 
 KARIX_ACCOUNT_SID=env.get_value('KARIX_ACCOUNT_SID')
 KARIX_AUTH_TOKEN=env.get_value('KARIX_AUTH_TOKEN')

@@ -37,6 +37,36 @@ class UserLoginSerializer(UserDeviceInformationSerializer):
     access_token = serializers.CharField(required=False, help_text="Access token for the user")
 
 
+class GetLoginSuccessResponseSerializers(serializers.Serializer):
+    otp_block_status = serializers.BooleanField(read_only=True)
+    otp_timer_duration_seconds = serializers.IntegerField(read_only=True)
+    token = serializers.CharField(read_only=True)
+    expiry = serializers.IntegerField(read_only=True)
+    registration_required = serializers.BooleanField(read_only=True)
+    is_previous_login = serializers.BooleanField(read_only=True)
+
+
+class ResponseAuthLoginSerializer(CommonResponseSerializer):
+    body = serializers.ListSerializer(child=GetLoginSuccessResponseSerializers())
+
+
+class ResponseBodyOtpVerifySerializer(serializers.Serializer):
+    id = serializers.CharField(read_only=True)
+    profile_id = serializers.CharField(read_only=True)
+    otp_block_status = serializers.BooleanField(read_only=True)
+    otp_counter = serializers.IntegerField(read_only=True)
+    otp_max_tries = serializers.IntegerField(read_only=True)
+    otp_timer_duration_seconds = serializers.IntegerField(read_only=True)
+    auth_token = serializers.CharField(read_only=True)
+    expiry = serializers.IntegerField(read_only=True)
+    registration_required = serializers.BooleanField(read_only=True)
+    is_previous_login = serializers.BooleanField(read_only=True)
+
+
+class ResponseOtpVerifySerializer(CommonResponseSerializer):
+    body = serializers.ListSerializer(child=ResponseBodyOtpVerifySerializer())
+
+
 class UserOTPSerializer(serializers.Serializer):
     user_device_token = serializers.CharField(required=True, help_text="Token for the user's device")
     otp = serializers.CharField(required=True, help_text="One-time password (OTP)")
@@ -54,19 +84,32 @@ class LocationObjectSerializer(serializers.Serializer):
     utc_offset = serializers.CharField(read_only=True, help_text="UTC offset of the location")
     
     
+class PlaceOfBirthObjectSerializer(serializers.Serializer):
+    id = serializers.IntegerField(read_only=True)
+    city_name = serializers.CharField(read_only=True)
+    state_name = serializers.CharField(read_only=True)
+    city = serializers.CharField(read_only=True)
+    country_name = serializers.CharField(read_only=True)
+    iso2 = serializers.CharField(read_only=True)
+    longitude = serializers.CharField(read_only=True)
+    timezone = serializers.CharField(read_only=True)
+    postal_code = serializers.CharField(read_only=True)
+    utc_offset = serializers.CharField(read_only=True)
+    display_name = serializers.CharField(read_only=True)
+
+    
 class GetUserProfileSerializer(serializers.Serializer):
     user_id = serializers.CharField(read_only=True, default='6673bf731477fb9482cb00be', help_text="User ID")
     profile_id = serializers.CharField(read_only=True, default='6673bf751477fb9482cb00c0', help_text="Profile ID")
+    username = serializers.CharField(read_only=True, help_text="Username of the User")
+    first_name = serializers.CharField(read_only=True, help_text="First Name of the User")
+    last_name = serializers.CharField(read_only=True, help_text="Last Name of the User")
     full_name = serializers.CharField(read_only=True, help_text="Full Name of the User")
     gender = serializers.CharField(read_only=True, help_text="Gender of the User")
     date_of_birth = serializers.CharField(read_only=True, help_text="Date of Birth in YYYY-MM-DD format")
     birth_time = serializers.CharField(read_only=True, help_text="Time of Birth in HH:MM format")
-    birth_place = serializers.CharField(read_only=True, help_text="Birth place")
-    latitude = serializers.CharField(read_only=True, default="12.12345", help_text="Birthplace Latitude")
-    longitude = serializers.CharField(read_only=True, default="-12.12345", help_text="Birthplace Longitude")
-    birth_timezone = serializers.CharField(read_only=True, default="Asia/Kolkata", help_text="Timezone of Birthplace")
-    birth_utc_offset = serializers.CharField(read_only=True, default="+05:30", help_text="UTC Offset of Birthplace")
-    location = LocationObjectSerializer(read_only=True, help_text="Location Object containing city, state, country, and pincode")
+    current_location = LocationObjectSerializer(read_only=True, help_text="Location Object containing city, state, country, and pincode")
+    place_of_birth = PlaceOfBirthObjectSerializer(read_only=True, help_text="Place of birth Object containing city, state, country, and pincode")
     mobile_number = serializers.CharField(read_only=True, help_text="Mobile Number of the User")
     email = serializers.CharField(read_only=True, help_text="Email of the User")
     default_language = serializers.CharField(read_only=True, help_text="Default Language of the User")
@@ -115,6 +158,5 @@ class ResponseCitySearchSerializer(CommonResponseSerializer):
     body = serializers.ListSerializer(child=BodyCitySearchSerializer(), help_text="A list of city search results, serialized using BodyCitySearchSerializer.")
 
 class ImageUploadSerializer(serializers.Serializer):
-    # image = serializers.FileField(required=True, help_text="Image to be uploaded")
     image = serializers.CharField(required=True, help_text="Image to be uploaded")
 

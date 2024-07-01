@@ -12,7 +12,6 @@ urlpatterns = [
     path('profile/members/', views.ListUserProfilesView.as_view(), name='member-profile-list'),
     
     path('image/upload/', views.ImageUploadView.as_view(), name='user-profile-image-upload'),
-    path('image/<str:image_id>/', views.ImageView.as_view(), name='user-profile-image-upload'),
 
     # Search city details
     path('city/search/', views.SearchAPI.as_view(), name='city-search'),
