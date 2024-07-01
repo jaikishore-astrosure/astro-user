@@ -1027,6 +1027,12 @@ class UserProfileCreateRetrieveUpdateView(APIView):
             'is_active': True
         }
         
+        if 'email' in payload:
+            payload.pop('email')
+            
+        if 'mobile_number' in payload:
+            payload.pop('mobile_number')
+        
         if 'first_name' in payload:
             payload['full_name'] = payload['first_name']
         
