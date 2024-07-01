@@ -1039,6 +1039,8 @@ class UserProfileCreateRetrieveUpdateView(APIView):
         if  'last_name' in payload:
             payload['full_name'] = payload['full_name'] + ' ' + payload['last_name']
         
+        payload['is_previous_login'] = True
+        
         user_profile_result = mongodb_service_manager_object.update_document(
             collection_name=user_profiles_collection, 
             query=query, 
