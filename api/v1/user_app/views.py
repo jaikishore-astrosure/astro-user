@@ -1015,8 +1015,8 @@ class UserProfileCreateRetrieveUpdateView(APIView):
         # if 'place_of_birth' not in payload:
         #     return ApiResponse.error(response, data={"error": "Please provide place of birth details.", "message": "Please provide place of birth details. Missing place of birth details."}, message="Please provide place of birth details.")
         
-        if payload.get('place_of_birth', None):
-            return ApiResponse.error(response, data={"error": "Invalid place of birth details.", "message": "Please provide valid place of birth details."}, message="Invalid place of birth details.")
+        if not payload.get('place_of_birth', None):
+            return ApiResponse.error(response, data={"error": "Invalid place of birth details. xxxxx", "message": "Please provide valid place of birth details."}, message="Invalid place of birth details.")
 
         # query = {
         #     "_id": ObjectId(profile_id),
@@ -1515,7 +1515,7 @@ class SearchAPI(APIView):
                 }, {
                     '$project': {
                         "_id": 0,
-                        # "id": 0,
+                        "id": 0,
                         "display_name": 1,
                         "city_name": 1,
                         "state_name": 1,
