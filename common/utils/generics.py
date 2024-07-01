@@ -8,7 +8,7 @@ LANGUAGE_CODE_CHOICE_LIST = [
 ]
 
 SUPPORTED_DEVICE_TYPES = ['android', 'ios']
-SUPPORTED_LOGIN_TYPES = ['apple', 'email', 'twitter', 'facebook', 'instagram', 'google', 'apple']
+SUPPORTED_LOGIN_TYPES = ['apple', 'email', 'mobile_number', 'twitter', 'facebook', 'instagram', 'google']
 SUPPORTED_USER_TYPES = ['customer', 'admin']
 
 LOGIN_TYPE_CHOICE_LIST = [
