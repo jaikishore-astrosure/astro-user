@@ -1522,9 +1522,8 @@ class SearchAPI(APIView):
                             "path": "display_name",
                             "fuzzy": {
                                 "maxEdits": 2,  # Maximum number of character changes to consider a match
-                                "prefixLength": 2,  # Number of initial characters that must exactly match
-                                "maxExpansions": 50
-                                
+                                "prefixLength": 3,  # Number of initial characters that must exactly match
+                                "maxExpansions": 7
                             }
                         }
                     }
@@ -1555,7 +1554,7 @@ class SearchAPI(APIView):
 
             # pretty_print(pipeline)
             
-            results = mongodb_service_manager_object.list_documents_with_aggregate(collection_name=world_cities_collection, pipeline=pipeline, skip_count=1, page_size=20)
+            results = mongodb_service_manager_object.list_documents_with_aggregate(collection_name=world_cities_collection, pipeline=pipeline, skip_count=0, page_size=20)
             
             if not results:
                 return ApiResponse.success(response=response, data=[], message="No result found")
