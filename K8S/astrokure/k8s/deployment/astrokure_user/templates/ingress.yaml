@@ -36,13 +36,6 @@ spec:
             name: {{ .Values.service.language }}
             port:
               number: {{ .Values.service.externalPort }}
-      -  pathType: Prefix
-        path: /language-management/administrator-portal/
-        backend:
-          service:
-            name: {{ .Values.service.language }}
-            port:
-              number: {{ .Values.service.externalPort }}
       - pathType: Prefix
         path: /api/v1/llm-summary/
         backend:
