@@ -142,16 +142,19 @@ class SocialLoginServiceManager:
         # url = 'https://graph.instagram.com/debug_token'
         # params = {
         #     'input_token': token,
-        #     'access_token': 'YOUR_INSTAGRAM_APP_ACCESS_TOKEN'
+        #     'access_token': '7cf3d8a9cc4bc07f9d004e55d759bd06'
         # }
-        
+        # 7cf3d8a9cc4bc07f9d004e55d759bd06
         url = 'https://graph.instagram.com/me'
         params = {
-            'fields': 'id,username,media_count,account_type,expiry',
+            'fields': 'id', # ,media_count,account_type,expiry
             'access_token': token
         }
         response = requests.get(url, params=params)
+        print('response: ', response.text)
+        print('response: ', response.json())
         
+        print('response.status_code: ', response.status_code)
         if response.status_code == 200:
             return {
                 'success': True,
@@ -160,7 +163,7 @@ class SocialLoginServiceManager:
         else:
             return {
                 'success': False,
-                'message': response.json().get('error', {}).get('message', 'Invalid token')
+                'message': response #.json() # .get('error', {}).get('message', 'Invalid token')
             }
 
     @staticmethod

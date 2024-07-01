@@ -205,6 +205,7 @@ class UserLoginView(APIView):
             access_token = payload.get("access_token")
             
             social_login_result = SocialLoginServiceManager.verify_token(provider, access_token)
+            print('social_login_result: ', social_login_result)
             
             if not social_login_result.get("success"):
                 return ApiResponse.auth_failed(
@@ -640,7 +641,7 @@ class VerifyOTPView(APIView):
             is_previous_login = False
             if record:
                 user_id = str(record["_id"])
-                projection = {"default_language": 1}
+                projection = {"default_language": 1, "is_previous_login": 1}
                 query = {
                     'user_id': ObjectId(user_id),
                     'is_primary_profile': True
@@ -648,7 +649,7 @@ class VerifyOTPView(APIView):
                 user_profile = fetch_user_profile(query=query, projection=projection)
                 
                 default_language = user_profile.get("default_language")
-                is_previous_login = record.get('is_previous_login', False)
+                is_previous_login = user_profile.get('is_previous_login', False)
                 
             language_config = get_language_config(language=default_language)
             pretty_print(language_config)

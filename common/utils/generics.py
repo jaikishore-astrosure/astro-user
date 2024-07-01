@@ -8,16 +8,17 @@ LANGUAGE_CODE_CHOICE_LIST = [
 ]
 
 SUPPORTED_DEVICE_TYPES = ['android', 'ios']
-SUPPORTED_LOGIN_TYPES = ['mobile_number', 'email', 'twitter', 'facebook', 'instagram', 'google']
+SUPPORTED_LOGIN_TYPES = ['apple', 'email', 'twitter', 'facebook', 'instagram', 'google', 'apple']
 SUPPORTED_USER_TYPES = ['customer', 'admin']
 
 LOGIN_TYPE_CHOICE_LIST = [
-    ('twitter', 'Twitter'),
+    ('mobile_number', 'Mobile Number'),
+    ('email', 'Email'),
     ('google', 'Google'),
+    ('apple', 'Apple'),
     ('facebook', 'Facebook'),
     ('instagram', 'Instagram'),
-    ('email', 'Email'),
-    ('mobile_number', 'Mobile Number'),
+    ('twitter', 'Twitter'),
 ]
 
 DEVICE_TYPE_CHOICE_LIST = [
