@@ -1515,7 +1515,7 @@ class SearchAPI(APIView):
                 }, {
                     '$project': {
                         "_id": 0,
-                        "id": 0,
+                        "id": 1,
                         "display_name": 1,
                         "city_name": 1,
                         "state_name": 1,

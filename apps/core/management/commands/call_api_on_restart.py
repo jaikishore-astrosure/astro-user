@@ -12,10 +12,14 @@ class Command(BaseCommand):
     def handle(self, *args, **kwargs):
         try:
             
-            _ = get_language_config()
-            _ = get_languages()
-    
-            pretty_print("Successfully command running")
-            logger.info("Successfully called command")
+            if get_language_config() and get_languages():
+                pretty_print("Successfully command running")
+                logger.info("Successfully called command")
+            else:
+                error_service_not_available = "Error: Something went wrong. while calling language service. May service not be available"
+                pretty_print(error_service_not_available)
+                logger.error(error_service_not_available)
         except requests.exceptions.RequestException as e:
-            logger.error(f"Error calling third-party API: {e}")
+            exception = f"Error: calling language service API: {e}"
+            pretty_print(exception)
+            logger.error(exception)
