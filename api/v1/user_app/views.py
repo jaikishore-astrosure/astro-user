@@ -1066,6 +1066,9 @@ class UserProfileCreateRetrieveUpdateView(APIView):
         if 'is_primary_profile' in payload:
             payload.pop('is_primary_profile')
         
+        if 'profile_id' in payload:
+            payload.pop('profile_id')
+        
         if 'first_name' in payload:
             payload['full_name'] = payload['first_name']
         
@@ -1095,14 +1098,24 @@ class UserProfileCreateRetrieveUpdateView(APIView):
             'is_active': True
         }
         projection = {
-            'ip_address': 0, 
-            'current_location': 0, 
-            'created_at': 0, 
-            'updated_at': 0
+            "_id": 0,
+            "username": 1,
+            "first_name": 1,
+            "last_name":1,
+            "full_name": 1,
+            "gender": 1,
+            "date_of_birth": 1,
+            "birth_time": 1,
+            "place_of_birth": 1,
+            "mobile_number": 1,
+            "email": 1,
+            "default_language": 1,
+            "default_astrology": 1,
+            "is_primary_profile": 1
         }
         profile = fetch_user_profile(query=query, projection=projection)
-        profile["profile_id"] = str(profile.pop("_id"))
-        profile["user_id"] = str(profile.pop("user_id"))
+        # profile["profile_id"] = str(profile.pop("_id"))
+        # profile["user_id"] = str(profile.pop("user_id"))
         
         return ApiResponse.success(response=response, data=profile, message="Profile updated successfully")
     
