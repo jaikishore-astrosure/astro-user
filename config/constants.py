@@ -56,12 +56,14 @@ class MongoDBDocuments:
     
     CONFIGURATIONS_COLLECTION = 'configurations'
     VAULT_TOKEN_EXPIRY_ID = "vault_token_expiry"
+    NAKSHATRA_SEQUENCE_ID = "nakshatra_sequence"
+    NAVTARA_TEXT_ID = "navtara_text"
+    NAVTARA_CHART_MATRIX_ID = "navtara_chart_matrix"
     
     USER_DEVICE_TOKENS_COLLECTION = 'user_device_tokens'
     USER_COLLECTION = 'registered_users'
     USER_PROFILE_COLLECTION = 'user_profiles'
     
     WORLD_CITIES_COLLECTION = 'world_cities'
-    
     
     

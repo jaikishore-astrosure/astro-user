@@ -1,9 +1,8 @@
 
-SUPPORTED_LANGUAGES_CODE_LIST = ['en', 'ar', 'hi' ]
+SUPPORTED_LANGUAGES_CODE_LIST = ['en', 'hi' ]
 
 LANGUAGE_CODE_CHOICE_LIST = [
     ('en', 'English'),
-    ('ar', 'Arabic'),
     ('hi', 'Hindi')
 ]
 

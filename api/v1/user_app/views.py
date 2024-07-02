@@ -18,7 +18,7 @@ from common.utils.mongo_utils import (save_or_get_user_device_token,
                                      check_user_exists, create_user, update_user, 
                                      create_user_profile, fetch_user_profile)
 
-from common.services import (VaultServiceManager, MongoDBServiceManager, GridFSServiceManager, 
+from common.services import (VaultServiceManager, MongoDBServiceManager, 
                              SocialLoginServiceManager, GeoIPServiceManager, S3ServiceManager)
 
 from common import (CustomTokenAuthentication, OneFactorAuthentication, UserPermission, ValidationHelper)
@@ -28,7 +28,8 @@ from rest_framework.permissions import AllowAny
 from config import Constants, MongoDBDocuments
 from common.utils import (get_traceback_str, get_expiry_timestamp, mask_email, mask_mobile, 
                           ApiResponse, CookieService, get_language_config, 
-                          VEDIC_ASTROLOGY_COUNTRIES, SUPPORTED_LOGIN_TYPES, execution_timer)
+                          VEDIC_ASTROLOGY_COUNTRIES, SUPPORTED_LOGIN_TYPES, execution_timer, 
+                          AstroApiClient, NavtaraCalculation)
 
 from common.decorators import log_execution_time
 
@@ -975,15 +976,21 @@ class UserProfileCreateRetrieveUpdateView(APIView):
             'ip_address': 0,
             'current_location': 0, 
             'created_at': 0, 
-            'updated_at': 0
+            'updated_at': 0,
+            "date_of_join": 0,
+            # "is_primary_profile": 0,
+            "is_active": 0,
+            "is_previous_login": 0,
+            "user_id": 0,
+            "_id": 0
         }
         profile = fetch_user_profile(query=query, projection=projection)
 
         if not profile:
             return ApiResponse.not_found(response=response, data={"error": f"User profile not found."}, message="User profile not found")
         
-        profile["profile_id"] = str(profile.pop("_id"))
-        profile["user_id"] = str(profile.pop("user_id"))
+        # profile["profile_id"] = str(profile.pop("_id"))
+        # profile["user_id"] = str(profile.pop("user_id"))
         
         return ApiResponse.success(response=response, data=profile)
 
@@ -1022,17 +1029,25 @@ class UserProfileCreateRetrieveUpdateView(APIView):
         mongodb_service_manager_object = MongoDBServiceManager()
         user_profiles_collection = MongoDBDocuments.USER_PROFILE_COLLECTION
         
+        navtara_chart_matrix_id = MongoDBDocuments.NAVTARA_CHART_MATRIX_ID
+        navtara_text_id = MongoDBDocuments.NAVTARA_TEXT_ID
+        nakshatra_sequence_id = MongoDBDocuments.NAKSHATRA_SEQUENCE_ID
+        
         query = {
             "_id": ObjectId(profile_id),
             "user_id": ObjectId(user_id),
             'is_active': True
         }
+        print('query: ', query)
         
         if 'email' in payload:
             payload.pop('email')
             
         if 'mobile_number' in payload:
             payload.pop('mobile_number')
+        
+        if 'is_primary_profile' in payload:
+            payload.pop('is_primary_profile')
         
         if 'first_name' in payload:
             payload['full_name'] = payload['first_name']
@@ -1042,11 +1057,17 @@ class UserProfileCreateRetrieveUpdateView(APIView):
         
         payload['is_previous_login'] = True
         
+        
+        # navtara_calculation_object = NavtaraCalculation()
+        
+        
+        
         user_profile_result = mongodb_service_manager_object.update_document(
             collection_name=user_profiles_collection, 
             query=query, 
             update_data=payload
         )
+        print('user_profile_result: ', user_profile_result)
 
         if not user_profile_result:
             return ApiResponse.error(response=response, data={"error": "User profile not updated.", "message": "User profile not updated. Please provide valid details for profile update."}, message="User profile not updated.")
@@ -1166,10 +1187,16 @@ class ListUserProfilesView(APIView):
         
         user_profile_collection = MongoDBDocuments.USER_PROFILE_COLLECTION
         projection = {
-            'ip_address': 0, 
+            'ip_address': 0,
             'current_location': 0, 
             'created_at': 0, 
-            'updated_at': 0
+            'updated_at': 0,
+            "date_of_join": 0,
+            # "is_primary_profile": 0,
+            "is_active": 0,
+            "is_previous_login": 0,
+            "user_id": 0
+            # "_id": 0
         }
         query = {
             "user_id": ObjectId(user_id), 
@@ -1188,7 +1215,6 @@ class ListUserProfilesView(APIView):
         start_time = time.time()
         for profile in user_profiles:
             profile['profile_id'] = str(profile.pop('_id'))
-            profile['user_id'] = str(profile.pop('user_id'))
         
         execution_timer(start_time=start_time, message="ListUserProfilesView For Loop")
         
