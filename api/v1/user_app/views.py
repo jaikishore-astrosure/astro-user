@@ -1177,13 +1177,19 @@ class UserProfileCreateRetrieveUpdateView(APIView):
         
         if '_id' in updated_document:
             updated_document["profile_id"] = str(updated_document.pop("_id"))
-            updated_document["user_id"] = str(updated_document.pop("user_id"))
+            updated_document.pop("user_id")
         
         if 'created_at' in updated_document:
             updated_document.pop('created_at')
         
         if 'updated_at' in updated_document:
             updated_document.pop('updated_at')
+        
+        if 'date_of_join' in updated_document:
+            updated_document.pop('date_of_join')
+            
+        if 'is_active' in updated_document:
+            updated_document.pop('is_active')   
         
         return ApiResponse.success(response=response, data=updated_document, message="Profile created successfully", status_code=201)
 
