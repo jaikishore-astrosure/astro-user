@@ -17,6 +17,7 @@ service:
   horoscope: astrokure-horoscope-dev
   language: astrokure-language-dev
   llm: astrokure-llm-dev
+  compatibility: astrokure-compatibility-dev
 resources:
   limits:
     memory: "600Mi"
