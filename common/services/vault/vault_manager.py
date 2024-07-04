@@ -9,7 +9,7 @@ from django.conf import settings
 import os
 from django.core.signing import Signer
 import requests as R
-from config.constants import Constants, MongoDBDocuments
+from config.constants import Constants, MongoDBCollections
 from common.services import MongoDBServiceManager
 from icecream import ic as pretty_print
 
@@ -105,8 +105,8 @@ class VaultServiceManager:
             try:
                 mongodb_manager = MongoDBServiceManager()
     
-                collection_name = MongoDBDocuments.CONFIGURATIONS_COLLECTION
-                query = {"_id": MongoDBDocuments.VAULT_TOKEN_EXPIRY_ID}
+                collection_name = MongoDBCollections.CONFIGURATIONS_COLLECTION
+                query = {"_id": MongoDBCollections.VAULT_TOKEN_EXPIRY_ID}
                 result = mongodb_manager.read_document(collection_name, query=query)
                 print('result: ', result)
                 VAULT_TOKEN_EXPIRY = result['VAULT_TOKEN_EXPIRY']

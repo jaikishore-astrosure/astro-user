@@ -1,10 +1,10 @@
 from common.services.mongo import MongoDBServiceManager
-from config import MongoDBDocuments
+from config import MongoDBCollections
 from django.conf import settings
 from bson import ObjectId
 
 def save_or_get_user_device_token(token, user_id=None, user_type="customer", platform_type='android', device_type='mobile'):
-    user_device_token_collection = MongoDBDocuments.USER_DEVICE_TOKENS_COLLECTION
+    user_device_token_collection = MongoDBCollections.USER_DEVICE_TOKENS_COLLECTION
     
     db_name = settings.MONGODB_PRIMARY_DB_NAME
 
@@ -33,7 +33,7 @@ def save_or_get_user_device_token(token, user_id=None, user_type="customer", pla
 
 
 def check_user_exists(email, mobile_number, username=None, login_type=None, is_social_login=False):
-    user_collection = MongoDBDocuments.USER_COLLECTION
+    user_collection = MongoDBCollections.USER_COLLECTION
     db_name = settings.MONGODB_PRIMARY_DB_NAME
     mongodb_manager = MongoDBServiceManager(db_name=db_name)
 
@@ -56,14 +56,14 @@ def check_user_exists(email, mobile_number, username=None, login_type=None, is_s
 
 def fetch_user_profile(query, projection={}):
     mongodb_service_manager_object = MongoDBServiceManager()
-    user_profiles_collection = MongoDBDocuments.USER_PROFILE_COLLECTION
+    user_profiles_collection = MongoDBCollections.USER_PROFILE_COLLECTION
     
     document = mongodb_service_manager_object.read_document(collection_name=user_profiles_collection, query=query, projection=projection)
             
     return document
 
 def create_user(payload):
-    user_collection = MongoDBDocuments.USER_COLLECTION
+    user_collection = MongoDBCollections.USER_COLLECTION
     
     db_name = settings.MONGODB_PRIMARY_DB_NAME
     mongodb_manager = MongoDBServiceManager(db_name=db_name)
@@ -72,7 +72,7 @@ def create_user(payload):
     return document
 
 def create_user_profile(payload):
-    user_profiles_collection = MongoDBDocuments.USER_PROFILE_COLLECTION
+    user_profiles_collection = MongoDBCollections.USER_PROFILE_COLLECTION
     
     db_name = settings.MONGODB_PRIMARY_DB_NAME
     mongodb_manager = MongoDBServiceManager(db_name=db_name)
@@ -81,7 +81,7 @@ def create_user_profile(payload):
     return document
 
 def update_user(user_id, payload):
-    user_collection = MongoDBDocuments.USER_COLLECTION
+    user_collection = MongoDBCollections.USER_COLLECTION
     
     db_name = settings.MONGODB_PRIMARY_DB_NAME
     mongodb_manager = MongoDBServiceManager(db_name=db_name)
@@ -91,8 +91,8 @@ def update_user(user_id, payload):
 
 def deactivate_user(user_id):
     try:
-        user_collection = MongoDBDocuments.USER_COLLECTION
-        user_profile_collection = MongoDBDocuments.USER_PROFILE_COLLECTION
+        user_collection = MongoDBCollections.USER_COLLECTION
+        user_profile_collection = MongoDBCollections.USER_PROFILE_COLLECTION
         
         mongodb_service_manager_object = MongoDBServiceManager()
 

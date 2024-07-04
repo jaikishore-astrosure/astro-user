@@ -8,7 +8,7 @@ from rest_framework.authentication import (TokenAuthentication,
 
 from jwt.exceptions import DecodeError
 from common.services import VaultServiceManager, MongoDBServiceManager
-from config import MongoDBDocuments
+from config import MongoDBCollections
 
 from common.decorators import log_execution_time
 import time
@@ -178,7 +178,7 @@ class CustomTokenAuthentication(TokenAuthentication):
     def validate_token(self, token_key):
         try:
             mongodb_service_manager_object = MongoDBServiceManager()
-            whitelisted_tokens_collection = MongoDBDocuments.WHITELISTED_TOKENS_COLLECTION
+            whitelisted_tokens_collection = MongoDBCollections.WHITELISTED_TOKENS_COLLECTION
             query = {
                 'token': token_key
             }

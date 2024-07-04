@@ -2,7 +2,7 @@ from common.utils.horoscope_utils import AstroApiClient
 from icecream import ic as pretty_print
 
 from common.services import MongoDBServiceManager
-from config import MongoDBDocuments
+from config import MongoDBCollections
 import time
 
 class NavtaraCalculation:

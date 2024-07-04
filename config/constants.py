@@ -44,7 +44,7 @@ class Constants:
     """
     
     
-class MongoDBDocuments:
+class MongoDBCollections:
     
     """
     This class defines constants representing the names of MongoDB collections and specific document identifiers

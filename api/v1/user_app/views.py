@@ -27,7 +27,7 @@ from common import (CustomTokenAuthentication, OneFactorAuthentication, UserPerm
 
 from rest_framework.permissions import AllowAny
 
-from config import Constants, MongoDBDocuments
+from config import Constants, MongoDBCollections
 from common.utils import (get_traceback_str, get_expiry_timestamp, mask_email, mask_mobile, 
                           ApiResponse, CookieService, get_language_config, 
                           VEDIC_ASTROLOGY_COUNTRIES, SUPPORTED_LOGIN_TYPES, execution_timer, 
@@ -797,60 +797,61 @@ class VerifyOTPView(APIView):
                 if not message:
                     message = language_config.get('login_successful_message')
                 
-                whitelisted_tokens_collection = MongoDBDocuments.WHITELISTED_TOKENS_COLLECTION
+                whitelisted_tokens_collection = MongoDBCollections.WHITELISTED_TOKENS_COLLECTION
                 mongodb_service_manager_object = MongoDBServiceManager()
                 
                 # Fetch whitelisted tokens
-                read_whitelisted_tokens = mongodb_service_manager_object.read_document(
+                # read_whitelisted_tokens = mongodb_service_manager_object.read_document(
+                #     collection_name=whitelisted_tokens_collection,
+                #     query={
+                #         "user_id": ObjectId(user_id),
+                #         "platform_type": extracted_payload.get("platform_type"),
+                #         "device_type": extracted_payload.get("device_type")
+                #     },
+                #     projection={
+                #         "token": 1,
+                #     }
+                # )
+                    
+                # if read_whitelisted_tokens:
+                    # # Create blacklisted tokens
+                    # token = read_whitelisted_tokens.get('token')
+                    # blacklisted_tokens_collection = MongoDBCollections.BLACKLISTED_TOKENS_COLLECTION
+                    # mongodb_service_manager_object.create_document(
+                    #     collection_name=blacklisted_tokens_collection, 
+                    #     document={
+                    #         "token": str(token)
+                    #     }
+                    # )
+
+                #     # Update whitelisted tokens
+                #     mongodb_service_manager_object.update_document(
+                #         collection_name=whitelisted_tokens_collection,
+                #         query={
+                #             "user_id": ObjectId(user_id),
+                #             "platform_type": extracted_payload.get("platform_type"),
+                #             "device_type": extracted_payload.get("device_type")
+                #         },
+                #         update_data={
+                #             "token": str(final_jwt_token),
+                #             "expiry": expiry,
+                #             "updated_at": datetime.now()
+                #         }
+                #     )
+                # else:
+                
+                # Create whitelisted tokens
+                mongodb_service_manager_object.create_document(
                     collection_name=whitelisted_tokens_collection,
-                    query={
+                    document={
                         "user_id": ObjectId(user_id),
+                        "token": str(final_jwt_token),
+                        "expiry": expiry,
                         "platform_type": extracted_payload.get("platform_type"),
-                        "device_type": extracted_payload.get("device_type")
-                    },
-                    projection={
-                        "token": 1,
+                        "device_type": extracted_payload.get("device_type"),
+                        "created_at": datetime.now()
                     }
                 )
-                    
-                if read_whitelisted_tokens:
-                    # Create blacklisted tokens
-                    token = read_whitelisted_tokens.get('token')
-                    blacklisted_tokens_collection = MongoDBDocuments.BLACKLISTED_TOKENS_COLLECTION
-                    mongodb_service_manager_object.create_document(
-                        collection_name=blacklisted_tokens_collection, 
-                        document={
-                            "token": str(token)
-                        }
-                    )
-
-                    # Update whitelisted tokens
-                    mongodb_service_manager_object.update_document(
-                        collection_name=whitelisted_tokens_collection,
-                        query={
-                            "user_id": ObjectId(user_id),
-                            "platform_type": extracted_payload.get("platform_type"),
-                            "device_type": extracted_payload.get("device_type")
-                        },
-                        update_data={
-                            "token": str(final_jwt_token),
-                            "expiry": expiry,
-                            "updated_at": datetime.now()
-                        }
-                    )
-                else:
-                    # Create whitelisted tokens
-                    mongodb_service_manager_object.create_document(
-                        collection_name=whitelisted_tokens_collection,
-                        document={
-                            "user_id": ObjectId(user_id),
-                            "token": str(final_jwt_token),
-                            "expiry": expiry,
-                            "platform_type": extracted_payload.get("platform_type"),
-                            "device_type": extracted_payload.get("device_type"),
-                            "created_at": datetime.now()
-                        }
-                    )
                     
                 response = ApiResponse.success(response=response, data=response_data, message=message)
             else:
@@ -892,12 +893,12 @@ class LogoutView(APIView):
             token = extract_token(request)
             
             mongodb_service_manager_object = None
-            # blacklisted_tokens_collection = MongoDBDocuments.BLACKLISTED_TOKENS_COLLECTION
+            # blacklisted_tokens_collection = MongoDBCollections.BLACKLISTED_TOKENS_COLLECTION
             # mongodb_service_manager_object = MongoDBServiceManager()
             # mongodb_service_manager_object.create_document(collection_name=blacklisted_tokens_collection, document={"token": str(token)})
 
 
-            whitelisted_tokens_collection = MongoDBDocuments.WHITELISTED_TOKENS_COLLECTION
+            whitelisted_tokens_collection = MongoDBCollections.WHITELISTED_TOKENS_COLLECTION
             mongodb_service_manager_object = MongoDBServiceManager()
             
             # Fetch whitelisted tokens
@@ -922,7 +923,7 @@ class LogoutView(APIView):
                     }
                 )
             
-            blacklisted_tokens_collection = MongoDBDocuments.BLACKLISTED_TOKENS_COLLECTION
+            blacklisted_tokens_collection = MongoDBCollections.BLACKLISTED_TOKENS_COLLECTION
             mongodb_service_manager_object.create_document(
                 collection_name=blacklisted_tokens_collection, 
                 document={
@@ -1044,7 +1045,7 @@ class UserProfileCreateRetrieveUpdateView(APIView):
             return ApiResponse.error(response=response, data={"error": "No data to update."}, message="No data to update.")
         
         mongodb_service_manager_object = MongoDBServiceManager()
-        user_profiles_collection = MongoDBDocuments.USER_PROFILE_COLLECTION
+        user_profiles_collection = MongoDBCollections.USER_PROFILE_COLLECTION
         
         query = {
             "_id": ObjectId(profile_id),
@@ -1105,8 +1106,8 @@ class UserProfileCreateRetrieveUpdateView(APIView):
             
             if success:
                 
-                configurations_collection = MongoDBDocuments.CONFIGURATIONS_COLLECTION    
-                nakshatra_sequence_id = MongoDBDocuments.NAKSHATRA_SEQUENCE_ID
+                configurations_collection = MongoDBCollections.CONFIGURATIONS_COLLECTION    
+                nakshatra_sequence_id = MongoDBCollections.NAKSHATRA_SEQUENCE_ID
 
                 config_query = {
                     '_id': nakshatra_sequence_id
@@ -1208,7 +1209,7 @@ class UserProfileCreateRetrieveUpdateView(APIView):
             'is_active': True,  
         })
         
-        user_profile_collection = MongoDBDocuments.USER_PROFILE_COLLECTION
+        user_profile_collection = MongoDBCollections.USER_PROFILE_COLLECTION
         mongodb_service_manager_object = MongoDBServiceManager()
         profile_created = mongodb_service_manager_object.create_document(collection_name=user_profile_collection, document=updated_document)
         
@@ -1261,7 +1262,7 @@ class UserProfileCreateRetrieveUpdateView(APIView):
         }
 
         mongodb_service_manager_object = MongoDBServiceManager()
-        user_profiles_collection = MongoDBDocuments.USER_PROFILE_COLLECTION
+        user_profiles_collection = MongoDBCollections.USER_PROFILE_COLLECTION
         
         delete_result = mongodb_service_manager_object.delete_document(collection_name=user_profiles_collection, query=query)
         
@@ -1298,7 +1299,7 @@ class ListUserProfilesView(APIView):
         
         start_time = time.time()
         
-        user_profile_collection = MongoDBDocuments.USER_PROFILE_COLLECTION
+        user_profile_collection = MongoDBCollections.USER_PROFILE_COLLECTION
         
         projection = {
             "username": 1,
@@ -1517,7 +1518,7 @@ class VerifyEmailOTPView(APIView):
         
         if login_success and success:
             mongodb_service_manager_object = MongoDBServiceManager()
-            user_profiles_collection = MongoDBDocuments.USER_PROFILE_COLLECTION
+            user_profiles_collection = MongoDBCollections.USER_PROFILE_COLLECTION
             profile_result = mongodb_service_manager_object.update_document(
                 collection_name=user_profiles_collection,
                 query=query,
@@ -1529,7 +1530,7 @@ class VerifyEmailOTPView(APIView):
                 'is_active': True
             }
             
-            user_collection = MongoDBDocuments.USER_COLLECTION
+            user_collection = MongoDBCollections.USER_COLLECTION
             user_result = mongodb_service_manager_object.update_document(
                 collection_name=user_collection,
                 query=query_user,
@@ -1589,7 +1590,7 @@ class SearchAPI(APIView):
             if not query:
                 return ApiResponse.error(response=response, data={"error": "No search query provided."}, message="No search query provided.")
             
-            world_cities_collection = MongoDBDocuments.WORLD_CITIES_COLLECTION
+            world_cities_collection = MongoDBCollections.WORLD_CITIES_COLLECTION
             mongodb_service_manager_object = MongoDBServiceManager()
 
             pipeline = self.prepare_search_pipeline(search_string=query, page_number=page_number)
