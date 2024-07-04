@@ -167,6 +167,7 @@ def get_languages():
     except Exception as e:
         logging.error(f"Error retrieving language list : {str(e)}")
         return None
+   
     
 def get_client_ip(request):
     x_forwarded_for = request.META.get('HTTP_X_FORWARDED_FOR')
@@ -175,6 +176,44 @@ def get_client_ip(request):
     else:
         ip = request.META.get('REMOTE_ADDR')
     return ip
+
+
+def extract_date_components(date_string, date_format="%Y-%m-%d"):
+    """
+    Extracts the day, month, and year from a date string based on the provided format.
+    
+    Args:
+        date_string (str): The date string to extract components from.
+        date_format (str): The format of the date string. Default is '%Y/%m/%d'.
+        
+    Returns:
+        tuple: A tuple containing the day, month, and year as integers.
+    """
+    try:
+        date_object = datetime.strptime(date_string, date_format)
+        return date_object.day, date_object.month, date_object.year
+    except Exception as e:
+        print('extract_date_components exception: ', e)
+        return None, None, None
+
+
+def extract_hours_minutes_24_hour(time_string):
+    """
+    Converts a time string in 24-hour format to returns hours and minutes separately.
+    
+    Args:
+        time_string (str): The time string in 24-hour format (e.g., '13:30').
+        
+    Returns:
+        tuple: A tuple containing the hours and minutes in 24-hour format as integers.
+    """
+    try:
+        time_object = datetime.strptime(time_string, "%H:%M")
+        print('time_object: ', time_object)
+        return time_object.strftime("%H"), time_object.strftime("%M")
+    except Exception as e:
+        print('extract_hours_minutes_24_hour exception: ', e)
+        return None, None
 
 
 def execution_timer(start_time, message="Line's of Code execution timer"):
@@ -195,4 +234,4 @@ def execution_timer(start_time, message="Line's of Code execution timer"):
     
     pretty_print(execution_timer)
     logger.debug(execution_timer)
-    
+

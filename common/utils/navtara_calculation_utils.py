@@ -55,31 +55,21 @@ class NavtaraCalculation:
         self.api_client = AstroApiClient()
 
     def get_nakshatra_name(self, data):
-        start_time = time.time()
         response, success = self.api_client.post("basic_panchang", data=data)
-        print('XXXX response, success: ', response.json(), success)
         response_data = response.json()
         nakshatra = response_data.get('nakshatra')
         
-        end_time = time.time()
-        
-        print("PANCHANGD API CALL TIME :", round((end_time - start_time)))
         return nakshatra, success
 
     def cyclic_difference(self, start, end, max_value=27):
-        c_start_time = time.time()
         if start <= end:
             difference = end - start
         else:
             difference = (max_value - start) + end
         
-        c_end_time = time.time()
-        print("cyclic_difference TIME :", round((c_end_time - c_start_time)))
-        
         return difference + 1
 
     def get_nakshatra_matrix(self, value):
-        n_start_time = time.time()
         
         navatara_dict = {
             "janma_tava": [1, 10, 19],
@@ -97,9 +87,7 @@ class NavtaraCalculation:
         for navatara, values in navatara_dict.items():
             if value in values:
                 navatara_name = navatara
+                break
         
-        n_end_time = time.time()
-        print("get_nakshatra_matrix TIME :", round((n_end_time - n_start_time)))
         return navatara_name
-        
-        # return "Invalid input"
+    

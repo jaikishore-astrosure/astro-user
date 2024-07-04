@@ -94,18 +94,17 @@ class PlaceOfBirthObjectSerializer(serializers.Serializer):
     id = serializers.IntegerField(read_only=True)
     city_name = serializers.CharField(read_only=True)
     state_name = serializers.CharField(read_only=True)
-    city = serializers.CharField(read_only=True)
     country_name = serializers.CharField(read_only=True)
     iso2 = serializers.CharField(read_only=True)
+    latitude = serializers.CharField(read_only=True)
     longitude = serializers.CharField(read_only=True)
     timezone = serializers.CharField(read_only=True)
-    postal_code = serializers.CharField(read_only=True)
     utc_offset = serializers.CharField(read_only=True)
     display_name = serializers.CharField(read_only=True)
 
     
 class GetUserProfileSerializer(serializers.Serializer):
-    user_id = serializers.CharField(read_only=True, default='6673bf731477fb9482cb00be', help_text="User ID")
+    # user_id = serializers.CharField(read_only=True, default='6673bf731477fb9482cb00be', help_text="User ID")
     profile_id = serializers.CharField(read_only=True, default='6673bf751477fb9482cb00c0', help_text="Profile ID")
     username = serializers.CharField(read_only=True, help_text="Username of the User")
     first_name = serializers.CharField(read_only=True, help_text="First Name of the User")
@@ -120,24 +119,21 @@ class GetUserProfileSerializer(serializers.Serializer):
     email = serializers.CharField(read_only=True, help_text="Email of the User")
     default_language = serializers.CharField(read_only=True, help_text="Default Language of the User")
     default_astrology = serializers.CharField(read_only=True, help_text="Default Astrology Preference of the User")
-    date_of_join = serializers.CharField(read_only=True, help_text="Date of Joining")
-    is_primary_profile = serializers.BooleanField(read_only=True, help_text="Is this the Primary Profile?")
-    is_active = serializers.BooleanField(read_only=True, help_text="Is the Profile Active?")
+    # date_of_join = serializers.CharField(read_only=True, help_text="Date of Joining")
+    # is_primary_profile = serializers.BooleanField(read_only=True, help_text="Is this the Primary Profile?")
+    # is_active = serializers.BooleanField(read_only=True, help_text="Is the Profile Active?")
 
 
 class ResponseUserProfileSerializer(CommonResponseSerializer):
     body = serializers.ListSerializer(child=GetUserProfileSerializer(), help_text="A list of user profiles")
 
 class RequestUpdateUserProfileSerializer(serializers.Serializer):
-    full_name = serializers.CharField(required=False, help_text="Full Name of the User")
+    first_name = serializers.CharField(required=False, help_text="First Name of the User")
+    last_name = serializers.CharField(required=False, help_text="last Name of the User")
     gender = serializers.CharField(required=False, help_text="Gender of the User")
     date_of_birth = serializers.CharField(required=False, help_text="Date of Birth in YYYY-MM-DD format")
     birth_time = serializers.CharField(required=False, help_text="Time of Birth in HH:MM format")
-    birth_place = serializers.CharField(read_only=True, help_text="Birth place")
-    latitude = serializers.CharField(required=False, default="12.12345", help_text="Birthplace Latitude")
-    longitude = serializers.CharField(required=False, default="-12.12345", help_text="Birthplace Longitude")
-    mobile_number = serializers.CharField(required=False, help_text="Mobile Number of the User")
-    email = serializers.CharField(required=False, help_text="Email of the User")
+    place_of_birth = PlaceOfBirthObjectSerializer(read_only=True, help_text="Place of birth Object containing city, state, country, and pincode")
     
 
 class EmailUpdateSerializer(serializers.Serializer):
@@ -150,7 +146,7 @@ class VerifyEmailOTPSerializer(serializers.Serializer):
     
 
 class BodyCitySearchSerializer(serializers.Serializer):
-    # id = serializers.IntegerField(read_only=True, help_text="The ID of the city.")
+    id = serializers.IntegerField(read_only=True, help_text="The ID of the city.")
     city_name = serializers.CharField(read_only=True, help_text="The name of the city.")
     state_name = serializers.CharField(read_only=True, help_text="The name of the state.")
     country_name = serializers.CharField(read_only=True, help_text="The name of the country.")

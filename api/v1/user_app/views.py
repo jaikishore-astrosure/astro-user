@@ -14,6 +14,8 @@ from api.v1.user_app.utils import (prepare_jwt_data_handler, create_jwt_token,
                                authenticate, send_otp_over_mail, send_otp_over_sms, 
                                send_welcome_mail, send_verification_otp_mail)
 
+from api.v1.user_app.horoscope_utils import get_advanced_panchang
+
 from common.utils.mongo_utils import (save_or_get_user_device_token, 
                                      check_user_exists, create_user, update_user, 
                                      create_user_profile, fetch_user_profile)
@@ -29,15 +31,13 @@ from config import Constants, MongoDBDocuments
 from common.utils import (get_traceback_str, get_expiry_timestamp, mask_email, mask_mobile, 
                           ApiResponse, CookieService, get_language_config, 
                           VEDIC_ASTROLOGY_COUNTRIES, SUPPORTED_LOGIN_TYPES, execution_timer, 
-                          AstroApiClient, NavtaraCalculation)
+                          AstroApiClient, NavtaraCalculation, extract_date_components, extract_hours_minutes_24_hour)
 
 from common.decorators import log_execution_time
 
 import time
 import base64
 from rest_framework import status
-from uuid import uuid4
-from django.http import HttpResponse
 
 from bson import ObjectId
 from icecream import ic as pretty_print
@@ -1046,16 +1046,11 @@ class UserProfileCreateRetrieveUpdateView(APIView):
         mongodb_service_manager_object = MongoDBServiceManager()
         user_profiles_collection = MongoDBDocuments.USER_PROFILE_COLLECTION
         
-        navtara_chart_matrix_id = MongoDBDocuments.NAVTARA_CHART_MATRIX_ID
-        navtara_text_id = MongoDBDocuments.NAVTARA_TEXT_ID
-        nakshatra_sequence_id = MongoDBDocuments.NAKSHATRA_SEQUENCE_ID
-        
         query = {
             "_id": ObjectId(profile_id),
             "user_id": ObjectId(user_id),
             'is_active': True
         }
-        print('query: ', query)
         
         if 'email' in payload:
             payload.pop('email')
@@ -1077,17 +1072,65 @@ class UserProfileCreateRetrieveUpdateView(APIView):
         
         payload['is_previous_login'] = True
         
+        if 'date_of_birth' in payload and 'birth_time' in payload and 'place_of_birth' in payload:
         
-        # navtara_calculation_object = NavtaraCalculation()
-        
-        
-        
+            date_of_birth = payload.get('date_of_birth')
+            pretty_print(date_of_birth)
+            
+            birth_time = payload.get('birth_time')
+            pretty_print(birth_time)
+            
+            day, month, year = extract_date_components(date_string=date_of_birth)
+            pretty_print(day, month, year)
+            
+            hours, minutes = extract_hours_minutes_24_hour(time_string=birth_time)
+            pretty_print(hours, minutes)
+            
+            place_of_birth = payload.get('place_of_birth')
+            
+            request_payload_data = {
+                'day': day,
+                'month': month,
+                'year': year,
+                'hour': hours,
+                'min': minutes,
+                'lat': place_of_birth.get('latitude'),
+                'lon': place_of_birth.get('longitude'),
+                'tzone': place_of_birth.get('utc_offset'), # Should be made dynamic once confirmed
+            }
+            
+            # --- Start navtara nakshatra number logic ---
+            navtara_calculation_object = NavtaraCalculation()
+            birth_nakshatra, success = navtara_calculation_object.get_nakshatra_name(data=request_payload_data)
+            
+            if success:
+                
+                configurations_collection = MongoDBDocuments.CONFIGURATIONS_COLLECTION    
+                nakshatra_sequence_id = MongoDBDocuments.NAKSHATRA_SEQUENCE_ID
+
+                config_query = {
+                    '_id': nakshatra_sequence_id
+                }
+                
+                nakshatra_sequence = mongodb_service_manager_object.read_document(collection_name=configurations_collection, query=config_query)
+                
+                if nakshatra_sequence:
+                    birth_nakshatra_number = nakshatra_sequence.get(birth_nakshatra)
+                
+                    payload['birth_nakshatra_number'] = birth_nakshatra_number
+            # --- End navtara nakshatra number logic ---
+            
+            default_language = payload.get('default_language', 'en')
+            advanced_panchang, success = get_advanced_panchang(data=request_payload_data, default_language=default_language)
+            
+            if success and advanced_panchang:
+                payload['birth_advance_panchang'] = advanced_panchang.json()
+            
         user_profile_result = mongodb_service_manager_object.update_document(
             collection_name=user_profiles_collection, 
             query=query, 
             update_data=payload
         )
-        print('user_profile_result: ', user_profile_result)
 
         if not user_profile_result:
             return ApiResponse.error(response=response, data={"error": "User profile not updated.", "message": "User profile not updated. Please provide valid details for profile update."}, message="User profile not updated.")
@@ -1114,11 +1157,8 @@ class UserProfileCreateRetrieveUpdateView(APIView):
             "is_primary_profile": 1
         }
         profile = fetch_user_profile(query=query, projection=projection)
-        # profile["profile_id"] = str(profile.pop("_id"))
-        # profile["user_id"] = str(profile.pop("user_id"))
         
         return ApiResponse.success(response=response, data=profile, message="Profile updated successfully")
-    
     
     @extend_schema(
         tags=["User Profile"],
@@ -1193,6 +1233,43 @@ class UserProfileCreateRetrieveUpdateView(APIView):
         
         return ApiResponse.success(response=response, data=updated_document, message="Profile created successfully", status_code=201)
 
+    @extend_schema(
+        tags=["User Profile"],
+        description='Delete user profile information.',
+        summary="Delete User Profile",
+        parameters=[
+            serializers.ProfileIdInputSerializer
+        ]
+    )
+    def delete(self, request):
+        response = Response()
+        
+        user_id = request.user.get('id')
+        profile_id = request.query_params.get('profile_id')
+
+        if not ValidationHelper.validate_object_id(object_id=user_id):
+            return ApiResponse.auth_failed(response, data={"error": "You do not have permission to perform this action"})
+        
+        if not ValidationHelper.validate_object_id(object_id=profile_id):
+            return ApiResponse.error(response, data={"error": f"Invalid profile ID : {profile_id}"}, message="Invalid profile ID")
+
+        query = {
+            "_id": ObjectId(profile_id),
+            "user_id": ObjectId(user_id),
+            'is_primary_profile': False,
+            'is_active': True
+        }
+
+        mongodb_service_manager_object = MongoDBServiceManager()
+        user_profiles_collection = MongoDBDocuments.USER_PROFILE_COLLECTION
+        
+        delete_result = mongodb_service_manager_object.delete_document(collection_name=user_profiles_collection, query=query)
+        
+        if not delete_result:
+            return ApiResponse.error(response=response, data={"error": "User profile not found or already deleted."}, message="User profile not found or already deleted.")
+        
+        return ApiResponse.success(response=response, data={"message": "User profile deleted successfully."}, message="User profile deleted successfully.")
+
     def fetch_required_fields(self, payload):
         # Determine required fields based on is_social_login and login_type
         required_fields = [
@@ -1209,8 +1286,8 @@ class ListUserProfilesView(APIView):
     
     @extend_schema(
         tags=["User Profile"],
-        description='Retrieve user profile information.',
-        summary="Get User Profile",
+        description='List user profile information.',
+        summary="List User Profile",
     )
     def get(self, request):
         response = Response()
@@ -1222,18 +1299,6 @@ class ListUserProfilesView(APIView):
         start_time = time.time()
         
         user_profile_collection = MongoDBDocuments.USER_PROFILE_COLLECTION
-        # projection = {
-        #     'ip_address': 0,
-        #     'current_location': 0, 
-        #     'created_at': 0, 
-        #     'updated_at': 0,
-        #     "date_of_join": 0,
-        #     # "is_primary_profile": 0,
-        #     "is_active": 0,
-        #     "is_previous_login": 0,
-        #     "user_id": 0
-        #     # "_id": 0
-        # }
         
         projection = {
             "username": 1,
