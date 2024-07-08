@@ -893,11 +893,6 @@ class LogoutView(APIView):
             token = extract_token(request)
             
             mongodb_service_manager_object = None
-            # blacklisted_tokens_collection = MongoDBCollections.BLACKLISTED_TOKENS_COLLECTION
-            # mongodb_service_manager_object = MongoDBServiceManager()
-            # mongodb_service_manager_object.create_document(collection_name=blacklisted_tokens_collection, document={"token": str(token)})
-
-
             whitelisted_tokens_collection = MongoDBCollections.WHITELISTED_TOKENS_COLLECTION
             mongodb_service_manager_object = MongoDBServiceManager()
             
@@ -960,7 +955,6 @@ class UserProfileCreateRetrieveUpdateView(APIView):
         
         user_id = request.user.get('id', None)
         profile_id = request.query_params.get('profile_id', None)
-        print('user_id: ', user_id)
         
         if not ValidationHelper.validate_object_id(object_id=user_id):
             return ApiResponse.auth_failed(response, data={"error": "You do not have to permission to perform this action"})
@@ -973,18 +967,7 @@ class UserProfileCreateRetrieveUpdateView(APIView):
             "user_id": ObjectId(user_id),
             'is_active': True
         }
-        # projection = {
-        #     'ip_address': 0,
-        #     'current_location': 0, 
-        #     'created_at': 0, 
-        #     'updated_at': 0,
-        #     "date_of_join": 0,
-        #     # "is_primary_profile": 0,
-        #     "is_active": 0,
-        #     "is_previous_login": 0,
-        #     "user_id": 0,
-        #     "_id": 0
-        # }
+        
         projection = {
             "_id": 0,
             "username": 1,
@@ -1002,13 +985,13 @@ class UserProfileCreateRetrieveUpdateView(APIView):
             "is_primary_profile": 1
         }
         profile = fetch_user_profile(query=query, projection=projection)
-        print('profile: ', profile)
 
         if not profile:
             return ApiResponse.not_found(response=response, data={"error": f"User profile not found."}, message="User profile not found")
         
-        # profile["profile_id"] = str(profile.pop("_id"))
-        # profile["user_id"] = str(profile.pop("user_id"))
+        language_config = get_language_config()
+        namaste_greeting_message = language_config.get('namaste_greeting_message')
+        profile['greeting_message'] = f"{namaste_greeting_message}, {profile.get('first_name', 'there')}"
         
         return ApiResponse.success(response=response, data=profile)
 
