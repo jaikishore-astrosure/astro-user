@@ -17,6 +17,7 @@ service:
   horoscope: astrokure-horoscope-uat
   language: astrokure-language-uat
   llm: astrokure-llm-uat
+  compatibility: astrokure-compatibility-uat
 resources:
   limits:
     memory: "600Mi"
