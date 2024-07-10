@@ -11,7 +11,7 @@ RUN pip install --upgrade cython
 
 RUN pip install --upgrade pip
 
-RUN export DJANGO_SETTINGS_MODULE='astro_user_service.settings.dev'
+RUN export DJANGO_SETTINGS_MODULE='astro_user_service.settings.uat'
 
 COPY requirements.txt .
 
