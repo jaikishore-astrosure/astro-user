@@ -27,3 +27,5 @@ python-memcached==1.62
 
 # LocationsService
 geoip2==4.8.0
+
+django-allow-cidr==0.7.1

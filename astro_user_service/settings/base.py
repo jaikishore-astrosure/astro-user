@@ -52,6 +52,8 @@ INSTALLED_APPS = [
 ]
 
 MIDDLEWARE = [    
+    'allow_cidr.middleware.AllowCIDRMiddleware',
+              
     #  CUSTOM MIDDLEWARES
     'corsheaders.middleware.CorsMiddleware',
 
