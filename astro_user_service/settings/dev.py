@@ -12,6 +12,8 @@ DEBUG = env.get_value('DEBUG')
 
 ALLOWED_HOSTS = env.list('ALLOWED_HOSTS')
 
+ALLOWED_CIDR_NETS = ['172.28.0.0/16']
+
 if DEBUG:
     ALLOWED_HOSTS += ['127.0.0.1']
 
