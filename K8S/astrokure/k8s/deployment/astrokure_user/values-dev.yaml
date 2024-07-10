@@ -21,10 +21,10 @@ service:
 resources:
   limits:
     memory: "600Mi"
-    cpu: "300m"
+    cpu: "750m"
   requests:
-    memory: "300Mi"
-    cpu: "200m"
+    memory: "400Mi"
+    cpu: "500m"
 alb:
   group: k8s-kuremedsdevglobal
 domain: dev-api-astrokure
