@@ -126,6 +126,8 @@ class UserLoginView(APIView):
         
         payload = request.data.copy()
         
+        pretty_print(payload)
+        
         login_type = payload.get("login_type")
         default_language = payload.get('default_language', 'en')
         
@@ -181,8 +183,6 @@ class UserLoginView(APIView):
             
             # True {'country': 'India', 'country_code': 'IN', 'region': 'Karnataka', 'city': 'Bengaluru', 'latitude': 12.9634, 'longitude': 77.5855, 'postal_code': '560008'}
 
-            print('success, geolocation: ', success, geolocation)
-            
             if success and geolocation:
                 payload['current_location'] = geolocation
                 country_name = geolocation.get("country", None)
@@ -206,7 +206,6 @@ class UserLoginView(APIView):
             access_token = payload.get("access_token")
             
             social_login_result = SocialLoginServiceManager.verify_token(provider, access_token)
-            print('social_login_result: ', social_login_result)
             
             if not social_login_result.get("success"):
                 return ApiResponse.auth_failed(
@@ -436,7 +435,23 @@ class UserLoginView(APIView):
             if payload.get("is_social_login") and payload.get("user_device_token"):
                 user_type = payload.get("user_type", "customer")
                 save_or_get_user_device_token(payload.get("user_device_token"), target_cred, user_type, payload.get("platform_type"),  payload.get("device_type"))
-
+                
+                whitelisted_tokens_collection = MongoDBCollections.WHITELISTED_TOKENS_COLLECTION
+                mongodb_service_manager_object = MongoDBServiceManager()
+                
+                # Create whitelisted tokens
+                mongodb_service_manager_object.create_document(
+                    collection_name=whitelisted_tokens_collection,
+                    document={
+                        "user_id": ObjectId(user_id),
+                        "token": str(final_jwt_token),
+                        "expiry": expiry,
+                        "platform_type": payload.get("platform_type"),
+                        "device_type": payload.get("device_type"),
+                        "created_at": datetime.now()
+                    }
+                )
+                
         if not success and user_blocked and (remaining_hour > 0 or remaining_minutes > 0):
 
             response_data = {
