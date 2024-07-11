@@ -34,12 +34,6 @@ class LoggingMiddleware:
         except UnicodeDecodeError as e:
             return f"Error decoding body: {e}"
 
-    def _decode_request_body(self, body_bytes):
-        try:
-            return body_bytes.decode('utf-8', errors='replace')
-        except UnicodeDecodeError as e:
-            return f"Error decoding body: {e}"
-
     def __call__(self, request):
         # Avoid HealthChecker Logging
         if request.path == "/":
