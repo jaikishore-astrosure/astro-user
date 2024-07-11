@@ -997,7 +997,8 @@ class UserProfileCreateRetrieveUpdateView(APIView):
             "email": 1,
             "default_language": 1,
             "default_astrology": 1,
-            "is_primary_profile": 1
+            "is_primary_profile": 1,
+            'profile_image_url': 1,
         }
         profile = fetch_user_profile(query=query, projection=projection)
 
@@ -1153,7 +1154,8 @@ class UserProfileCreateRetrieveUpdateView(APIView):
             "email": 1,
             "default_language": 1,
             "default_astrology": 1,
-            "is_primary_profile": 1
+            "is_primary_profile": 1,
+            "profile_image_url": 1
         }
         profile = fetch_user_profile(query=query, projection=projection)
         
@@ -1312,7 +1314,8 @@ class ListUserProfilesView(APIView):
             "email": 1,
             "default_language": 1,
             "default_astrology": 1,
-            "is_primary_profile": 1
+            "is_primary_profile": 1,
+            "profile_image_url": 1
         }
         query = {
             "user_id": ObjectId(user_id), 
@@ -1670,15 +1673,15 @@ class SearchAPI(APIView):
             get_traceback_str(error)
             return None
 
-class ImageUploadView(APIView):
+class ProfileImageUploadView(APIView):
     authentication_classes = [CustomTokenAuthentication]
     permission_classes = [UserPermission]
     serializer_class = serializers.ImageUploadSerializer
     
     @extend_schema(
-        tags=["Image Upload"],
+        tags=["User Profile"],
         description="",
-        summary="",
+        summary=""
     )
     def post(self, request, *args, **kwargs):
         
@@ -1686,7 +1689,16 @@ class ImageUploadView(APIView):
             
             response = Response()
             image_data_base64_encode = request.data.get('image')
+            profile_id = request.data.get('profile_id')
+            
+            user_id = request.user.get('id')
 
+            if not ValidationHelper.validate_object_id(object_id=user_id):
+                return ApiResponse.auth_failed(response, data={"error": "You do not have to permission to perform this action"})
+            
+            if not ValidationHelper.validate_object_id(object_id=profile_id):
+                return ApiResponse.error(response, data={"error": f"Invalid profile ID : {profile_id}"}, message="Invalid profile ID")
+            
             if not image_data_base64_encode:
                 return Response({'error': 'No image data provided'}, status=status.HTTP_400_BAD_REQUEST)
             
@@ -1707,6 +1719,20 @@ class ImageUploadView(APIView):
 
             if success:
                 file_url = s3_service_manager_object.fetch_file(file_name=object_path)
+                
+                query = {
+                    '_id': ObjectId(profile_id),
+                    'user_id': ObjectId(user_id),
+                    'is_active': True
+                }
+                
+                update_data = {
+                    'profile_image_url': file_url
+                }
+                
+                user_profile_collection = MongoDBCollections.USER_PROFILE_COLLECTION
+                mongodb_service_manager_object = MongoDBServiceManager()
+                mongodb_service_manager_object.update_document(collection_name=user_profile_collection, query=query, update_data=update_data)
                 
                 response_data = {'image_url': file_url}
 

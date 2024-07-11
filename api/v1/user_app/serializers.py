@@ -162,7 +162,7 @@ class ResponseCitySearchSerializer(CommonResponseSerializer):
     body = serializers.ListSerializer(child=BodyCitySearchSerializer(), help_text="A list of city search results, serialized using BodyCitySearchSerializer.")
 
 
-class ImageUploadSerializer(serializers.Serializer):
+class ImageUploadSerializer(ProfileIdInputSerializer):
     image = serializers.CharField(required=True, help_text="Image to be uploaded")
 
 
