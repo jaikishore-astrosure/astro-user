@@ -58,7 +58,7 @@ def get_custom_utc_datetime():
     return formatted_datetime
 
 
-def get_expiry_timestamp(expire_in_days=15, expire_in_mins=10):
+def get_expiry_timestamp(expire_in_days=None, expire_in_mins=None):
     """
     Calculate the expiry timestamp based on the given parameters.
 
@@ -75,11 +75,12 @@ def get_expiry_timestamp(expire_in_days=15, expire_in_mins=10):
     Note:
     If both expire_in_days and expire_in_mins are provided, expire_in_mins will take precedence.
     """
+    future_date = datetime.now()
     if expire_in_days:
-        future_date = datetime.now() + timedelta(days=expire_in_days)
+        future_date = future_date + timedelta(days=expire_in_days)
     
     if expire_in_mins:
-        future_date = datetime.now() + timedelta(minutes=expire_in_mins)
+        future_date = future_date + timedelta(minutes=expire_in_mins)
         
     return int(round(future_date.timestamp()))
 

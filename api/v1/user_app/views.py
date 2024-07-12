@@ -181,6 +181,8 @@ class UserLoginView(APIView):
         mobile_number = payload.get("mobile_number")
         
         if payload.get("is_social_login"):
+            token_expiry = get_expiry_timestamp(expire_in_days=30)
+            
             start_time_verify_token = time.time()
             provider = payload.get("login_type")
             access_token = payload.get("access_token")
@@ -212,9 +214,14 @@ class UserLoginView(APIView):
                 target_cred = user_email or mobile_number
             
             execution_timer(start_time=start_time_verify_token, message="SocialLoginServiceManager verify_token")
-        
+        else:
+            token_expiry = get_expiry_timestamp(expire_in_mins=10)
+            
         start_time_check_user_exists = time.time()
         record = check_user_exists(user_email, mobile_number, login_type=login_type)
+        
+        pretty_print(record)
+        
         execution_timer(start_time=start_time_check_user_exists, message="MongoDB call check_user_exists")
 
         is_previous_login = False
@@ -239,9 +246,7 @@ class UserLoginView(APIView):
         prepare_jwt_data = None
         token_hash = None
         user_blocked = False
-        
-        token_expiry = get_expiry_timestamp(expire_in_mins=10)
-        
+                
         extra_secret_data = {
             'target_cred': target_cred,
             'is_social_login': payload.get("is_social_login"),
@@ -389,7 +394,7 @@ class UserLoginView(APIView):
                     prepare_jwt_data = prepare_jwt_data_handler(
                         token_hash=token_hash,
                         token_secret_path=token_secret_path,
-                        expiry=expiry,
+                        expiry=token_expiry,
                         jwt_type=jwt_type,
                         registration_required=registration_required,
                         idx=target_cred
@@ -441,15 +446,14 @@ class UserLoginView(APIView):
             required_to_sent_welcome_message = False if record and record.get('is_welcome_message_sent') else True
             
             if required_to_sent_welcome_message and payload.get("is_social_login") and payload.get("email"):
-                recipient_email = record.get('email') if record else target_cred
                 
                 if record:
-                    user_id = record.get('user_id')
+                    user_id = record.get('_id')
                     recipient_email = record.get('email')
                 else:
                     user_id = target_cred
                     recipient_email = payload.get("email")
-                    
+                
                 start_time_send_welcome_mail = time.time()
                 is_success, message = send_welcome_mail(recipient_email=recipient_email, username='user', language=default_language)
                 execution_timer(start_time=start_time_send_welcome_mail, message="Call send_welcome_mail")
@@ -471,16 +475,20 @@ class UserLoginView(APIView):
                 whitelisted_tokens_collection = MongoDBCollections.WHITELISTED_TOKENS_COLLECTION
                 mongodb_service_manager_object = MongoDBServiceManager()
                 
+                document = {
+                    "user_id": ObjectId(user_id),
+                    "token": str(final_jwt_token),
+                    "expiry": token_expiry,
+                    "platform_type": payload.get("platform_type"),
+                    "device_type": payload.get("device_type")
+                }
+                
+                pretty_print(document)
+                
                 # Create whitelisted tokens
                 mongodb_service_manager_object.create_document(
                     collection_name=whitelisted_tokens_collection,
-                    document={
-                        "user_id": ObjectId(user_id),
-                        "token": str(final_jwt_token),
-                        "expiry": expiry,
-                        "platform_type": payload.get("platform_type"),
-                        "device_type": payload.get("device_type")
-                    }
+                    document=document
                 )
                 
                 execution_timer(start_time=start_time_whitelisted_tokens, message="MongoDB call create whitelisted_tokens")
@@ -799,10 +807,11 @@ class VerifyOTPView(APIView):
                     
                 target_cred = new_user_id
                 jwt_type = "2f"
+                token_expiry = get_expiry_timestamp(expire_in_days=30)
                 prepare_new_jwt_data = prepare_jwt_data_handler(
                     token_hash=token_hash,
                     token_secret_path=token_secret_path,
-                    expiry=expiry,
+                    expiry=token_expiry,
                     jwt_type=jwt_type,
                     registration_required=False,
                     idx=target_cred
@@ -860,7 +869,7 @@ class VerifyOTPView(APIView):
                     response_data['profile_id'] = str(user_profile.get('_id'))
                     
                 response_data["auth_token"] = final_jwt_token
-                response_data['expiry'] = expiry
+                response_data['expiry'] = token_expiry
                 response_data["registration_required"] = False
                 
                 if not message:
@@ -870,17 +879,21 @@ class VerifyOTPView(APIView):
                 whitelisted_tokens_collection = MongoDBCollections.WHITELISTED_TOKENS_COLLECTION
                 mongodb_service_manager_object = MongoDBServiceManager()
                 
+                document = {
+                    "user_id": ObjectId(user_id),
+                    "token": str(final_jwt_token),
+                    "expiry": token_expiry,
+                    "platform_type": extracted_payload.get("platform_type"),
+                    "device_type": extracted_payload.get("device_type"),
+                    "created_at": datetime.now()
+                }
+                
+                pretty_print(document)
+                
                 # Create whitelisted tokens
                 mongodb_service_manager_object.create_document(
                     collection_name=whitelisted_tokens_collection,
-                    document={
-                        "user_id": ObjectId(user_id),
-                        "token": str(final_jwt_token),
-                        "expiry": expiry,
-                        "platform_type": extracted_payload.get("platform_type"),
-                        "device_type": extracted_payload.get("device_type"),
-                        "created_at": datetime.now()
-                    }
+                    document=document
                 )
                 
                 execution_timer(start_time=start_time_whitelisted_tokens, message="MongoDB call create whitelisted_tokens")

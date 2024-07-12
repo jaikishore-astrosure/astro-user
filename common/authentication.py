@@ -1,4 +1,5 @@
 import time
+from bson import ObjectId
 import jwt
 
 from django.conf import settings
@@ -175,12 +176,13 @@ class CustomTokenAuthentication(TokenAuthentication):
                 return [user_data, authentication_success]
 
     # @log_execution_time
-    def validate_token(self, token_key):
+    def validate_token(self, token_key, user_id):
         try:
             mongodb_service_manager_object = MongoDBServiceManager()
             whitelisted_tokens_collection = MongoDBCollections.WHITELISTED_TOKENS_COLLECTION
             query = {
-                'token': token_key
+                'token': token_key,
+                'user_id': ObjectId(user_id)
             }
             projection = {
                 'user_id': 1
@@ -214,7 +216,7 @@ class CustomTokenAuthentication(TokenAuthentication):
                 
                 user_id = None
                 if token_key is not None:
-                    user_id = self.validate_token(token_key)
+                    user_id = self.validate_token(token_key, payload.get('id'))
                     if not user_id:
                         raise exceptions.AuthenticationFailed(self.token_expired_str)
                     
