@@ -48,10 +48,9 @@ class SocialLoginServiceManager:
         params = {'access_token': token}
         response = requests.get(url, params=params)
         
-        print('response.status_code: ', response.status_code)
         if response.status_code == 200:
             response_data = response.json()
-            print('response_data: ', response_data)
+            
             data = {
                 'id': response_data.get('user_id'),
                 'email': response_data.get('email'),
@@ -64,7 +63,7 @@ class SocialLoginServiceManager:
         else:
             return {
                 'success': False,
-                'message': response.json().get('error_description', 'Invalid token')
+                'message': response.json()
             }
 
     @staticmethod

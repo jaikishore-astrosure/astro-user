@@ -131,13 +131,13 @@ def get_language_config(language=None):
                 cache_service_manager.set_cache(key=cache_key, value=language_config)
             else:
                 logging.error(f"Failed to fetch language config: {response}")
-                return None
+                return {}
                 
         return language_config
     
     except Exception as e:
         logging.error(f"Error retrieving language config for language '{language}': {str(e)}")
-        return None
+        return {}
 
 
 def get_languages():
@@ -160,13 +160,13 @@ def get_languages():
                 cache_service_manager.set_cache(key=language_list_cache_key, value=language_list)
             else:
                 logging.error(f"Failed to fetch language : {response}")
-                return None
+                return {}
                 
         return language_list
     
     except Exception as e:
         logging.error(f"Error retrieving language list : {str(e)}")
-        return None
+        return {}
    
     
 def get_client_ip(request):

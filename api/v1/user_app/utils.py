@@ -102,11 +102,9 @@ def extract_jwt_payload(token, public_key=settings.RSA_PUBLIC_KEY):
         return payload
 
 def authenticate(user_id, raw_password=None, admin=False):
-    pretty_print('user_id: ', user_id)
     # check if already a token hash exists and within expiry then re-use
     vault_manager_object = VaultServiceManager()
     login_success, success, token_hash, token_secret_path, expiry, user_blocked, remaining_hour, remaining_minutes = vault_manager_object.validate_user(request_type_login=True, user_id=user_id, raw_password=raw_password, admin=admin)
-    pretty_print('xxxxxxxxxxxxxxx  login_success, success, token_hash, token_secret_path, expiry, user_blocked, remaining_hour, remaining_minutes: ', login_success, success, token_hash, token_secret_path, expiry, user_blocked, remaining_hour, remaining_minutes)
     
     if not login_success and not success and not user_blocked:
         success, token_hash, _, _ = vault_manager_object.save_token_to_vault(pretoken=None, user_id=user_id, raw_password=None, admin=False)
@@ -136,7 +134,6 @@ def send_otp_over_sms(token_hash, mobile_number, language='en'):
 def send_otp_mail(recipient_email, vault_otp_code, language='en'):
     
     language_config = get_language_config(language=language)
-    pretty_print(language_config)
     
     subject = language_config.get('email_subject_text')
     template_path = "email/otp-email-template.html"
@@ -187,10 +184,7 @@ def send_otp_sms(mobile_number, vault_otp_code, language='en'):
 
 def send_welcome_mail(recipient_email, username, language='en'):
     
-    pretty_print(recipient_email, username)
-    
     language_config = get_language_config(language=language)
-    pretty_print(language_config)
     
     subject = language_config.get('welcome_message_subject_text')
     # subject = Constants.WELCOME_MESSAGE_SUBJECT_TEXT
@@ -205,7 +199,6 @@ def send_welcome_mail(recipient_email, username, language='en'):
         'welcome_email_second_message': language_config.get('welcome_email_second_message'),
         'thank_you_message': language_config.get('thank_you_message')
     }
-    print('context: ', context)
     message = render_to_string(template_path, context)
     recipient = recipient_email
     
@@ -231,7 +224,6 @@ def send_verification_otp_mail(recipient_email, token_hash, language='en'):
     otp = vault_manager_object.generate_random_string(length=4)
     
     status = vault_manager_object.reset_otp_and_expiry(token_hash=token_hash, otp=otp, otp_expiry=otp_expiry)
-    print('XXXXX status: ', status)
     
     send_otp_mail(recipient_email, otp, language)
     
