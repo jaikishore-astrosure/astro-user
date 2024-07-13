@@ -16,6 +16,7 @@ from .generics import (DEVICE_TYPE_CHOICE_LIST,
 
 from .language_utils import LanguageApiClient
 from .horoscope_utils import AstroApiClient
+from .zodiac_utils import get_zodiac_sign
 from .navtara_calculation_utils import NavtaraCalculation
 
 __all__ = ['get_traceback_str', 'get_custom_utc_datetime', 'get_expiry_timestamp', 
@@ -25,4 +26,4 @@ __all__ = ['get_traceback_str', 'get_custom_utc_datetime', 'get_expiry_timestamp
            'SUPPORTED_USER_TYPES', 'VEDIC_ASTROLOGY_COUNTRIES',
            'LanguageApiClient', 'get_language_config', 'get_languages', 'get_client_ip', 
            'extract_date_components', 'extract_hours_minutes_24_hour', 'execution_timer', 
-           'AstroApiClient', 'NavtaraCalculation',]
+           'AstroApiClient', 'NavtaraCalculation', 'get_zodiac_sign',]

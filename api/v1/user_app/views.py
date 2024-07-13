@@ -31,7 +31,8 @@ from config import Constants, MongoDBCollections
 from common.utils import (get_traceback_str, get_expiry_timestamp, mask_email, mask_mobile, 
                           ApiResponse, CookieService, get_language_config, 
                           VEDIC_ASTROLOGY_COUNTRIES, SUPPORTED_LOGIN_TYPES, execution_timer, 
-                          AstroApiClient, NavtaraCalculation, extract_date_components, extract_hours_minutes_24_hour)
+                          NavtaraCalculation, extract_date_components, 
+                          extract_hours_minutes_24_hour, get_zodiac_sign)
 
 from common.decorators import log_execution_time
 
@@ -106,13 +107,14 @@ class UserLoginView(APIView):
                 return payload.get("username")
 
     def set_astrology(self, payload, country):
+        vedic_north, western = 'Vedic North', 'Western'
         if country:
             if country in VEDIC_ASTROLOGY_COUNTRIES:
-                payload['default_astrology'] = 'vedic north'
+                payload['default_astrology'] = vedic_north
             else:
-                payload['default_astrology'] = 'western'
+                payload['default_astrology'] = western
         else:    
-            payload['default_astrology'] = 'vedic north'
+            payload['default_astrology'] = vedic_north
 
     @extend_schema(
         tags=["Authentication APIs"],
@@ -1035,10 +1037,6 @@ class UserProfileCreateRetrieveUpdateView(APIView):
         if not profile:
             return ApiResponse.not_found(response=response, data={"error": f"User profile not found."}, message="User profile not found")
         
-        language_config = get_language_config()
-        namaste_greeting_message = language_config.get('namaste_greeting_message')
-        profile['greeting_message'] = f"{namaste_greeting_message}, {profile.get('first_name', 'there')}"
-        
         return ApiResponse.success(response=response, data=profile)
 
     @extend_schema(
@@ -1082,23 +1080,18 @@ class UserProfileCreateRetrieveUpdateView(APIView):
             'is_active': True
         }
         
-        if 'email' in payload:
-            payload.pop('email')
+        for key in ['email', 'mobile_number', 'is_primary_profile', 'profile_id', 'greeting_message']:
+            if key in payload:
+                payload.pop(key)
+        
+        if 'first_name' in payload and 'last_name' in payload:
+            payload['first_name'] = payload['first_name'].title()
+            payload['last_name'] = payload['last_name'].title()
             
-        if 'mobile_number' in payload:
-            payload.pop('mobile_number')
-        
-        if 'is_primary_profile' in payload:
-            payload.pop('is_primary_profile')
-        
-        if 'profile_id' in payload:
-            payload.pop('profile_id')
-        
-        if 'first_name' in payload:
-            payload['full_name'] = payload['first_name']
-        
-        if  'last_name' in payload:
-            payload['full_name'] = payload['full_name'] + ' ' + payload['last_name']
+            payload['full_name'] = payload['first_name'] + ' ' + payload['last_name']
+            payload['username'] = payload['first_name']
+
+        payload['gender'] = payload['gender'].title()
         
         payload['is_previous_login'] = True
         
@@ -1155,6 +1148,9 @@ class UserProfileCreateRetrieveUpdateView(APIView):
             
             if success and advanced_panchang:
                 payload['birth_advance_panchang'] = advanced_panchang.json()
+                
+            zodiac_sign = get_zodiac_sign(dob=date_of_birth)
+            payload['birth_zodiac_sign'] = zodiac_sign
             
         user_profile_result = mongodb_service_manager_object.update_document(
             collection_name=user_profiles_collection, 
@@ -1226,11 +1222,14 @@ class UserProfileCreateRetrieveUpdateView(APIView):
             'user_id' : ObjectId(user_id)
         }
         
-        if 'first_name' in payload:
-            payload['full_name'] = payload['first_name']
-        
-        if  'last_name' in payload:
-            payload['full_name'] = payload['full_name'] + ' ' + payload['last_name']
+        if 'first_name' in payload and 'last_name' in payload:
+            payload['first_name'] = payload['first_name'].title()
+            payload['last_name'] = payload['last_name'].title()
+            
+            payload['full_name'] = payload['first_name'] + ' ' + payload['last_name']
+            payload['username'] = payload['first_name']
+
+        payload['gender'] = payload['gender'].title()
             
         updated_document.update({
             **payload,
@@ -1248,19 +1247,10 @@ class UserProfileCreateRetrieveUpdateView(APIView):
         
         if '_id' in updated_document:
             updated_document["profile_id"] = str(updated_document.pop("_id"))
-            updated_document.pop("user_id")
         
-        if 'created_at' in updated_document:
-            updated_document.pop('created_at')
-        
-        if 'updated_at' in updated_document:
-            updated_document.pop('updated_at')
-        
-        if 'date_of_join' in updated_document:
-            updated_document.pop('date_of_join')
-            
-        if 'is_active' in updated_document:
-            updated_document.pop('is_active')   
+        for key in ['user_id', 'created_at', 'updated_at', 'date_of_join', 'is_active']:
+            if key in updated_document:
+                updated_document.pop(key)
         
         return ApiResponse.success(response=response, data=updated_document, message="Profile created successfully", status_code=201)
 
@@ -1351,7 +1341,7 @@ class ListUserProfilesView(APIView):
             "user_id": ObjectId(user_id), 
             'is_active': True
         }
-        print('query: ', query)
+
         mongodb_service_manager_object = MongoDBServiceManager()
         user_profiles = mongodb_service_manager_object.list_documents(
             collection_name=user_profile_collection, 
