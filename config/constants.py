@@ -66,4 +66,9 @@ class MongoDBCollections:
     
     WORLD_CITIES_COLLECTION = 'world_cities'
     
+    HOROSCOPE_CHART_COLLECTION = "horoscope_chart"
+    HOROSCOPE_NAKSHATRA_PREDICTION_COLLECTION = "horoscope_nakshatra_prediction"
+    
+    PLANETARY_POSITIONS_BIRTH_COLLECTION = "planetary_positions_birth"
+    PLANETARY_POSITIONS_CURRENT_COLLECTION = "planetary_positions_current"
     

@@ -5,14 +5,18 @@ import jwt
 import time
 import json
 import base64
+import requests
+from datetime import datetime, timedelta
 from rest_framework.authentication import get_authorization_header
 from django.template.loader import render_to_string
 from django.utils import timezone
-from common.services import VaultServiceManager, EmailServiceManager, SMSServiceManager
-from config import Constants
-from icecream import ic as pretty_print
+from common.services import (VaultServiceManager, EmailServiceManager, SMSServiceManager, MongoDBServiceManager)
+from config import Constants, MongoDBCollections
+from bson import ObjectId
 
 from common.utils import get_language_config
+
+from icecream import ic as pretty_print
 
 def dict_to_base64(input_dict):
     # Convert the dictionary to a JSON string
@@ -228,3 +232,57 @@ def send_verification_otp_mail(recipient_email, token_hash, language='en'):
     send_otp_mail(recipient_email, otp, language)
     
     return status
+
+
+def update_user_profile_related_information(user_id, profile_id, token):
+    delete_insight_related_information(user_id, profile_id)
+    update_insight_related_information(profile_id, token)
+
+
+def delete_insight_related_information(user_id, profile_id):
+    
+    today_date = datetime.today()
+    # Subtract one day to get the previous day
+    previous_date = today_date - timedelta(days=1)
+
+    # Add one day to get the next day
+    next_date = today_date + timedelta(days=1)
+
+    # Format the date
+    today_date_key = today_date.strftime("%Y%m%d")
+    previous_date_key = previous_date.strftime("%Y%m%d")
+    next_date_key = next_date.strftime("%Y%m%d")
+    
+    insight_keys = [f"{profile_id}-{today_date_key}", f"{profile_id}-{previous_date_key}", f"{profile_id}-{next_date_key}"]
+    
+    # Connect to the DynamoDB client
+    horoscope_nakshatra_prediction_collection = MongoDBCollections.HOROSCOPE_NAKSHATRA_PREDICTION_COLLECTION
+    mongodb_service_manager_object = MongoDBServiceManager()
+    
+    query = {
+        '_id': {
+            '$in': insight_keys,
+        },
+        'user_id': ObjectId(user_id)
+    }
+    
+    deleted_documents = mongodb_service_manager_object.delete_document(collection_name=horoscope_nakshatra_prediction_collection, query=query)
+    print('deleted_documents: ', deleted_documents)
+    
+
+def update_insight_related_information(profile_id, token):
+    BACKEND_DOMAIN_URL = settings.BACKEND_DOMAIN_URL
+    
+    for insight_for in ['previous', 'today', 'next']:
+        api_url = f"{BACKEND_DOMAIN_URL}/api/v1/horoscope/home/insight/?insight_for={insight_for}&profile_id={profile_id}"
+
+        print('api_url: ', api_url)
+        
+        headers = {
+            'Authorization': f'Token {token}'
+        }
+        
+        response = requests.get(url=api_url, headers=headers)
+        print('response: ', response)
+    
+    

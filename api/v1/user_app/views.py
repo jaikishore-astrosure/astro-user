@@ -13,7 +13,7 @@ from api.v1.user_app.utils import (prepare_jwt_data_handler, create_jwt_token,
                                extract_token, extract_jwt_payload,
                                dict_to_base64, base64_to_dict,
                                authenticate, send_otp_over_mail, send_otp_over_sms, 
-                               send_welcome_mail, send_verification_otp_mail)
+                               send_welcome_mail, send_verification_otp_mail, update_user_profile_related_information)
 
 from api.v1.user_app.horoscope_utils import get_advanced_panchang
 
@@ -1118,7 +1118,6 @@ class UserProfileCreateRetrieveUpdateView(APIView):
     )
     def patch(self, request):
         response = Response()
-        
         user_id = request.query_params.get('X_user_id')
         if user_id is None:
             user_id = request.user.get('id')
@@ -1256,6 +1255,10 @@ class UserProfileCreateRetrieveUpdateView(APIView):
             "profile_image_url": 1
         }
         profile = fetch_user_profile(query=query, projection=projection)
+        
+        # Update profile related informations for user to show
+        token = extract_token(request=request)
+        update_user_profile_related_information(user_id=user_id, profile_id=profile_id, token=token)
         
         return ApiResponse.success(response=response, data=profile, message="Profile updated successfully")
     
