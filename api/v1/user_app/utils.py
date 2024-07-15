@@ -238,7 +238,8 @@ def update_user_profile_related_information(user_id, profile_id, token):
     delete_insight_related_information(user_id, profile_id)
     update_insight_related_information(profile_id, token)
     
-    # delete_planets_related_information(user_id, profile_id)
+    delete_planets_related_information(profile_id)
+    update_planets_related_information(profile_id, token)
 
 
 def delete_insight_related_information(user_id, profile_id):
@@ -288,5 +289,35 @@ def update_insight_related_information(profile_id, token):
         print('response: ', response)
     
 
-# def delete_planets_related_information(user_id, profile_id):
-#     pass
+def delete_planets_related_information(profile_id):
+    
+    # Connect to the DynamoDB client
+    planetary_positions_birth_collection = MongoDBCollections.PLANETARY_POSITIONS_BIRTH_COLLECTION
+    planetary_positions_current_collection = MongoDBCollections.PLANETARY_POSITIONS_CURRENT_COLLECTION
+    mongodb_service_manager_object = MongoDBServiceManager()
+    
+    query = {
+        'profile_id': ObjectId(profile_id)
+    }
+    
+    for collection in [planetary_positions_birth_collection, planetary_positions_current_collection]:
+        deleted_documents = mongodb_service_manager_object.delete_document(collection_name=collection, query=query)
+        print('deleted_documents: ', deleted_documents)
+    
+    
+def update_planets_related_information(profile_id, token):
+    
+    BACKEND_DOMAIN_URL = settings.BACKEND_DOMAIN_URL
+    
+    for planets_positions in ['birth', 'current']:
+        api_url = f"{BACKEND_DOMAIN_URL}/api/v1/horoscope/home/planetary-positions/?planets_positions={planets_positions}&profile_id={profile_id}"
+
+        print('api_url: ', api_url)
+        
+        headers = {
+            'Authorization': f'Token {token}'
+        }
+        
+        response = requests.get(url=api_url, headers=headers)
+        print('response: ', response)
+        
