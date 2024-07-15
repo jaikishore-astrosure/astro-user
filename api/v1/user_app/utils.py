@@ -237,6 +237,8 @@ def send_verification_otp_mail(recipient_email, token_hash, language='en'):
 def update_user_profile_related_information(user_id, profile_id, token):
     delete_insight_related_information(user_id, profile_id)
     update_insight_related_information(profile_id, token)
+    
+    # delete_planets_related_information(user_id, profile_id)
 
 
 def delete_insight_related_information(user_id, profile_id):
@@ -254,26 +256,26 @@ def delete_insight_related_information(user_id, profile_id):
     next_date_key = next_date.strftime("%Y%m%d")
     
     insight_keys = [f"{profile_id}-{today_date_key}", f"{profile_id}-{previous_date_key}", f"{profile_id}-{next_date_key}"]
+    print('insight_keys: ', insight_keys)
     
     # Connect to the DynamoDB client
     horoscope_nakshatra_prediction_collection = MongoDBCollections.HOROSCOPE_NAKSHATRA_PREDICTION_COLLECTION
     mongodb_service_manager_object = MongoDBServiceManager()
     
-    query = {
-        '_id': {
-            '$in': insight_keys,
-        },
-        'user_id': ObjectId(user_id)
-    }
-    
-    deleted_documents = mongodb_service_manager_object.delete_document(collection_name=horoscope_nakshatra_prediction_collection, query=query)
-    print('deleted_documents: ', deleted_documents)
+    for key in insight_keys:
+        query = {
+            '_id': key,
+            'user_id': ObjectId(user_id)
+        }
+        
+        deleted_documents = mongodb_service_manager_object.delete_document(collection_name=horoscope_nakshatra_prediction_collection, query=query)
+        print('deleted_documents: ', deleted_documents)
     
 
 def update_insight_related_information(profile_id, token):
     BACKEND_DOMAIN_URL = settings.BACKEND_DOMAIN_URL
     
-    for insight_for in ['previous', 'today', 'next']:
+    for insight_for in ['today', 'previous', 'next']:
         api_url = f"{BACKEND_DOMAIN_URL}/api/v1/horoscope/home/insight/?insight_for={insight_for}&profile_id={profile_id}"
 
         print('api_url: ', api_url)
@@ -285,4 +287,6 @@ def update_insight_related_information(profile_id, token):
         response = requests.get(url=api_url, headers=headers)
         print('response: ', response)
     
-    
+
+# def delete_planets_related_information(user_id, profile_id):
+#     pass
