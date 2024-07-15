@@ -4,6 +4,7 @@ from django.utils import timezone
 from rest_framework.views import APIView
 from drf_spectacular.utils import extend_schema
 from rest_framework.response import Response
+import requests
 
 from django.conf import settings
 
@@ -47,6 +48,73 @@ import logging
 logger = logging.getLogger(__name__)
 
 # Create your views here.
+
+class BUlkUpdateUserProfileView(APIView):
+    authentication_classes = []
+    permission_classes = [AllowAny]
+    serializer_class = None
+    
+    @extend_schema(
+        tags=["User Profile"],
+        description='Update user profile information.',
+        summary="Bulk update User Profile",
+    )
+    def post(self, request, *args, **kwargs):
+        
+        try:
+            
+            total_profiles = 0
+            updated_profiles = 0
+        
+            BACKEND_DOMAIN_URL = settings.BACKEND_DOMAIN_URL
+            
+            user_profile_collection = MongoDBCollections.USER_PROFILE_COLLECTION 
+            mongodb_service_manager_object = MongoDBServiceManager()
+            
+            projection = {
+                "date_of_birth": 1,
+                "birth_time": 1,
+                "place_of_birth": 1,
+                'user_id': 1,
+                'is_active': 1
+            }
+            # Fetch profiles with projections
+            users = mongodb_service_manager_object.list_documents(collection_name=user_profile_collection, projection=projection)
+            
+            total_profiles = len(users)
+            
+            # # Update each user's profile with the provided update_data
+            for user in users:
+
+                try:
+                    payload = {
+                        "date_of_birth": user.get('date_of_birth', {}),
+                        "birth_time": user.get('birth_time', None),
+                        "place_of_birth": user.get('place_of_birth', {}),
+                    }
+                    
+                    api_url = f"{BACKEND_DOMAIN_URL}/api/v1/user/profile/?profile_id={user['_id']}&X_user_id={user['user_id']}"
+                    print('api_url: ', api_url)
+                    
+                    headers = {
+                        'Authorization': 'Token eyJhbGciOiJSUzUxMiIsInR5cCI6IkpXVCJ9.eyJ0b2tlbl9rZXkiOiIwNDQwMDM0ODMwNjU1NzkwMTgzOTE4ODcyMzcxNDYyOSIsImlkIjoiNjY3ZmY1MGExOWQ5ODE4ODY0YTRiNmNmIiwicGF0aCI6ImFzdHJvX2xvZ2luX3VzZXJfdG9rZW5fYnVja2V0LzA0NDAwMzQ4MzA2NTU3OTAxODM5MTg4NzIzNzE0NjI5IiwiZXhwaXJ5IjoxNzIyMjUzODM2LCJ0eXBlIjoiMmYiLCJpYXQiOjE3MTk2NjE4MzUsInJlZ2lzdHJhdGlvbl9yZXF1aXJlZCI6ZmFsc2V9.S-OXFWwOV6PJ9PC58jxesVw4ew4C6dY_CaiU7_m0vmKkiQL6YwVKxkS6jg6_kZ4W8yMvjD8m7dMIuJ0U4Uoum5NqLYRIi66c3gt2il08pDgyksAHzleqoLuu1uILVTbjJ61HgwK3xPtaBIwvIvgpHgZa2w6c_FpMbMl8CvSyg0YGU516iRIFHBw3LdGm9lL9fxw-RpMdN701BhPe-kM3KgOU2PuLCsfYDX4zw_pkYtA62XKfR1JtYp51ARyL3eosfs0S8Nawk54vVqb8bfLBGexao0Kj1U0xeMyf37sHCCffHkopogInNtc-ROho61mSimcsJ3nMMobXZ9LtiI59YQ'
+                    }
+                    
+                    response = requests.patch(url=api_url, json=payload, headers=headers)
+                    
+                    updated_profiles += 1                    
+                    
+                    print("response.status_code :", response.status_code)
+                    print("response.json() :", response.json())
+                except Exception as e:
+                    print('Error user : ', user)
+                    continue
+                
+            return Response({'message': 'User profiles updated successfully.', 'total_profiles': total_profiles, 'updated_profiles': updated_profiles}, status=status.HTTP_200_OK)
+        
+        except Exception as e:
+            print('Exception user : ', user)
+            return Response({'error': str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
 class UserLoginView(APIView):
@@ -1051,7 +1119,10 @@ class UserProfileCreateRetrieveUpdateView(APIView):
     def patch(self, request):
         response = Response()
         
-        user_id = request.user.get('id')
+        user_id = request.query_params.get('X_user_id')
+        if user_id is None:
+            user_id = request.user.get('id')
+            
         profile_id = request.query_params.get('profile_id')
         
         payload = request.data
@@ -1091,7 +1162,8 @@ class UserProfileCreateRetrieveUpdateView(APIView):
             payload['full_name'] = payload['first_name'] + ' ' + payload['last_name']
             payload['username'] = payload['first_name']
 
-        payload['gender'] = payload['gender'].title()
+        if 'gender' in payload:
+            payload['gender'] = payload['gender'].title()
         
         payload['is_previous_login'] = True
         

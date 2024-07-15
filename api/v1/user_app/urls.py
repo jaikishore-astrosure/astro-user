@@ -6,6 +6,8 @@ from . import views
 
 urlpatterns = [
     
+    path('profile/bulk/update/', views.BUlkUpdateUserProfileView.as_view(), name='bulk-user-profile-update'),
+    
     # USER PROFILE APIS
     path('profile/', views.UserProfileCreateRetrieveUpdateView.as_view(), name='user-profile-create-retrieve-update'),
     
