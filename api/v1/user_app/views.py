@@ -102,7 +102,8 @@ class BUlkUpdateUserProfileView(APIView):
                     
                     response = requests.patch(url=api_url, json=payload, headers=headers)
                     
-                    updated_profiles += 1                    
+                    if response.status_code == 200:
+                        updated_profiles += 1                    
                     
                     print("response.status_code :", response.status_code)
                     print("response.json() :", response.json())
@@ -1219,9 +1220,10 @@ class UserProfileCreateRetrieveUpdateView(APIView):
             
             if success and advanced_panchang:
                 payload['birth_advance_panchang'] = advanced_panchang.json()
-                
-            zodiac_sign = get_zodiac_sign(dob=date_of_birth)
-            payload['birth_zodiac_sign'] = zodiac_sign
+            
+            if date_of_birth:
+                zodiac_sign = get_zodiac_sign(dob=date_of_birth)
+                payload['birth_zodiac_sign'] = zodiac_sign
             
         user_profile_result = mongodb_service_manager_object.update_document(
             collection_name=user_profiles_collection, 
