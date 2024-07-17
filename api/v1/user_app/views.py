@@ -93,7 +93,7 @@ class BUlkUpdateUserProfileView(APIView):
                         "place_of_birth": user.get('place_of_birth', {}),
                     }
                     
-                    api_url = f"{BACKEND_DOMAIN_URL}/api/v1/user/profile/?profile_id={user['_id']}&X_user_id={user['user_id']}"
+                    api_url = "{root_url}/api/v1/user/profile/?profile_id={profile_id}&X_user_id={user_id}".format(root_url=BACKEND_DOMAIN_URL, profile_id=user['_id'], user_id=user['user_id'])
                     print('api_url: ', api_url)
                     
                     headers = {
@@ -1260,9 +1260,13 @@ class UserProfileCreateRetrieveUpdateView(APIView):
         
         # Update profile related informations for user to show
         token = extract_token(request=request)
+        
         update_user_profile_related_information(user_id=user_id, profile_id=profile_id, token=token)
         
-        return ApiResponse.success(response=response, data=profile, message="Profile updated successfully")
+        response = ApiResponse.success(response=response, data=profile, message="Profile updated successfully")
+        # print('response: ', response)
+        # print('response: ', response.data)
+        return response
     
     @extend_schema(
         tags=["User Profile"],

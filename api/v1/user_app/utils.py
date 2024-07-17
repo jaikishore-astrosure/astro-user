@@ -236,10 +236,10 @@ def send_verification_otp_mail(recipient_email, token_hash, language='en'):
 
 def update_user_profile_related_information(user_id, profile_id, token):
     delete_insight_related_information(user_id, profile_id)
-    update_insight_related_information(profile_id, token)
-    
+    update_insight_related_information(user_id, profile_id, token)
+
     delete_planets_related_information(profile_id)
-    update_planets_related_information(profile_id, token)
+    update_planets_related_information(user_id, profile_id, token)
 
 
 def delete_insight_related_information(user_id, profile_id):
@@ -273,11 +273,12 @@ def delete_insight_related_information(user_id, profile_id):
         print('deleted_documents: ', deleted_documents)
     
 
-def update_insight_related_information(profile_id, token):
+def update_insight_related_information(user_id, profile_id, token):
     BACKEND_DOMAIN_URL = settings.BACKEND_DOMAIN_URL
     
     for insight_for in ['today', 'previous', 'next']:
-        api_url = f"{BACKEND_DOMAIN_URL}/api/v1/horoscope/home/insight/?insight_for={insight_for}&profile_id={profile_id}"
+        
+        api_url = f"{BACKEND_DOMAIN_URL}/api/v1/horoscope/home/insight/?insight_for={insight_for}&profile_id={profile_id}&X_user_id={user_id}"
 
         print('api_url: ', api_url)
         
@@ -305,12 +306,13 @@ def delete_planets_related_information(profile_id):
         print('deleted_documents: ', deleted_documents)
     
     
-def update_planets_related_information(profile_id, token):
+def update_planets_related_information(user_id, profile_id, token):
     
     BACKEND_DOMAIN_URL = settings.BACKEND_DOMAIN_URL
     
     for planets_positions in ['birth', 'current']:
-        api_url = f"{BACKEND_DOMAIN_URL}/api/v1/horoscope/home/planetary-positions/?planets_positions={planets_positions}&profile_id={profile_id}"
+        
+        api_url = f"{BACKEND_DOMAIN_URL}/api/v1/horoscope/home/planetary-positions/?planets_positions={planets_positions}&profile_id={profile_id}&X_user_id={user_id}"
 
         print('api_url: ', api_url)
         
