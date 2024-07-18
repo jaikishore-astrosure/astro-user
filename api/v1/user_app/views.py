@@ -1042,7 +1042,11 @@ class LogoutView(APIView):
                 }
             )
             
-            return Response(status=status.HTTP_200_OK)
+            response_data = {
+                "message": "Logged out successfully"
+            }
+            
+            return Response(data=response_data, status=status.HTTP_200_OK)
         
         except Exception as e:
             return ApiResponse.internal_server_error(response=response, data={'error': 'Something went wrong.', 'exception': str(e)} )
