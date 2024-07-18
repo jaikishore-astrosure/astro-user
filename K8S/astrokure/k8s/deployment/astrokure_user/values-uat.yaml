@@ -6,7 +6,7 @@ debug: "*"
 nodenv: development
 replicaCount: 1
 image:
-  repository: 543541489704.dkr.ecr.me-central-1.amazonaws.com/astrokure/user-uat
+  repository: 381492125880.dkr.ecr.ap-south-1.amazonaws.com/astrokure/user-uat
   tag: latest
   pullPolicy: Always
   imagePullSecret: astrokure-imagesecret
@@ -26,7 +26,7 @@ resources:
     memory: "300Mi"
     cpu: "200m"
 alb:
-  group: k8s-kuremedsdevglobal
+  group: k8s-astrokure-alb
 domain: uat-api-astrokure
 livenessProbe:
   initialDelaySeconds: 30
