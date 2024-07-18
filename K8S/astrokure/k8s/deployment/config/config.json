@@ -1,6 +1,6 @@
 {
   "uat": {
-    "cluster_name": "kuremeds-eks-dev",
+    "cluster_name": "astrokure-eks-dev",
     "value_file": "values-uat.yaml",
     "namespace": "astrokure-uat",
     "release_name": {
