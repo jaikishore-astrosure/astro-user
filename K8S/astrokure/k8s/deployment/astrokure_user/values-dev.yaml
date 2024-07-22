@@ -21,7 +21,7 @@ service:
 resources:
   limits:
     memory: "600Mi"
-    cpu: "1000m"
+    #cpu: "1000m"
   requests:
     memory: "400Mi"
     cpu: "750m"
