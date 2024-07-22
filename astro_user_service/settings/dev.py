@@ -89,6 +89,8 @@ EMAIL_BACKEND=env.get_value('EMAIL_BACKEND')
 # setting default email for sending email through SES
 DEFAULT_FROM_EMAIL=env.get_value('DEFAULT_FROM_EMAIL')
 
+ADMIN_EMAIL=env.get_value('ADMIN_EMAIL')
+
 KARIX_ACCOUNT_SID=env.get_value('KARIX_ACCOUNT_SID')
 KARIX_AUTH_TOKEN=env.get_value('KARIX_AUTH_TOKEN')
 KARIX_SMS_SENDER_ID=env.get_value('KARIX_SMS_SENDER_ID')

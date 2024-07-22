@@ -7,6 +7,7 @@ from .mail import EmailServiceManager
 from .sms import SMSServiceManager
 from .geoip import GeoIPServiceManager
 from .aws import S3ServiceManager
+from .astrologyapi import AstrologyApiClient
 
 __all__ = ['MongoDBServiceManager', 
            'GridFSServiceManager',
@@ -15,4 +16,5 @@ __all__ = ['MongoDBServiceManager',
            'EmailServiceManager', 
            'SMSServiceManager', 
            'GeoIPServiceManager',
-           'S3ServiceManager']
+           'S3ServiceManager',
+           'AstrologyApiClient']

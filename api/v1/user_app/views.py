@@ -15,7 +15,7 @@ from api.v1.user_app.utils import (prepare_jwt_data_handler, create_jwt_token,
                                authenticate, send_otp_over_mail, send_otp_over_sms, 
                                send_welcome_mail, send_verification_otp_mail, update_user_profile_related_information)
 
-from api.v1.user_app.horoscope_utils import get_advanced_panchang
+from api.v1.user_app.horoscope_utils import (get_advanced_panchang, get_basic_panchang)
 
 from common.utils.mongo_utils import (save_or_get_user_device_token, 
                                      check_user_exists, create_user, update_user, 
@@ -32,8 +32,7 @@ from config import Constants, MongoDBCollections
 from common.utils import (get_traceback_str, get_expiry_timestamp, mask_email, mask_mobile, 
                           ApiResponse, CookieService, get_language_config, 
                           VEDIC_ASTROLOGY_COUNTRIES, SUPPORTED_LOGIN_TYPES, execution_timer, 
-                          NavtaraCalculation, extract_date_components, 
-                          extract_hours_minutes_24_hour, get_zodiac_sign)
+                          extract_date_components, extract_hours_minutes_24_hour, get_zodiac_sign)
 
 from common.decorators import log_execution_time
 
@@ -1198,9 +1197,9 @@ class UserProfileCreateRetrieveUpdateView(APIView):
                 'tzone': place_of_birth.get('utc_offset'), # Should be made dynamic once confirmed
             }
             
-            # --- Start navtara nakshatra number logic ---
-            navtara_calculation_object = NavtaraCalculation()
-            birth_nakshatra, success = navtara_calculation_object.get_nakshatra_name(data=request_payload_data)
+            # --- Start birth nakshatra number logic ---
+            
+            basic_panchang_response, success = get_basic_panchang(data=request_payload_data)
             
             if success:
                 
@@ -1214,10 +1213,13 @@ class UserProfileCreateRetrieveUpdateView(APIView):
                 nakshatra_sequence = mongodb_service_manager_object.read_document(collection_name=configurations_collection, query=config_query)
                 
                 if nakshatra_sequence:
+                    basic_panchang = basic_panchang_response.json()
+                    birth_nakshatra = basic_panchang.get('nakshatra')
                     birth_nakshatra_number = nakshatra_sequence.get(birth_nakshatra)
                 
                     payload['birth_nakshatra_number'] = birth_nakshatra_number
-            # --- End navtara nakshatra number logic ---
+                    
+            # --- End birth nakshatra number logic ---
             
             default_language = payload.get('default_language', 'en')
             advanced_panchang, success = get_advanced_panchang(data=request_payload_data, default_language=default_language)
@@ -1238,39 +1240,41 @@ class UserProfileCreateRetrieveUpdateView(APIView):
         if not user_profile_result:
             return ApiResponse.error(response=response, data={"error": "User profile not updated.", "message": "User profile not updated. Please provide valid details for profile update."}, message="User profile not updated.")
         
-        query = {
-            "_id": ObjectId(profile_id),
-            "user_id": ObjectId(user_id),
-            'is_active': True
-        }
-        projection = {
-            "_id": 0,
-            "username": 1,
-            "first_name": 1,
-            "last_name":1,
-            "full_name": 1,
-            "gender": 1,
-            "date_of_birth": 1,
-            "birth_time": 1,
-            "place_of_birth": 1,
-            "mobile_number": 1,
-            "email": 1,
-            "default_language": 1,
-            "default_astrology": 1,
-            "is_primary_profile": 1,
-            "profile_image_url": 1
-        }
-        profile = fetch_user_profile(query=query, projection=projection)
+        # query = {
+        #     "_id": ObjectId(profile_id),
+        #     "user_id": ObjectId(user_id),
+        #     'is_active': True
+        # }
+        # projection = {
+        #     "_id": 0,
+        #     "username": 1,
+        #     "first_name": 1,
+        #     "last_name":1,
+        #     "full_name": 1,
+        #     "gender": 1,
+        #     "date_of_birth": 1,
+        #     "birth_time": 1,
+        #     "place_of_birth": 1,
+        #     "mobile_number": 1,
+        #     "email": 1,
+        #     "default_language": 1,
+        #     "default_astrology": 1,
+        #     "is_primary_profile": 1,
+        #     "profile_image_url": 1
+        # }
+        # profile = fetch_user_profile(query=query, projection=projection)
         
+        profile = payload.copy()
+        for key in ['user_id', 'birth_advance_panchang', 'birth_nakshatra_number', 'birth_zodiac_sign', 'created_at', 'updated_at', 'date_of_join', 'is_active']:
+            if key in profile:
+                profile.pop(key, None)
+
         # Update profile related informations for user to show
         token = extract_token(request=request)
         
         update_user_profile_related_information(user_id=user_id, profile_id=profile_id, token=token)
-        
-        response = ApiResponse.success(response=response, data=profile, message="Profile updated successfully")
-        # print('response: ', response)
-        # print('response: ', response.data)
-        return response
+
+        return ApiResponse.success(response=response, data=profile, message="Profile updated successfully")
     
     @extend_schema(
         tags=["User Profile"],
@@ -1303,6 +1307,8 @@ class UserProfileCreateRetrieveUpdateView(APIView):
         parsed_date = datetime.fromisoformat(str(timezone.now()))
         date_of_join = parsed_date.strftime("%B %d, %Y")
         
+        mongodb_service_manager_object = MongoDBServiceManager()
+                
         updated_document = {
             'user_id' : ObjectId(user_id)
         }
@@ -1315,7 +1321,68 @@ class UserProfileCreateRetrieveUpdateView(APIView):
             payload['username'] = payload['first_name']
 
         payload['gender'] = payload['gender'].title()
+        
+        if 'date_of_birth' in payload and 'birth_time' in payload and 'place_of_birth' in payload:
+        
+            date_of_birth = payload.get('date_of_birth')
+            pretty_print(date_of_birth)
             
+            birth_time = payload.get('birth_time')
+            pretty_print(birth_time)
+            
+            day, month, year = extract_date_components(date_string=date_of_birth)
+            pretty_print(day, month, year)
+            
+            hours, minutes = extract_hours_minutes_24_hour(time_string=birth_time)
+            pretty_print(hours, minutes)
+            
+            place_of_birth = payload.get('place_of_birth')
+            
+            request_payload_data = {
+                'day': day,
+                'month': month,
+                'year': year,
+                'hour': hours,
+                'min': minutes,
+                'lat': place_of_birth.get('latitude'),
+                'lon': place_of_birth.get('longitude'),
+                'tzone': place_of_birth.get('utc_offset'), # Should be made dynamic once confirmed
+            }
+            
+            # --- Start birth nakshatra number logic ---
+            
+            basic_panchang_response, success = get_basic_panchang(data=request_payload_data)
+            
+            if success:
+                
+                configurations_collection = MongoDBCollections.CONFIGURATIONS_COLLECTION    
+                nakshatra_sequence_id = MongoDBCollections.NAKSHATRA_SEQUENCE_ID
+
+                config_query = {
+                    '_id': nakshatra_sequence_id
+                }
+                
+                nakshatra_sequence = mongodb_service_manager_object.read_document(collection_name=configurations_collection, query=config_query)
+                
+                if nakshatra_sequence:
+                    basic_panchang = basic_panchang_response.json()
+                    birth_nakshatra = basic_panchang.get('nakshatra')
+                    birth_nakshatra_number = nakshatra_sequence.get(birth_nakshatra)
+                
+                    payload['birth_nakshatra_number'] = birth_nakshatra_number
+                    
+            # --- End birth nakshatra number logic ---
+            
+            default_language = payload.get('default_language', 'en')
+            advanced_panchang, success = get_advanced_panchang(data=request_payload_data, default_language=default_language)
+            
+            if success and advanced_panchang:
+                payload['birth_advance_panchang'] = advanced_panchang.json()
+            
+            if date_of_birth:
+                zodiac_sign = get_zodiac_sign(dob=date_of_birth)
+                payload['birth_zodiac_sign'] = zodiac_sign
+                
         updated_document.update({
             **payload,
             'date_of_join': date_of_join,
@@ -1324,7 +1391,6 @@ class UserProfileCreateRetrieveUpdateView(APIView):
         })
         
         user_profile_collection = MongoDBCollections.USER_PROFILE_COLLECTION
-        mongodb_service_manager_object = MongoDBServiceManager()
         profile_created = mongodb_service_manager_object.create_document(collection_name=user_profile_collection, document=updated_document)
         
         if not profile_created:
@@ -1333,9 +1399,14 @@ class UserProfileCreateRetrieveUpdateView(APIView):
         if '_id' in updated_document:
             updated_document["profile_id"] = str(updated_document.pop("_id"))
         
-        for key in ['user_id', 'created_at', 'updated_at', 'date_of_join', 'is_active']:
+        for key in ['user_id', 'birth_advance_panchang', 'birth_nakshatra_number', 'birth_zodiac_sign', 'created_at', 'updated_at', 'date_of_join', 'is_active']:
             if key in updated_document:
-                updated_document.pop(key)
+                updated_document.pop(key, None)
+        
+        # Update profile related informations for user to show
+        token = extract_token(request=request)
+        
+        update_user_profile_related_information(user_id=user_id, profile_id=updated_document.get("profile_id"), token=token)
         
         return ApiResponse.success(response=response, data=updated_document, message="Profile created successfully", status_code=201)
 
