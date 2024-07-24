@@ -12,7 +12,7 @@ from drf_spectacular.utils import extend_schema
 from ..serializers import FacebookCallbackSerializer, FacebookDataDeletionSerializer
 
 from common.services import MongoDBServiceManager
-from config import MongoDBDocuments
+from config import MongoDBCollections
 from common.utils.mongo_utils import deactivate_user
 
 import json
@@ -83,7 +83,7 @@ class FacebookCallbackView(APIView):
             if not user_id:
                 return HttpResponseBadRequest('Missing user_id in signed_request.')
 
-            user_collection = MongoDBDocuments.USER_COLLECTION
+            user_collection = MongoDBCollections.USER_COLLECTION
             
             mongodb_service_manager_object = MongoDBServiceManager()
             result = mongodb_service_manager_object.read_document(collection_name=user_collection, query={'social_user_id': user_id})

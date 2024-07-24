@@ -5,14 +5,18 @@ import jwt
 import time
 import json
 import base64
+import requests
+from datetime import datetime, timedelta
 from rest_framework.authentication import get_authorization_header
 from django.template.loader import render_to_string
 from django.utils import timezone
-from common.services import VaultServiceManager, EmailServiceManager, SMSServiceManager
-from config import Constants
-from icecream import ic as pretty_print
+from common.services import (VaultServiceManager, EmailServiceManager, SMSServiceManager, MongoDBServiceManager)
+from config import Constants, MongoDBCollections
+from bson import ObjectId
 
 from common.utils import get_language_config
+
+from icecream import ic as pretty_print
 
 def dict_to_base64(input_dict):
     # Convert the dictionary to a JSON string
@@ -102,11 +106,9 @@ def extract_jwt_payload(token, public_key=settings.RSA_PUBLIC_KEY):
         return payload
 
 def authenticate(user_id, raw_password=None, admin=False):
-    pretty_print('user_id: ', user_id)
     # check if already a token hash exists and within expiry then re-use
     vault_manager_object = VaultServiceManager()
     login_success, success, token_hash, token_secret_path, expiry, user_blocked, remaining_hour, remaining_minutes = vault_manager_object.validate_user(request_type_login=True, user_id=user_id, raw_password=raw_password, admin=admin)
-    pretty_print('xxxxxxxxxxxxxxx  login_success, success, token_hash, token_secret_path, expiry, user_blocked, remaining_hour, remaining_minutes: ', login_success, success, token_hash, token_secret_path, expiry, user_blocked, remaining_hour, remaining_minutes)
     
     if not login_success and not success and not user_blocked:
         success, token_hash, _, _ = vault_manager_object.save_token_to_vault(pretoken=None, user_id=user_id, raw_password=None, admin=False)
@@ -136,7 +138,6 @@ def send_otp_over_sms(token_hash, mobile_number, language='en'):
 def send_otp_mail(recipient_email, vault_otp_code, language='en'):
     
     language_config = get_language_config(language=language)
-    pretty_print(language_config)
     
     subject = language_config.get('email_subject_text')
     template_path = "email/otp-email-template.html"
@@ -187,10 +188,7 @@ def send_otp_sms(mobile_number, vault_otp_code, language='en'):
 
 def send_welcome_mail(recipient_email, username, language='en'):
     
-    pretty_print(recipient_email, username)
-    
     language_config = get_language_config(language=language)
-    pretty_print(language_config)
     
     subject = language_config.get('welcome_message_subject_text')
     # subject = Constants.WELCOME_MESSAGE_SUBJECT_TEXT
@@ -205,7 +203,6 @@ def send_welcome_mail(recipient_email, username, language='en'):
         'welcome_email_second_message': language_config.get('welcome_email_second_message'),
         'thank_you_message': language_config.get('thank_you_message')
     }
-    print('context: ', context)
     message = render_to_string(template_path, context)
     recipient = recipient_email
     
@@ -231,8 +228,98 @@ def send_verification_otp_mail(recipient_email, token_hash, language='en'):
     otp = vault_manager_object.generate_random_string(length=4)
     
     status = vault_manager_object.reset_otp_and_expiry(token_hash=token_hash, otp=otp, otp_expiry=otp_expiry)
-    print('XXXXX status: ', status)
     
     send_otp_mail(recipient_email, otp, language)
     
     return status
+
+
+def update_user_profile_related_information(user_id, profile_id, token):
+    delete_insight_related_information(user_id, profile_id)
+    update_insight_related_information(user_id, profile_id, token)
+
+    delete_planets_related_information(profile_id)
+    update_planets_related_information(user_id, profile_id, token)
+
+
+def delete_insight_related_information(user_id, profile_id):
+    
+    today_date = datetime.today()
+    # Subtract one day to get the previous day
+    previous_date = today_date - timedelta(days=1)
+
+    # Add one day to get the next day
+    next_date = today_date + timedelta(days=1)
+
+    # Format the date
+    today_date_key = today_date.strftime("%Y%m%d")
+    previous_date_key = previous_date.strftime("%Y%m%d")
+    next_date_key = next_date.strftime("%Y%m%d")
+    
+    insight_keys = [f"{profile_id}-{today_date_key}", f"{profile_id}-{previous_date_key}", f"{profile_id}-{next_date_key}"]
+    print('insight_keys: ', insight_keys)
+    
+    # Connect to the DynamoDB client
+    horoscope_nakshatra_prediction_collection = MongoDBCollections.HOROSCOPE_NAKSHATRA_PREDICTION_COLLECTION
+    mongodb_service_manager_object = MongoDBServiceManager()
+    
+    for key in insight_keys:
+        query = {
+            '_id': key,
+            'user_id': ObjectId(user_id)
+        }
+        
+        deleted_documents = mongodb_service_manager_object.delete_document(collection_name=horoscope_nakshatra_prediction_collection, query=query)
+        print('deleted_documents: ', deleted_documents)
+    
+
+def update_insight_related_information(user_id, profile_id, token):
+    BACKEND_DOMAIN_URL = settings.BACKEND_DOMAIN_URL
+    
+    for insight_for in ['today', 'previous', 'next']:
+        
+        api_url = f"{BACKEND_DOMAIN_URL}/api/v1/horoscope/home/insight/?insight_for={insight_for}&profile_id={profile_id}&X_user_id={user_id}"
+
+        print('api_url: ', api_url)
+        
+        headers = {
+            'Authorization': f'Token {token}'
+        }
+        
+        response = requests.get(url=api_url, headers=headers)
+        print('response: ', response)
+    
+
+def delete_planets_related_information(profile_id):
+    
+    # Connect to the DynamoDB client
+    planetary_positions_birth_collection = MongoDBCollections.PLANETARY_POSITIONS_BIRTH_COLLECTION
+    planetary_positions_current_collection = MongoDBCollections.PLANETARY_POSITIONS_CURRENT_COLLECTION
+    mongodb_service_manager_object = MongoDBServiceManager()
+    
+    query = {
+        'profile_id': ObjectId(profile_id)
+    }
+    
+    for collection in [planetary_positions_birth_collection, planetary_positions_current_collection]:
+        deleted_documents = mongodb_service_manager_object.delete_document(collection_name=collection, query=query)
+        print('deleted_documents: ', deleted_documents)
+    
+    
+def update_planets_related_information(user_id, profile_id, token):
+    
+    BACKEND_DOMAIN_URL = settings.BACKEND_DOMAIN_URL
+    
+    for planets_positions in ['birth', 'current']:
+        
+        api_url = f"{BACKEND_DOMAIN_URL}/api/v1/horoscope/home/planetary-positions/?planets_positions={planets_positions}&profile_id={profile_id}&X_user_id={user_id}"
+
+        print('api_url: ', api_url)
+        
+        headers = {
+            'Authorization': f'Token {token}'
+        }
+        
+        response = requests.get(url=api_url, headers=headers)
+        print('response: ', response)
+        

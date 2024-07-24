@@ -1,23 +1,23 @@
 
-SUPPORTED_LANGUAGES_CODE_LIST = ['en', 'ar', 'hi' ]
+SUPPORTED_LANGUAGES_CODE_LIST = ['en', 'hi' ]
 
 LANGUAGE_CODE_CHOICE_LIST = [
     ('en', 'English'),
-    ('ar', 'Arabic'),
     ('hi', 'Hindi')
 ]
 
 SUPPORTED_DEVICE_TYPES = ['android', 'ios']
-SUPPORTED_LOGIN_TYPES = ['twitter', 'facebook', 'instagram', 'google']
+SUPPORTED_LOGIN_TYPES = ['apple', 'email', 'mobile_number', 'twitter', 'facebook', 'instagram', 'google']
 SUPPORTED_USER_TYPES = ['customer', 'admin']
 
 LOGIN_TYPE_CHOICE_LIST = [
-    ('twitter', 'Twitter'),
+    ('mobile_number', 'Mobile Number'),
+    ('email', 'Email'),
     ('google', 'Google'),
+    ('apple', 'Apple'),
     ('facebook', 'Facebook'),
     ('instagram', 'Instagram'),
-    ('email', 'Email'),
-    ('mobile_number', 'Mobile Number'),
+    ('twitter', 'Twitter'),
 ]
 
 DEVICE_TYPE_CHOICE_LIST = [

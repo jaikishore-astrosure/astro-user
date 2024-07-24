@@ -1,4 +1,5 @@
 import time
+from bson import ObjectId
 import jwt
 
 from django.conf import settings
@@ -8,9 +9,9 @@ from rest_framework.authentication import (TokenAuthentication,
 
 from jwt.exceptions import DecodeError
 from common.services import VaultServiceManager, MongoDBServiceManager
-from config import MongoDBDocuments
+from config import MongoDBCollections
 
-from common.decorators import log_and_time
+from common.decorators import log_execution_time
 import time
 
 import logging
@@ -38,7 +39,7 @@ class CustomTokenAuthentication(TokenAuthentication):
         self.invalid_token_str = "Invalid token"
         self.token_expired_str = "Token expired"
 
-    @log_and_time
+    # @log_execution_time
     def extract_jwt_payload(self, token, public_key=settings.RSA_PUBLIC_KEY):
         """
         Extract the payload from a JWT token.
@@ -64,9 +65,8 @@ class CustomTokenAuthentication(TokenAuthentication):
         if int(expiry_timestamp) < current_timestamp:
             raise exceptions.AuthenticationFailed(self.token_expired_str)
         
-        return (payload["token_key"], payload["path"])
+        return (payload, payload["token_key"], payload["path"])
 
-    @log_and_time
     def validate_existing_token(self, vault_client, key, anon_flag, admin_flag=False):
         if anon_flag:
             bucket_path = f"{self.vault_obj.VAULT_ANON_USER_TOKEN_BUCKET_PATH}/{key}"
@@ -84,7 +84,6 @@ class CustomTokenAuthentication(TokenAuthentication):
 
         return read_secret_result
 
-    @log_and_time
     def get_vault_access_client(self):
         self.vault_obj = VaultServiceManager()
         vault_client = self.vault_obj.VAULT_APP_CLIENT
@@ -92,7 +91,7 @@ class CustomTokenAuthentication(TokenAuthentication):
             return vault_client
         return None
 
-    @log_and_time
+    # @log_execution_time
     def determine_key_token_type(self, key, path):
         anon_flag = False
 
@@ -109,17 +108,15 @@ class CustomTokenAuthentication(TokenAuthentication):
 
         return (anon_flag, admin_flag)
 
-    @log_and_time
     def lookup_and_verify_vault(self, key, anon_flag, admin_flag=False):
         vault_client = self.get_vault_access_client()
         valid = self.validate_existing_token(vault_client, key, anon_flag, admin_flag)
 
         return valid
 
-    @log_and_time
+    @log_execution_time
     def authenticate(self, request):
-        start_time = time.time()
-        logger.info(f"--- START authenticate method AT : {start_time}")
+        # start_time = time.time()
         auth = get_authorization_header(request).split()
 
         # Authorization: Token 401f7ac837da42b97f613d789819ff93537bee6a
@@ -145,25 +142,15 @@ class CustomTokenAuthentication(TokenAuthentication):
             raise exceptions.AuthenticationFailed(
                 'Invalid token header. Token string should not contain invalid characters.')
         
-        if token_key is not None:
-            
-            blacklisted_tokens_collection = MongoDBDocuments.BLACKLISTED_TOKENS_COLLECTION
-            
-            mongodb_service_manager_object = MongoDBServiceManager()
-            blacklisted_token = mongodb_service_manager_object.read_document(collection_name=blacklisted_tokens_collection, query={'token': token_key})
-            
-            if blacklisted_token:
-                raise exceptions.AuthenticationFailed(self.token_expired_str)
-           
-        res_authenticate_credentials = self.authenticate_credentials(request, token_key)
-        end_time = time.time()
-        logger.info(f"--- END authenticate method AT : {end_time}")
-        logger.info(f"--- authenticate method took time : {end_time - start_time}")
+        res_authenticate_credentials = self.authenticate_credentials_or_token(request, token_key)
+        
+        # end_time = time.time()
+        # logger.info(f"--- Authenticate method took time : {end_time - start_time}")
         return res_authenticate_credentials
 
-    @log_and_time
-    def authenticate_credentials(self, request, token_key):
-        key, path = self.extract_jwt_payload(token_key)
+    def authenticate_credentials(self, request, payload):
+        # _, key, path = self.extract_jwt_payload(token_key)
+        key, path = payload.get("token_key"), payload.get("path")
         anon_flag, admin_flag = self.determine_key_token_type(key, path)
         validate = self.lookup_and_verify_vault(key, anon_flag, admin_flag)
 
@@ -188,8 +175,70 @@ class CustomTokenAuthentication(TokenAuthentication):
 
                 return [user_data, authentication_success]
 
+    # @log_execution_time
+    def validate_token(self, token_key, user_id):
+        try:
+            mongodb_service_manager_object = MongoDBServiceManager()
+            whitelisted_tokens_collection = MongoDBCollections.WHITELISTED_TOKENS_COLLECTION
+            query = {
+                'token': token_key,
+                'user_id': ObjectId(user_id)
+            }
+            projection = {
+                'user_id': 1
+            }
+            whitelisted_token = mongodb_service_manager_object.read_document(
+                collection_name=whitelisted_tokens_collection, 
+                query=query,
+                projection=projection
+            )
+        
+            if whitelisted_token:
+                return str(whitelisted_token.get('user_id'))
+            
+            raise exceptions.AuthenticationFailed(self.token_expired_str)
 
+        except Exception as e:
+            raise exceptions.AuthenticationFailed(self.token_expired_str)
+    
+    # @log_execution_time
+    def authenticate_credentials_or_token(self, request, token_key):
+        
+        payload, key, path = self.extract_jwt_payload(token_key)
+        
+        if 'type' in payload:
+            if payload.get('type') == '1f':
+                res_authenticate_credentials = self.authenticate_credentials(request, payload)
+            else:
+            
+                authentication_success = False
+                anon_flag, _ = self.determine_key_token_type(key, path)
+                
+                user_id = None
+                if token_key is not None:
+                    user_id = self.validate_token(token_key, payload.get('id'))
+                    if not user_id:
+                        raise exceptions.AuthenticationFailed(self.token_expired_str)
+                    
+                    authentication_success = True
+                
+                raw_data = {} # self.vault_obj.VAULT_APP_CLIENT.read(path=validate["data"]["ref_user_path"])["data"]
+                user_data = {
+                    'is_anon': anon_flag,
+                    'id': user_id,
+                    'Authorization': f"Token {key}",
+                    'raw_data': raw_data
+                } # user_data:  {'is_anon': False, 'id': '667d438bec20f982d2880edc', 'Authorization': 'Token 92959570374748450307573114602901', 'raw_data': {}}
+
+                res_authenticate_credentials = [user_data, authentication_success]
+        else:
+            raise exceptions.AuthenticationFailed(self.token_expired_str)
+
+        return res_authenticate_credentials
+            
 class OneFactorAuthentication(CustomTokenAuthentication):
+     
+    # @log_execution_time
     def extract_jwt_payload(self, token, public_key=settings.RSA_PUBLIC_KEY):
         """
         Extract the payload from a JWT token.
@@ -215,11 +264,36 @@ class OneFactorAuthentication(CustomTokenAuthentication):
         if int(expiry_timestamp) < current_timestamp:
             raise exceptions.AuthenticationFailed(self.token_expired_str)
         
-        return (payload["token_key"], payload["path"])
+        return (payload, payload["token_key"], payload["path"])
     
-    def authenticate_credentials(self, request, token_key):
-        key, path = self.extract_jwt_payload(token_key)
-        return key, path if path else True
+    # @log_execution_time
+    def authenticate_credentials(self, request, payload):
+        # _, key, path = self.extract_jwt_payload(token_key)
+        key, path = payload.get("token_key"), payload.get("path")
+        anon_flag, admin_flag = self.determine_key_token_type(key, path)
+        validate = self.lookup_and_verify_vault(key, anon_flag, admin_flag)
+
+        authentication_success = False
+
+        if not validate:
+            raise exceptions.AuthenticationFailed(self.invalid_token_str)
+        else:
+            expiry_timestamp = validate["data"]["expiry"]
+            current_timestamp = round(time.time())
+            if int(expiry_timestamp) < current_timestamp:
+                raise exceptions.AuthenticationFailed(self.token_expired_str)
+            else:
+                authentication_success = True
+                raw_data = {} # self.vault_obj.VAULT_APP_CLIENT.read(path=validate["data"]["ref_user_path"])["data"]
+                user_data = {
+                    'is_anon': anon_flag,
+                    'id': validate["data"]["ref_user_id"] if not anon_flag else None,
+                    'Authorization': f"Token {key}",
+                    'raw_data': {**validate["data"], **raw_data} if anon_flag else raw_data
+                }
+
+                return [user_data, authentication_success]
+
 
 
 class SignUpAuthentication(CustomTokenAuthentication):

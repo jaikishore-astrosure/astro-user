@@ -134,6 +134,14 @@ class MongoDBServiceManager:
             pipeline.append(project)
         if filters:
             pipeline.append({"$match": filters})
+        
+        # pipeline.append({
+        #     "$addFields": {
+        #         "_id": {"$toString": "$_id"},
+        #         "user_id": {"$toString": "$user_id"}
+        #     }
+        # })
+        
         if order_by:
             pipeline.append({"$sort": {order_by: (DESCENDING if order_type == "DESC" else ASCENDING)}})
         documents = collection.aggregate(pipeline)

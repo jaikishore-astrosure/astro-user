@@ -44,7 +44,7 @@ class Constants:
     """
     
     
-class MongoDBDocuments:
+class MongoDBCollections:
     
     """
     This class defines constants representing the names of MongoDB collections and specific document identifiers
@@ -52,9 +52,13 @@ class MongoDBDocuments:
     """
     
     BLACKLISTED_TOKENS_COLLECTION = 'blacklisted_tokens'
+    WHITELISTED_TOKENS_COLLECTION = 'whitelisted_tokens'
     
     CONFIGURATIONS_COLLECTION = 'configurations'
     VAULT_TOKEN_EXPIRY_ID = "vault_token_expiry"
+    NAKSHATRA_SEQUENCE_ID = "nakshatra_sequence"
+    NAVTARA_TEXT_ID = "navtara_text"
+    NAVTARA_CHART_MATRIX_ID = "navtara_chart_matrix"
     
     USER_DEVICE_TOKENS_COLLECTION = 'user_device_tokens'
     USER_COLLECTION = 'registered_users'
@@ -62,5 +66,9 @@ class MongoDBDocuments:
     
     WORLD_CITIES_COLLECTION = 'world_cities'
     
+    HOROSCOPE_CHART_COLLECTION = "horoscope_chart"
+    HOROSCOPE_NAKSHATRA_PREDICTION_COLLECTION = "horoscope_nakshatra_prediction"
     
+    PLANETARY_POSITIONS_BIRTH_COLLECTION = "planetary_positions_birth"
+    PLANETARY_POSITIONS_CURRENT_COLLECTION = "planetary_positions_current"
     

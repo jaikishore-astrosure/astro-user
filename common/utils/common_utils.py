@@ -1,5 +1,6 @@
 import sys
 import os
+import time
 from datetime import datetime, timezone, timedelta
 from django.conf import settings
 
@@ -57,7 +58,7 @@ def get_custom_utc_datetime():
     return formatted_datetime
 
 
-def get_expiry_timestamp(expire_in_days=15, expire_in_mins=10):
+def get_expiry_timestamp(expire_in_days=None, expire_in_mins=None):
     """
     Calculate the expiry timestamp based on the given parameters.
 
@@ -74,11 +75,12 @@ def get_expiry_timestamp(expire_in_days=15, expire_in_mins=10):
     Note:
     If both expire_in_days and expire_in_mins are provided, expire_in_mins will take precedence.
     """
+    future_date = datetime.now()
     if expire_in_days:
-        future_date = datetime.now() + timedelta(days=expire_in_days)
+        future_date = future_date + timedelta(days=expire_in_days)
     
     if expire_in_mins:
-        future_date = datetime.now() + timedelta(minutes=expire_in_mins)
+        future_date = future_date + timedelta(minutes=expire_in_mins)
         
     return int(round(future_date.timestamp()))
 
@@ -130,13 +132,13 @@ def get_language_config(language=None):
                 cache_service_manager.set_cache(key=cache_key, value=language_config)
             else:
                 logging.error(f"Failed to fetch language config: {response}")
-                return None
+                return {}
                 
         return language_config
     
     except Exception as e:
         logging.error(f"Error retrieving language config for language '{language}': {str(e)}")
-        return None
+        return {}
 
 
 def get_languages():
@@ -159,13 +161,14 @@ def get_languages():
                 cache_service_manager.set_cache(key=language_list_cache_key, value=language_list)
             else:
                 logging.error(f"Failed to fetch language : {response}")
-                return None
+                return {}
                 
         return language_list
     
     except Exception as e:
         logging.error(f"Error retrieving language list : {str(e)}")
-        return None
+        return {}
+   
     
 def get_client_ip(request):
     x_forwarded_for = request.META.get('HTTP_X_FORWARDED_FOR')
@@ -174,3 +177,62 @@ def get_client_ip(request):
     else:
         ip = request.META.get('REMOTE_ADDR')
     return ip
+
+
+def extract_date_components(date_string, date_format="%Y-%m-%d"):
+    """
+    Extracts the day, month, and year from a date string based on the provided format.
+    
+    Args:
+        date_string (str): The date string to extract components from.
+        date_format (str): The format of the date string. Default is '%Y/%m/%d'.
+        
+    Returns:
+        tuple: A tuple containing the day, month, and year as integers.
+    """
+    try:
+        date_object = datetime.strptime(date_string, date_format)
+        return date_object.day, date_object.month, date_object.year
+    except Exception as e:
+        print('extract_date_components exception: ', e)
+        return None, None, None
+
+
+def extract_hours_minutes_24_hour(time_string):
+    """
+    Converts a time string in 24-hour format to returns hours and minutes separately.
+    
+    Args:
+        time_string (str): The time string in 24-hour format (e.g., '13:30').
+        
+    Returns:
+        tuple: A tuple containing the hours and minutes in 24-hour format as integers.
+    """
+    try:
+        time_object = datetime.strptime(time_string, "%H:%M")
+        print('time_object: ', time_object)
+        return time_object.strftime("%H"), time_object.strftime("%M")
+    except Exception as e:
+        print('extract_hours_minutes_24_hour exception: ', e)
+        return None, None
+
+
+def execution_timer(start_time, message="Line's of Code execution timer"):
+    """
+    This function logs the execution time of an API request.
+    """
+    # API Timing Loggers
+    end_time = time.time()
+    
+    duration = end_time - start_time
+    milliseconds = int(duration * 1000)
+    microseconds = int(duration * 1000000)
+    
+    execution_timer = f" ===> TOTAL EXECUTION TIME :: {message} | " \
+                f"Start Time: {start_time} | " \
+                f"End Time: {end_time} | " \
+                f"Duration: {duration:4f} seconds, {milliseconds} milliseconds, {microseconds} microseconds"
+    
+    pretty_print(execution_timer)
+    logger.debug(execution_timer)
+

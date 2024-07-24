@@ -5,7 +5,9 @@ from rest_framework import status
 import uuid
 import time
 from django.conf import settings
-from icecream import ic
+from datetime import datetime
+from icecream import ic as pretty_print
+
 
 logger = logging.getLogger(__name__)
 
@@ -13,16 +15,18 @@ class LoggingMiddleware:
     def __init__(self, get_response):
         self.get_response = get_response
 
+    def _get_client_ip(self, request):
+        x_forwarded_for = request.META.get('HTTP_X_FORWARDED_FOR')
+        if x_forwarded_for:
+            ip = x_forwarded_for.split(',')[0]
+        else:
+            ip = request.META.get('REMOTE_ADDR')
+        return ip
+
     def _get_request_id(self, request):
         if 'HTTP_X_REQUEST_ID' not in request.META:
             request.META['HTTP_X_REQUEST_ID'] = str(uuid.uuid4())
         return request.META['HTTP_X_REQUEST_ID']
-
-    def _decode_request_body(self, body_bytes):
-        try:
-            return body_bytes.decode('utf-8', errors='replace')
-        except UnicodeDecodeError as e:
-            return f"Error decoding body: {e}"
 
     def _decode_request_body(self, body_bytes):
         try:
@@ -37,8 +41,17 @@ class LoggingMiddleware:
 
         # Log incoming request data
         request_id = self._get_request_id(request)
+        request_ip = self._get_client_ip(request)
         decoded_body = self._decode_request_body(request.body)
-        incoming_request_log_data = f"Incoming request: ID={request_id} Method={request.method} PATH={request.path} QPARAMS={request.GET.dict()} HEADERS={request.headers} BODY={decoded_body}"
+        incoming_request_log_data = f" ---> Incoming request : Date & Time {str(datetime.now())} | " \
+                                    f"IP={request_ip} | " \
+                                    f"ID={request_id} | " \
+                                    f"Method={request.method} | " \
+                                    f"PATH={request.path} | " \
+                                    f"QPARAMS={request.GET.dict()} | " \
+                                    f"HEADERS={request.headers} | " \
+                                    f"BODY={decoded_body}"
+        pretty_print(incoming_request_log_data)
         logger.info(incoming_request_log_data)
         
         # API Timing Loggers
@@ -50,17 +63,19 @@ class LoggingMiddleware:
         milliseconds = int(duration * 1000)
         microseconds = int(duration * 1000000)
         
-        logging_str = f"===> TOTAL EXECUTION TIME :: API: {request.path} | " \
+        total_execution_time = f" ===> TOTAL EXECUTION TIME :: API: {request.path} | " \
                     f"Method: {request.method} | " \
                     f"Start Time: {start_time} | " \
                     f"End Time: {end_time} | " \
                     f"Duration: {duration:4f} seconds, {milliseconds} milliseconds, {microseconds} microseconds"
         
-        ic(logging_str)
-        logger.info(logging_str)
+        pretty_print(total_execution_time)
+        logger.debug(total_execution_time)
         
         # Log outgoing response data
-        outgoing_request_log_data = f"Outgoing response: ID={request_id} STATUS={response.status_code}"
+        outgoing_request_log_data = f" ---> Outgoing response: ID={request_id} | " \
+                                    f"STATUS={response.status_code}"
+        pretty_print(outgoing_request_log_data)
         logger.info(outgoing_request_log_data)
 
         return response

@@ -14,7 +14,6 @@ class ApiResponse:
 
     @staticmethod
     def success(response, data={}, message="Request was successful", status_code=HTTP_200_OK):
-        print('success------------------')
         """
         Generates a success response.
 
