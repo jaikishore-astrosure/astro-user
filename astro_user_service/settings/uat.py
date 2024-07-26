@@ -11,6 +11,9 @@ SECRET_KEY = env('SECRET_KEY')
 DEBUG = env('DEBUG')
 
 ALLOWED_HOSTS = env.list('ALLOWED_HOSTS')
+
+ALLOWED_CIDR_NETS = ['172.28.0.0/16']
+
 if DEBUG:
     ALLOWED_HOSTS += ['127.0.0.1']
 
@@ -21,19 +24,6 @@ LANGUAGE_LIST_ENDPOINT_URL = env.get_value('LANGUAGE_LIST_ENDPOINT_URL')
 
 LANGUAGE_TRANSLATION_CACHE_KEY=env.get_value('LANGUAGE_TRANSLATION_CACHE_KEY', default='language_config')
 LANGUAGE_LIST_CACHE_KEY=env.get_value('LANGUAGE_LIST_CACHE_KEY', default='language_list')
-
-# # Development database settings
-# DATABASES = {
-#     'default': {
-#         'ENGINE': 'django.db.backends.mysql',
-#         'NAME': env.get_value('DB_NAME'),
-#         'USER': env.get_value('DB_USER'),
-#         'PASSWORD': env.get_value('DB_PASSWORD'),
-#         'HOST': env.get_value('DB_HOST'),
-#         'PORT': env.get_value('DB_PORT'),
-#         'ATOMIC_REQUESTS': True
-#     }
-# }
 
 # ================================#
 # Additional development settings #
@@ -73,6 +63,10 @@ AWS_ACCESS_KEY_ID=env.get_value('AWS_SES_ACCESS_KEY_ID')
 AWS_SECRET_ACCESS_KEY=env.get_value('AWS_SES_SECRET_ACCESS_KEY')
 AWS_SES_REGION_NAME=env.get_value('AWS_SES_REGION_NAME')
 AWS_SES_REGION_ENDPOINT=env.get_value('AWS_SES_REGION_ENDPOINT')
+
+AWS_S3_CUSTOM_DOMAIN=env.get_value('AWS_S3_CUSTOM_DOMAIN')
+AWS_S3_BUCKET_NAME=env.get_value('AWS_S3_BUCKET_NAME')
+AWS_S3_PROFILE_IMAGE_UPLOAD_PATH=env.get_value('AWS_S3_PROFILE_IMAGE_UPLOAD_PATH')
 
 # setting default email backend service
 EMAIL_BACKEND=env.get_value('EMAIL_BACKEND')
