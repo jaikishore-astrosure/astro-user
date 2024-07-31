@@ -11,8 +11,6 @@ RUN pip install --upgrade cython
 
 RUN pip install --upgrade pip
 
-RUN export DJANGO_SETTINGS_MODULE='astro_user_service.settings.uat'
-
 COPY requirements.txt .
 
 RUN pip install -r requirements.txt
@@ -20,6 +18,8 @@ RUN pip install -r requirements.txt
 COPY . .
 
 #RUN chmod +x run_server.sh
+
+RUN export DJANGO_SETTINGS_MODULE='astro_user_service.settings.uat'
 
 EXPOSE 8000
 
