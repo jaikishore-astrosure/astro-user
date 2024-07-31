@@ -27,7 +27,7 @@ resources:
     cpu: "750m"
 alb:
   group: k8s-astrokure-alb
-domain: uat-api-astrokure
+domain: uat-api
 livenessProbe:
   initialDelaySeconds: 30
   periodSeconds: 10
