@@ -32,7 +32,8 @@ ALLOWED_CIDR_NETS = ['172.28.0.0/16']
 if DEBUG:
     ALLOWED_HOSTS += ['127.0.0.1']
 
-STAGE_SETUP = env.get_value("SETUP_ENV")
+STAGE_SETUP = env.get_value("STAGE_SETUP")
+STAGE_SERVICE = env.get_value("STAGE_SERVICE")
 DISABLE_ALL_CUSTOM_LOGGING = env.get_value('DISABLE_ALL_CUSTOM_LOGGING')
 
 if not DISABLE_ALL_CUSTOM_LOGGING:
@@ -226,11 +227,11 @@ if not DISABLE_ALL_CUSTOM_LOGGING:
             'fluentd': {
                 'level': 'DEBUG',
                 'class': 'fluent.handler.FluentHandler',
-                'tag': f'kuremeds.b2x.{STAGE_SETUP}.server',
+                'tag': f'astrokure.{STAGE_SETUP}.{STAGE_SERVICE}.server',
                 
-                # 'host': 'localhost',
+                'host': 'localhost',
                 # 'host': 'fluentd.efk-stack.svc.cluster.local',
-                'host': 'fluentd.logging.svc.cluster.local',
+                # 'host': 'fluentd.logging.svc.cluster.local',
 
                 'port': 24224,  # Match the port used in Fluentd configuration
                 'formatter': 'json_fluent_compatible',
