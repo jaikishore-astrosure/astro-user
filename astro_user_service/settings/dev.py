@@ -104,3 +104,6 @@ MAXMIND_HOST=env.get_value('GEOIP2_MAXMIND_HOST')
 ASTRO_BASE_URL = env.get_value('ASTRO_BASE_URL')
 ASTRO_API_KEY = env.get_value('ASTRO_API_KEY')
 ASTRO_USER_ID = env.get_value('ASTRO_USER_ID')
+
+GEOLOCATION_MAP_API_KEY = env.get_value('GEOLOCATION_MAP_API_KEY')
+                                    

@@ -53,6 +53,7 @@ class MongoDBCollections:
     
     BLACKLISTED_TOKENS_COLLECTION = 'blacklisted_tokens'
     WHITELISTED_TOKENS_COLLECTION = 'whitelisted_tokens'
+    AGREE_TERMS_AND_CONDITIONS_COLLECTION = 'agree_terms_and_conditions'
     
     CONFIGURATIONS_COLLECTION = 'configurations'
     VAULT_TOKEN_EXPIRY_ID = "vault_token_expiry"

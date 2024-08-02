@@ -90,6 +90,22 @@ class ValidationHelper:
         return True
 
     @staticmethod
+    def validate_pincode(pincode):
+        """
+        Validator function to validate Indian pincode format (6 digits).
+        
+        Args:
+        - value (str): Pincode to validate
+        
+        Raises:
+        - ValidationError: If pincode format is invalid
+        """
+        pincode_regex = r'^[1-9][0-9]{5}$'
+        if not re.match(pincode_regex, str(pincode)):
+            return False # raise ValidationError('Invalid pincode format. Must be 6 digits.')
+        return True
+
+    @staticmethod
     def validate_mobile_number(mobile_number):
         """
         Validate the mobile number.
