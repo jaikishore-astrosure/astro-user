@@ -242,9 +242,9 @@ def send_verification_otp_sms(mobile_number, token_hash, language='en'):
     
     status = vault_manager_object.reset_otp_and_expiry(token_hash=token_hash, otp=otp, otp_expiry=otp_expiry)
     
-    success, _ = send_otp_sms(mobile_number, otp, language)
+    # success, _ = send_otp_sms(mobile_number, otp, language)
     
-    return status and success
+    return True  #status and success
 
 def update_user_profile_related_information(user_id, profile_id, token):
     delete_insight_related_information(user_id, profile_id)

@@ -1796,7 +1796,7 @@ class MobileUpdateView(APIView):
         if not user_mobile_number:
             return ApiResponse.error(response=response, data={"error": "Mobile number is required"}, message="Mobile number is required")
         
-        if not ValidationHelper.validate_mobile_number(email=user_mobile_number):
+        if not ValidationHelper.validate_mobile_number(mobile_number=user_mobile_number):
             return ApiResponse.error(response=response, data={"error": f"Invalid mobile number: {user_mobile_number}"}, message="Invalid mobile number.")
         
         token = extract_token(request=request)
@@ -1950,16 +1950,25 @@ class VerifyMobileOTPView(APIView):
                 return ApiResponse.not_found(response=response, data={"error": "Mobile Number update failed", "message": f"User profile not found for id : {profile_id}"}, message="Mobile Number update failed")
 
             projection = {
-                'created_at': 0,
-                'updated_at': 0,
-                'current_location': 0,
-                'ip_address': 0
+                "username": 1,
+                "first_name": 1,
+                "last_name":1,
+                "full_name": 1,
+                "gender": 1,
+                "date_of_birth": 1,
+                "birth_time": 1,
+                "place_of_birth": 1,
+                "mobile_number": 1,
+                "email": 1,
+                "default_language": 1,
+                "default_astrology": 1,
+                "is_primary_profile": 1,
+                "profile_image_url": 1
             }
             profile = fetch_user_profile(query=query, projection=projection)
             
             if profile:
                 profile['profile_id'] = str(profile.pop('_id'))
-                profile['user_id'] = str(profile.pop('user_id'))
                 
             message = language_config.get('mobile_number_updated_successfully_message')
             
