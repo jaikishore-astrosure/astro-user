@@ -230,9 +230,9 @@ if not DISABLE_ALL_CUSTOM_LOGGING:
                 'class': 'fluent.handler.FluentHandler',
                 'tag': f'astrokure.{STAGE_SETUP}.{STAGE_SERVICE}.server',
                 
-                'host': 'localhost',
+                # 'host': 'localhost',
                 # 'host': 'fluentd.efk-stack.svc.cluster.local',
-                # 'host': 'fluentd.logging.svc.cluster.local',
+                'host': 'fluentd.logging.svc.cluster.local',
 
                 'port': 24224,  # Match the port used in Fluentd configuration
                 'formatter': 'json_fluent_compatible',
