@@ -29,3 +29,7 @@ python-memcached==1.62
 geoip2==4.8.0
 
 django-allow-cidr==0.7.1
+
+# For outgoing logging
+JSON-log-formatter==0.5.1
+fluent-logger==0.11.0
