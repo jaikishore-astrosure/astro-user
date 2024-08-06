@@ -228,7 +228,7 @@ if not DISABLE_ALL_CUSTOM_LOGGING:
             'fluentd': {
                 'level': 'DEBUG',
                 'class': 'fluent.handler.FluentHandler',
-                'tag': f'astrokure.{STAGE_SETUP}.{STAGE_SERVICE}.server',
+                'tag': f'django.astrokure.{STAGE_SETUP}.{STAGE_SERVICE}.server',
                 
                 # 'host': 'localhost',
                 # 'host': 'fluentd.efk-stack.svc.cluster.local',
