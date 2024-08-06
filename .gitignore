@@ -125,3 +125,4 @@ venv.bak/
 .history
 
 efk_stack/*
+K8S/*
