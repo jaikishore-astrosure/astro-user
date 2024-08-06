@@ -232,6 +232,7 @@ if not DISABLE_ALL_CUSTOM_LOGGING:
                 
                 # 'host': 'localhost',
                 # 'host': 'fluentd.efk-stack.svc.cluster.local',
+                # 'host': 'fluentd.logging.svc.cluster.local',
                 'host': 'fluentd.logging.svc.cluster.local',
 
                 'port': 24224,  # Match the port used in Fluentd configuration
