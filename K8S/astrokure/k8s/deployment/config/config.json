@@ -4,7 +4,7 @@
     "value_file": "values-dev.yaml",
     "namespace": "astrokure-dev",
     "release_name": {
-      "astrokure_user": "astrokure-user-dev"
+      "astrokure_user": "astro-user-dev"
     }
   }
 }
