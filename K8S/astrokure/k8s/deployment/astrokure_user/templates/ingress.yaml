@@ -40,7 +40,7 @@ spec:
         path: /language-admin-portal/
         backend:
           service:
-            name: {{ .Values.service.language }}
+            name: {{ .Values.service.language-admin-portal }}
             port:
               number: {{ .Values.service.externalPort }}
       - pathType: Prefix
