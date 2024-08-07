@@ -34,7 +34,6 @@ class CustomJsonFormatterFluentdLogging(json_log_formatter.JSONFormatter):
         extra['message'] = xdata
 
         extra = self.determine_logging_type(record, extra)
-        print('CustomJsonFormatterFluentdLogging extra: ', extra)
         
         return extra
     
