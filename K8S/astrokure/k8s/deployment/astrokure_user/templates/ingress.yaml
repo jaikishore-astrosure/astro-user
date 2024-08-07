@@ -37,17 +37,10 @@ spec:
             port:
               number: {{ .Values.service.externalPort }}
       - pathType: Prefix
-        path: /language-management/administrator-portal/
+        path: /language-admin-portal/
         backend:
           service:
-            name: {{ .Values.service.language }}
-            port:
-              number: {{ .Values.service.externalPort }}
-      - pathType: Prefix
-        path: /api/v1/compatibility/
-        backend:
-          service:
-            name: {{ .Values.service.compatibility }}
+            name: {{ .Values.service.language-admin-portal }}
             port:
               number: {{ .Values.service.externalPort }}
       - pathType: Prefix
