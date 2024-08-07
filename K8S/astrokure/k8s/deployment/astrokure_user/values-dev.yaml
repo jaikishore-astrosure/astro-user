@@ -16,7 +16,7 @@ service:
   internalPort: 8000
   horoscope: astrokure-horoscope-dev
   language: astrokure-language-dev
-  language-admin-portal: language-admin-portal-dev
+  language-admin-portal: astrokure-language-admin-portal-dev
   llm: astrokure-llm-dev
 resources:
   limits:
