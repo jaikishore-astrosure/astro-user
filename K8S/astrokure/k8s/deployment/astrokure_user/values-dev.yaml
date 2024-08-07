@@ -16,12 +16,12 @@ service:
   internalPort: 8000
   horoscope: astrokure-horoscope-dev
   language: astrokure-language-dev
+  language: language-admin-portal-dev
   llm: astrokure-llm-dev
-  compatibility: astrokure-compatibility-dev
 resources:
   limits:
     memory: "600Mi"
-    #cpu: "300m"
+    cpu: "300m"
   requests:
     memory: "300Mi"
     cpu: "200m"
