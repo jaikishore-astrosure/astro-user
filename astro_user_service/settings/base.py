@@ -26,7 +26,6 @@ import os
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
-print('BASE_DIR: ', BASE_DIR)
 
 # Application definition
 INSTALLED_APPS = [
@@ -206,3 +205,14 @@ SECURE_PROXY_SSL_HEADER = (
 
 # generally frontend domain.
 USER_SESSION_COOKIE_DOMAIN = 'localhost'
+
+# Security settings
+SECURE_HSTS_SECONDS = 31536000
+SECURE_HSTS_INCLUDE_SUBDOMAINS = True
+SECURE_HSTS_PRELOAD = True
+SECURE_SSL_REDIRECT = True
+SESSION_COOKIE_SECURE = True
+CSRF_COOKIE_SECURE = True
+SECURE_BROWSER_XSS_FILTER = True
+SECURE_CONTENT_TYPE_NOSNIFF = True
+X_FRAME_OPTIONS = 'DENY'
