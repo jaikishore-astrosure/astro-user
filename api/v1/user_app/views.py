@@ -13,7 +13,7 @@ from api.v1.user_app.utils import (prepare_jwt_data_handler, create_jwt_token,
                                extract_token, extract_jwt_payload,
                                dict_to_base64, base64_to_dict,
                                authenticate, send_otp_over_mail, send_otp_over_sms, 
-                               send_welcome_mail, send_verification_otp_mail, update_user_profile_related_information)
+                               send_welcome_mail, send_verification_otp_mail, send_verification_otp_sms, update_user_profile_related_information)
 
 from api.v1.user_app.horoscope_utils import (get_advanced_panchang, get_basic_panchang)
 
@@ -21,10 +21,21 @@ from common.utils.mongo_utils import (save_or_get_user_device_token,
                                      check_user_exists, create_user, update_user, 
                                      create_user_profile, fetch_user_profile)
 
-from common.services import (VaultServiceManager, MongoDBServiceManager, 
-                             SocialLoginServiceManager, GeoIPServiceManager, S3ServiceManager)
+from common.services import (
+    VaultServiceManager, 
+    MongoDBServiceManager, 
+    SocialLoginServiceManager, 
+    GeoIPServiceManager, 
+    S3ServiceManager,
+    GeolocationServiceManager
+)
 
-from common import (CustomTokenAuthentication, OneFactorAuthentication, UserPermission, ValidationHelper)
+from common import (
+    CustomTokenAuthentication, 
+    OneFactorAuthentication, 
+    UserPermission, 
+    ValidationHelper
+)
 
 from rest_framework.permissions import AllowAny
 
@@ -1048,7 +1059,7 @@ class LogoutView(APIView):
             return ApiResponse.success(response=response, data=response_data)
         
         except Exception as e:
-            return ApiResponse.internal_server_error(response=response, data={'error': 'Something went wrong.', 'exception': str(e)} )
+            return ApiResponse.internal_server_error(response=response, data={'error': 'An exception occured.', 'exception': str(e)} )
         finally:
             if mongodb_service_manager_object:
                 mongodb_service_manager_object.disconnect()
@@ -1737,7 +1748,234 @@ class VerifyEmailOTPView(APIView):
             return ApiResponse.success(response=response, data=profile, message=message)
         else:
             return ApiResponse.error(response=response, data={'error': 'Invalid OTP entered.'}, message="Invalid OTP.")
+
+  
+class MobileUpdateView(APIView):
+    """
+    View to handle mobile number update requests for user profiles.
+
+    Attributes:
+        authentication_classes: Specifies the authentication class to be used.
+        permission_classes: Specifies the permission class to be used.
+        serializer_class: Specifies the serializer class for validating input data.
+    """
+    authentication_classes = [CustomTokenAuthentication]
+    permission_classes = [UserPermission]
+    serializer_class = serializers.EmailUpdateSerializer
+    
+    @extend_schema(
+        tags=["Mobile Authentication APIs"],
+        description='Endpoint to initiate the process of updating a user\'s mobile number. Sends a verification OTP to the new mobile number.',
+        summary='Initiate Mobile Number Update',
+        parameters=[serializers.ProfileIdInputSerializer]
+    )
+    def post(self, request, *args, **kwargs):
+        """
+        Handle POST request to initiate email update.
+
+        Args:
+            request: The HTTP request object containing user data.
+            profile_id: The ID of the user profile to be updated.
+
+        Returns:
+            Response object with status and message.
+        """
+        response = Response()
         
+        user_id = request.user.get('id', None)
+        profile_id = request.query_params.get('profile_id', None)
+    
+        if not ValidationHelper.validate_object_id(object_id=user_id):
+            return ApiResponse.auth_failed(response, data={"error": "You do not have to permission to perform this action"})
+        
+        if not ValidationHelper.validate_object_id(object_id=profile_id):
+            return ApiResponse.error(response, data={"error": "Invalid profile"}, message="Invalid profile ID")
+
+        user_mobile_number = request.data.get('mobile_number', None)
+        
+        if not user_mobile_number:
+            return ApiResponse.error(response=response, data={"error": "Mobile number is required"}, message="Mobile number is required")
+        
+        if not ValidationHelper.validate_mobile_number(mobile_number=user_mobile_number):
+            return ApiResponse.error(response=response, data={"error": f"Invalid mobile number: {user_mobile_number}"}, message="Invalid mobile number.")
+        
+        token = extract_token(request=request)
+        extracted_payload = extract_jwt_payload(token=token)
+        
+        token_hash = extracted_payload.get('token_key')
+        
+        projection = {"default_language": 1}
+        query = {
+            '_id': ObjectId(profile_id),
+            'user_id': ObjectId(user_id),
+            'is_active': True,
+        }
+        user_profile = fetch_user_profile(query=query, projection=projection)
+        
+        if not user_profile:
+            return ApiResponse.not_found(response=response, data={"error": "User profile not found."}, message="User profile not found")
+        
+        default_language = user_profile.get("default_language")
+        language_config = get_language_config(language=default_language)
+        
+        status = send_verification_otp_sms(mobile_number=user_mobile_number, token_hash=token_hash, language=default_language)
+
+        if not status:
+            return ApiResponse.error(response=response, data={"error": "Failed to send verification email."}, message="Failed to send verification email")
+        
+        input_dict = {'mobile_number': user_mobile_number, 'iat': int(datetime.now().timestamp()), 'expiry': get_expiry_timestamp(expire_in_mins=10)}
+        otp_token = dict_to_base64(input_dict=input_dict)
+        
+        message = language_config.get('verification_sms_sent_successfully_message')
+        
+        return ApiResponse.success(response=response, data={'otp_token': otp_token}, message=message)
+        
+ 
+class VerifyMobileOTPView(APIView):
+    """
+    View to handle the verification of OTP for mobile number updates.
+
+    Attributes:
+        authentication_classes: Specifies the authentication class to be used.
+        permission_classes: Specifies the permission class to be used.
+        serializer_class: Specifies the serializer class for validating input data.
+    """
+    authentication_classes = [CustomTokenAuthentication]
+    permission_classes = [UserPermission]
+    serializer_class = serializers.VerifyEmailOTPSerializer
+
+    @extend_schema(
+        tags=["Mobile Authentication APIs"],
+        description='Endpoint to verify the OTP sent to the user\'s mobile number for updating the mobile.',
+        summary="Verify Mobile Number OTP",
+        parameters=[serializers.ProfileIdInputSerializer]
+    )
+    def post(self, request, *args, **kwargs):
+        """
+        Handle POST request to verify mobile number update OTP.
+
+        Args:
+            request: The HTTP request object containing user data.
+            profile_id: The ID of the user profile to be updated.
+
+        Returns:
+            Response object with status and message.
+        """
+        response = Response()
+        
+        error_msg = 'Invalid OTP'
+        user_input = request.data
+        
+        user_id = request.user.get('id')
+        profile_id = request.query_params.get('profile_id', None)
+        
+        if not ValidationHelper.validate_object_id(object_id=user_id):
+            return ApiResponse.auth_failed(response, data={"error": "You do not have to permission to perform this action"})
+        
+        if not ValidationHelper.validate_object_id(object_id=profile_id):
+            return ApiResponse.error(response, data={"error": "Invalid profile"}, message="Invalid profile ID")
+
+        missing_required_field = ValidationHelper.validate_required_fields(user_input=user_input, required_fields=['otp', 'otp_token'])
+        
+        if missing_required_field:
+            return ApiResponse.error(response, data={'error': 'Please enter required field.', "missing_field": missing_required_field}, message="Missing required field")
+        
+        email_otp = request.data.get('otp', None)
+        otp_token = request.data.get('otp_token', None)
+        
+        if not email_otp or not otp_token:
+            return ApiResponse.error(response, data={"error": error_msg}, message=error_msg)
+        
+        user_data = base64_to_dict(base64_str=otp_token)
+        
+        expiry = user_data.get('expiry', None)
+        iat = user_data.get('iat', None)
+        
+        if not expiry or (int(round(timezone.now().timestamp())) > expiry and (int(round(timezone.now().timestamp())) - iat) > 300):
+            return ApiResponse.error(response, data={"error": "OTP is expired"}, message="OTP is expired")
+
+        mobile_number = user_data.get('mobile_number', None)
+        
+        if not ValidationHelper.validate_mobile_number(mobile_number=mobile_number):
+            return ApiResponse.error(response=response, data={"error": f"Invalid mobile number: {mobile_number}"}, message="Invalid mobile number")
+
+        token = extract_token(request=request)
+        extracted_payload = extract_jwt_payload(token=token)
+        
+        token_hash = extracted_payload.get('token_key')
+        
+        projection = {"default_language": 1}
+        query = {
+            '_id': ObjectId(profile_id),
+            'user_id': ObjectId(user_id),
+            'is_active': True,
+        }
+        user_profile = fetch_user_profile(query=query, projection=projection)
+        
+        if not user_profile:
+            return ApiResponse.not_found(response=response, data={"error": "User profile not found."}, message="User profile not found")
+        
+        default_language = user_profile.get("default_language")
+        language_config = get_language_config(language=default_language)
+        
+        vault_manager_object = VaultServiceManager()
+
+        login_success, success, _, _, _, expiry, _, message, user_blocked, _, _ = vault_manager_object.authenticate_otp(otp=email_otp, token_hash=token_hash)
+        
+        if user_blocked:
+            return ApiResponse.user_blocked(response=response, data={"error": "User is blocked"})
+        
+        if login_success and success:
+            mongodb_service_manager_object = MongoDBServiceManager()
+            user_profiles_collection = MongoDBCollections.USER_PROFILE_COLLECTION
+            profile_result = mongodb_service_manager_object.update_document(
+                collection_name=user_profiles_collection,
+                query=query,
+                update_data={"mobile_number": mobile_number}
+            )
+            
+            query_user = {
+                '_id': ObjectId(user_id),
+                'is_active': True
+            }
+            
+            user_collection = MongoDBCollections.USER_COLLECTION
+            user_result = mongodb_service_manager_object.update_document(
+                collection_name=user_collection,
+                query=query_user,
+                update_data={"mobile_number": mobile_number}
+            )
+
+            if not profile_result or not user_result:
+                return ApiResponse.not_found(response=response, data={"error": "Mobile Number update failed", "message": f"User profile not found for id : {profile_id}"}, message="Mobile Number update failed")
+
+            projection = {
+                "username": 1,
+                "first_name": 1,
+                "last_name":1,
+                "full_name": 1,
+                "gender": 1,
+                "date_of_birth": 1,
+                "birth_time": 1,
+                "place_of_birth": 1,
+                "mobile_number": 1,
+                "email": 1,
+                "default_language": 1,
+                "default_astrology": 1,
+                "is_primary_profile": 1,
+                "profile_image_url": 1
+            }
+            profile = fetch_user_profile(query=query, projection=projection)
+            
+            if profile:
+                profile['profile_id'] = str(profile.pop('_id'))
+                
+            message = language_config.get('mobile_number_updated_successfully_message')
+            
+            return ApiResponse.success(response=response, data=profile, message=message)
+        else:
+            return ApiResponse.error(response=response, data={'error': 'Invalid OTP entered.'}, message="Invalid OTP.")
+
         
 class SearchAPI(APIView):
     
@@ -1852,6 +2090,7 @@ class SearchAPI(APIView):
             get_traceback_str(error)
             return None
 
+
 class ProfileImageUploadView(APIView):
     authentication_classes = [CustomTokenAuthentication]
     permission_classes = [UserPermission]
@@ -1921,4 +2160,60 @@ class ProfileImageUploadView(APIView):
         except Exception as e:
             print('An exception occurred')
             return ApiResponse.internal_server_error(response=response, data={'error': 'An exception occurred', 'exception': str(e)}, message="An exception occurred exception")
+
+
+class SearchGeolocationAPIView(APIView):
+    authentication_classes = [CustomTokenAuthentication]
+    permission_classes = [UserPermission]
+    serializer_class = serializers.ResponseLocationSearchSerializer
     
+    @extend_schema(
+        tags=["Search API"],
+        description="",
+        summary="",
+        request=serializers.LocationSearchSerializer
+    )
+    def post(self, request, *args, **kwargs):
+        try:
+            response = Response()
+            
+            user_id = request.user.get('id')
+
+            if not ValidationHelper.validate_object_id(object_id=user_id):
+                return ApiResponse.auth_failed(response, data={"error": "You do not have to permission to perform this action"})
+            
+            city = request.data.get('city_name')
+            state = request.data.get('state_name')
+            country = request.data.get('country_name')
+            pincode = request.data.get('pincode')
+
+            if not city:
+                return ApiResponse.error(response, data={'error': 'City Name is required.'})
+
+            if not state:
+                return ApiResponse.error(response, data={'error': 'State Name is required.'})
+            
+            if not country:
+                return ApiResponse.error(response, data={'error': 'Country Name is required.'})
+            
+            if not pincode:
+                return ApiResponse.error(response, data={'error': 'Pincode is required.'})
+            
+            # Validate pincode format (optional)
+            if not ValidationHelper.validate_pincode(pincode):
+                return ApiResponse.error(response, data={'error': 'Invalid pincode format. Must be 6 digits.'})
+            
+            # Instantiate the GeolocationService
+            geolocation_service = GeolocationServiceManager()
+            
+            # Call the service method to get geolocation
+            location_data = geolocation_service.get_geolocation(city, state, country, pincode)
+            
+            if not location_data:
+                return ApiResponse.error(response, data={'error': 'Failed to fetch geolocation data'}, message="Failed to fetch geolocation data")
+            
+            return ApiResponse.success(response=response, data=location_data)
+        except Exception as e:
+            print('An exception occurred')
+            get_traceback_str(e)
+            return ApiResponse.internal_server_error(response=response, data={'error': 'An exception occurred', 'exception': str(e)})

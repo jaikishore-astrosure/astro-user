@@ -4,7 +4,7 @@ metadata:
   name: {{ template "astrokure.fullname" . }}
   namespace: {{ .Release.Namespace }}
   annotations:
-    alb.ingress.kubernetes.io/certificate-arn: arn:aws:acm:ap-south-1:381492125880:certificate/d2f0e9ac-2e3f-4469-a81c-f5f08f11aaee
+    alb.ingress.kubernetes.io/certificate-arn: arn:aws:acm:me-central-1:543541489704:certificate/5f4f003c-c7e9-48e2-8340-4547b51775b8
     alb.ingress.kubernetes.io/scheme: internet-facing
     kubernetes.io/ingress.class: alb
     alb.ingress.kubernetes.io/group.name: {{ .Values.alb.group }}
@@ -12,7 +12,7 @@ metadata:
     ingress.bluemix.net/redirect-to-https: "True"
 spec:
   rules:
-  - host: "{{ .Values.domain }}.astrokure.com"
+  - host: "{{ .Values.domain }}.kuremeds.com"
     http:
       paths:
       - pathType: Prefix
@@ -44,7 +44,7 @@ spec:
             port:
               number: {{ .Values.service.externalPort }}
       - pathType: Prefix
-        path: /language-management/administrator-portal/
+        path: /language-admin-portal/
         backend:
           service:
             name: {{ .Values.service.language }}

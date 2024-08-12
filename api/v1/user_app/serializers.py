@@ -166,3 +166,18 @@ class ImageUploadSerializer(ProfileIdInputSerializer):
     image = serializers.CharField(required=True, help_text="Image to be uploaded")
 
 
+class LocationSearchSerializer(serializers.Serializer):
+    city_name = serializers.CharField(required=True,  help_text="The name of the city.")
+    state_name = serializers.CharField(required=True,  help_text="The name of the state.")
+    country_name = serializers.CharField(required=True,  help_text="The name of the country.")
+    pincode = serializers.IntegerField(required=True,  help_text="The pincode of the area/city.")
+
+
+class BodyLocationSearchSerializer(serializers.Serializer):
+    lat = serializers.CharField(read_only=True, help_text="The lat.")
+    lng = serializers.CharField(read_only=True, help_text="The lng.")
+
+
+class ResponseLocationSearchSerializer(CommonResponseSerializer):
+    body = serializers.ListSerializer(child=BodyLocationSearchSerializer(), help_text="A list of city search results, serialized using BodyCitySearchSerializer.")
+

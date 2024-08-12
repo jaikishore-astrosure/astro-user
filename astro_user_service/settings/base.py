@@ -9,21 +9,23 @@ https://docs.djangoproject.com/en/5.0/topics/settings/
 For the full list of settings and their values, see
 https://docs.djangoproject.com/en/5.0/ref/settings/
 """
+from pathlib import Path
+import os
 
 # BASE (MAIN) SETTINGS FILE
-from config.logging.logging_config import *
-import hvac
-import environ
+# from config.logging.logging_config import *
+# import hvac
+# import environ
 
-# Initialize environment variables
-env = environ.Env(
-    # set casting, default value
-    DEBUG=(bool, False),
-    BY_PASS_OTP=(bool, False),
-)
+# # Initialize environment variables
+# env = environ.Env(
+#     # set casting, default value
+#     DEBUG=(bool, False),
+#     BY_PASS_OTP=(bool, False),
+# )
 
-# # Build paths inside the project like this: BASE_DIR / 'subdir'.
-# BASE_DIR = Path(__file__).resolve().parent.parent
+# Build paths inside the project like this: BASE_DIR / 'subdir'.
+BASE_DIR = Path(__file__).resolve().parent.parent.parent
 
 # Application definition
 INSTALLED_APPS = [
@@ -65,8 +67,8 @@ MIDDLEWARE = [
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
     
-    # CUSTOM MIDDLEWARES:
-    'common.middleware.LoggingMiddleware',
+    # # CUSTOM MIDDLEWARES:
+    # 'common.middleware.LoggingMiddleware',
 ]
 
 ROOT_URLCONF = 'astro_user_service.urls'
@@ -203,3 +205,14 @@ SECURE_PROXY_SSL_HEADER = (
 
 # generally frontend domain.
 USER_SESSION_COOKIE_DOMAIN = 'localhost'
+
+# Security settings
+SECURE_HSTS_SECONDS = 31536000
+SECURE_HSTS_INCLUDE_SUBDOMAINS = True
+SECURE_HSTS_PRELOAD = True
+SECURE_SSL_REDIRECT = True
+SESSION_COOKIE_SECURE = True
+CSRF_COOKIE_SECURE = True
+SECURE_BROWSER_XSS_FILTER = True
+SECURE_CONTENT_TYPE_NOSNIFF = True
+X_FRAME_OPTIONS = 'DENY'

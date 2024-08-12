@@ -124,3 +124,6 @@ Dockerfile
 !.vscode/launch.json 
 !.vscode/extensions.json 
 .history
+
+efk_stack/*
+K8S/*

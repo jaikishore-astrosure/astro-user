@@ -416,7 +416,7 @@ class VaultServiceManager:
 
             return (token_bucket_path, read_user_secret_result)
         else:
-            return False
+            return None, None
 
     # Read user_id utility function
     def fetch_vault_token_by_user_id(self, user_id, admin=False):
