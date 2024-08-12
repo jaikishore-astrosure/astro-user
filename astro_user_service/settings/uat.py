@@ -1,5 +1,20 @@
 # UAT SETTINGS FILE
 from .base import *
+import environ
+import hvac
+
+# from common.middleware.json_formatter_logger import (CustomJsonFormatterFluentdLogging, CustomJsonFormatterFileLogging)
+
+# from cryptography.hazmat.backends import default_backend
+# from cryptography.hazmat.primitives import serialization
+
+# Initialize environment variables
+env = environ.Env(
+    # set casting, default value
+    DEBUG=(bool, False),
+    BY_PASS_OTP=(bool, False),
+    DISABLE_ALL_CUSTOM_LOGGING=(bool, False),
+)
 
 # Take environment variables from .env file
 environ.Env.read_env(BASE_DIR / '.env/.env.uat')
@@ -17,6 +32,16 @@ ALLOWED_CIDR_NETS = ['192.168.0.0/16']
 if DEBUG:
     ALLOWED_HOSTS += ['127.0.0.1']
 
+STAGE_SETUP = env.get_value("STAGE_SETUP")
+STAGE_SERVICE = env.get_value("STAGE_SERVICE")
+DISABLE_ALL_CUSTOM_LOGGING = env.get_value('DISABLE_ALL_CUSTOM_LOGGING')
+
+if not DISABLE_ALL_CUSTOM_LOGGING:
+    MIDDLEWARE += [
+        # CUSTOM MIDDLEWARES:
+        'common.middleware.LoggingMiddleware',
+    ]
+    
 BACKEND_DOMAIN_URL = env.get_value('BACKEND_DOMAIN_URL')
 LANGUAGE_DOMAIN_URL = env.get_value('LANGUAGE_DOMAIN_URL')
 LANGUAGE_TRANSLATION_ENDPOINT_URL = env.get_value('LANGUAGE_TRANSLATION_ENDPOINT_URL')
@@ -53,6 +78,12 @@ VAULT_ADMIN_USER_CRED_BUCKET = env.get_value("VAULT_ADMIN_USER_CRED_BUCKET")
 
 MONGODB = env.get_value("MONGODB")
 MONGODB_PRIMARY_DB_NAME = env.get_value("MONGODB_PRIMARY_DB_NAME")
+MIN_POOL_SIZE = 10
+MAX_POOL_SIZE = 200
+RETRY_WRITES = True
+RETRY_READS = True
+WAIT_QUEUE_TIMEOUT_MILLISECONDS = 1000 * 60 * 1
+MAX_IDLE_TIME_MILLISECONDS = 1000 * 60 * 5
 
 BY_PASS_OTP = env.get_value('BY_PASS_OTP', default=False)
 BY_PASS_OTP_FOR_USER = env.get_value('BY_PASS_OTP_FOR_USER', None)
@@ -89,3 +120,170 @@ MAXMIND_HOST=env.get_value('GEOIP2_MAXMIND_HOST')
 ASTRO_BASE_URL = env.get_value('ASTRO_BASE_URL')
 ASTRO_API_KEY = env.get_value('ASTRO_API_KEY')
 ASTRO_USER_ID = env.get_value('ASTRO_USER_ID')
+
+GEOLOCATION_MAP_API_KEY = env.get_value('GEOLOCATION_MAP_API_KEY')
+
+
+# ======================
+# LOGGING CONFIGURATION
+# ======================
+from common.middleware import (CustomJsonFormatterFluentdLogging, CustomJsonFormatterFileLogging)
+
+
+LOGS_FILE_PATH = "logs"
+
+LOG_FILE_DIR = os.path.join(*[BASE_DIR, LOGS_FILE_PATH])
+
+if not os.path.exists(LOG_FILE_DIR):
+    os.mkdir(path=os.path.join(*[BASE_DIR, LOGS_FILE_PATH]))
+
+LOGGING_FILE_HANDLER = 'logging.FileHandler'
+ROTATING_LOG_FILE_HANDLER = 'logging.handlers.RotatingFileHandler'
+
+if not DISABLE_ALL_CUSTOM_LOGGING:
+    LOGGING = {
+        'version': 1,
+        'disable_existing_loggers': True,
+        'formatters': {
+            'verbose': {
+                'format': '{levelname} {asctime} {module} {process:d} {thread:d} {message}',
+                'style': '{',
+            },
+            'simple': {
+                'format': '{levelname} {message}',
+                'style': '{',
+            },
+            'json_fluent_compatible': {
+                '()': CustomJsonFormatterFluentdLogging,
+            },
+            'json_file_compatible': {
+                '()': CustomJsonFormatterFileLogging,
+            },
+        },
+        ''
+        'handlers': {
+            'file_debug': {
+                'level': 'DEBUG',
+                'class': ROTATING_LOG_FILE_HANDLER,
+                'maxBytes': 1024 * 1024 * 5,  # 5 MB
+                'backupCount': 10,  # Number of backup log files to keep
+                'filename': os.path.join(*[BASE_DIR, "logs", 'debug.log']),  # Debug log file
+                'formatter': 'verbose',
+            },
+            'file_info': {
+                'level': 'INFO',
+                'class': ROTATING_LOG_FILE_HANDLER,
+                'maxBytes': 1024 * 1024 * 5,  # 5 MB
+                'backupCount': 10,  # Number of backup log files to keep
+                'filename': os.path.join(*[BASE_DIR, "logs", 'info.log']),   # Info log file
+                'formatter': 'verbose',
+            },
+            'file_warning': {
+                'level': 'WARNING',
+                'class': ROTATING_LOG_FILE_HANDLER,
+                'maxBytes': 1024 * 1024 * 5,  # 5 MB
+                'backupCount': 10,  # Number of backup log files to keep
+                'filename': os.path.join(*[BASE_DIR, "logs", 'warning.log']),  # Warning log file
+                'formatter': 'verbose',
+            },
+            'file_error': {
+                'level': 'ERROR',
+                'class': ROTATING_LOG_FILE_HANDLER,
+                'maxBytes': 1024 * 1024 * 5,  # 5 MB
+                'backupCount': 10,  # Number of backup log files to keep
+                'filename': os.path.join(*[BASE_DIR, "logs", 'error.log']),  # Error log file
+                'formatter': 'verbose',
+            },
+            'file_plain_logs': {
+                'level': 'DEBUG',
+                'class': ROTATING_LOG_FILE_HANDLER,
+                'filename': os.path.join(*[BASE_DIR, "logs", 'stream-logging.log']),  # Error log file
+                'formatter': 'verbose',
+                'maxBytes': 1024 * 1024 * 5,  # 5 MB
+                'backupCount': 10,  # Number of backup log files to keep
+            },
+            'file_json_logs': {
+                'level': 'DEBUG',
+                'class': ROTATING_LOG_FILE_HANDLER,
+                'filename': os.path.join(*[BASE_DIR, "logs", 'json-logging.log']),  # Error log file
+                'formatter': 'json_file_compatible',
+                'maxBytes': 1024 * 1024 * 5,  # 5 MB
+                'backupCount': 10,  # Number of backup log files to keep
+            },
+            'console': {
+                'level': 'DEBUG',  # Log all levels (DEBUG, INFO, WARNING, ERROR, CRITICAL) to the console
+                'class': 'logging.StreamHandler',
+                'formatter': 'simple',  # Use the 'simple' formatter for this handler
+            },
+            'fluentd': {
+                'level': 'DEBUG',
+                'class': 'fluent.handler.FluentHandler',
+                'tag': f'django.astrokure.{STAGE_SETUP}.{STAGE_SERVICE}.server',
+                
+                # 'host': 'localhost',
+                # 'host': 'fluentd.efk-stack.svc.cluster.local',
+                # 'host': 'fluentd.logging.svc.cluster.local',
+                'host': 'fluentd.logging.svc.cluster.local',
+
+                'port': 24224,  # Match the port used in Fluentd configuration
+                'formatter': 'json_fluent_compatible',
+            },
+        },
+        'loggers': {
+            # 'user': {
+            #     'handlers': ['file_debug', 'file_info', 'file_warning', 'file_error', 'console'],  # Log to both the file and console
+            #     'level': 'DEBUG',
+            #     'propagate': True,
+            # },
+            # 'product': {
+            #     'handlers': ['file_debug', 'file_info', 'file_warning', 'file_error', 'console'],  # Log to both the file and console
+            #     'level': 'DEBUG',
+            #     'propagate': True,
+            # },
+            # 'api': {
+            #     'handlers': ['file_debug', 'file_info', 'file_warning', 'file_error', 'console'],  # Log to both the file and console
+            #     'level': 'DEBUG',
+            #     'propagate': True,
+            # },
+            # 'audit': {
+            #     'handlers': ['file_debug', 'file_info', 'file_warning', 'file_error', 'console'],  # Log to both the file and console
+            #     'level': 'DEBUG',
+            #     'propagate': True,
+            # },
+            # 'location': {
+            #     'handlers': ['file_debug', 'file_info', 'file_warning', 'file_error', 'console'],  # Log to both the file and console
+            #     'level': 'DEBUG',
+            #     'propagate': True,
+            # },
+            # 'kuremeds.custom_middlewares': {
+            #     'handlers': ['file_logs'],  # Log to both the file and console
+            #     'level': 'DEBUG',
+            #     'propagate': True,
+            # },
+            # 'kuremeds.authentication': {
+            #     'handlers': ['file_logs'],  # Log to both the file and console
+            #     'level': 'DEBUG',
+            #     'propagate': True,
+            # },
+
+            #? All files logging enabled both at console and files.
+
+            '': {
+                'handlers': ['file_debug', 'file_info', 'file_warning', 'file_error', 'file_plain_logs', 'console'],
+                'level': 'DEBUG',
+                'propagate': True,
+            },
+            'custom_middleware': {
+                'handlers': ['file_json_logs', 'fluentd'], # 'fluentd', 'console'],
+                'level': 'DEBUG',
+                'propagate': True,
+            },
+            'frontend_logging_middleware': {
+                'handlers': ['file_json_logs', 'fluentd'], # 'fluentd', 'console'],
+                'level': 'DEBUG',
+                'propagate': True,
+            },
+        },
+    }
+    
+              
