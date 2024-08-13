@@ -69,6 +69,7 @@ class MongoDBCollections:
     
     HOROSCOPE_CHART_COLLECTION = "horoscope_chart"
     HOROSCOPE_NAKSHATRA_PREDICTION_COLLECTION = "horoscope_nakshatra_prediction"
+    HOROSCOPE_SUB_TOPICAL_PREDICTION_COLLECTION = "horoscope_sub_topical_prediction"
     
     PLANETARY_POSITIONS_BIRTH_COLLECTION = "planetary_positions_birth"
     PLANETARY_POSITIONS_CURRENT_COLLECTION = "planetary_positions_current"

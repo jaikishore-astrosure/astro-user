@@ -284,13 +284,38 @@ def delete_insight_related_information(user_id, profile_id):
         deleted_documents = mongodb_service_manager_object.delete_document(collection_name=horoscope_nakshatra_prediction_collection, query=query)
         print('deleted_documents: ', deleted_documents)
     
+    # Connect to the DynamoDB client
+    horoscope_sub_topical_prediction_collection = MongoDBCollections.HOROSCOPE_SUB_TOPICAL_PREDICTION_COLLECTION
+    
+    for key in insight_keys:
+        query = {
+            '_id': key,
+            'user_id': ObjectId(user_id)
+        }
+        
+        deleted_documents = mongodb_service_manager_object.delete_document(collection_name=horoscope_sub_topical_prediction_collection, query=query)
+        print('deleted_documents: ', deleted_documents)
+    
 
 def update_insight_related_information(user_id, profile_id, token):
     BACKEND_DOMAIN_URL = settings.BACKEND_DOMAIN_URL
     
     for insight_for in ['today', 'previous', 'next']:
         
-        api_url = f"{BACKEND_DOMAIN_URL}/api/v1/horoscope/home/insight/?insight_for={insight_for}&profile_id={profile_id}&X_user_id={user_id}"
+        api_url = f"{BACKEND_DOMAIN_URL}/api/v1/horoscope/insights/predictions/?insight_for={insight_for}&profile_id={profile_id}&X_user_id={user_id}"
+
+        print('api_url: ', api_url)
+        
+        headers = {
+            'Authorization': f'Token {token}'
+        }
+        
+        response = requests.get(url=api_url, headers=headers)
+        print('response: ', response)
+    
+    for insight_for in ['today', 'previous', 'next']:
+        
+        api_url = f"{BACKEND_DOMAIN_URL}/api/v1/horoscope/insights/sub-topical-predictions/?insight_for={insight_for}&profile_id={profile_id}&X_user_id={user_id}"
 
         print('api_url: ', api_url)
         
