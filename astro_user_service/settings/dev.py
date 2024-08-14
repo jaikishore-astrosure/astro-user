@@ -3,8 +3,6 @@ from .base import *
 import environ
 import hvac
 
-# from common.middleware.json_formatter_logger import (CustomJsonFormatterFluentdLogging, CustomJsonFormatterFileLogging)
-
 # from cryptography.hazmat.backends import default_backend
 # from cryptography.hazmat.primitives import serialization
 
