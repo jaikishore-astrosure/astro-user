@@ -13,7 +13,7 @@ class Command(BaseCommand):
         try:
             
             if get_language_config() and get_languages():
-                print("ERROR : Successfully called command")
+                print("INFO : Successfully called command")
             else:
                 error_service_not_available = "Error: Something went wrong. while calling language service. May service not be available"
                 print(error_service_not_available)
