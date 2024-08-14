@@ -126,3 +126,5 @@ venv.bak/
 
 efk_stack/*
 K8S/*
+efk_stack/*.*
+K8S/*.*
