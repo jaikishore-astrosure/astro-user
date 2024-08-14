@@ -121,7 +121,7 @@ def get_language_config(language=None):
         language_config = cache_service_manager.get_cache(key=cache_key)
         
         if not language_config:
-            logging.info("Fetching language config.")
+            print("INFO : Fetching language config.")
             language_api = "{api_url}?language={language_code}".format(api_url=settings.LANGUAGE_TRANSLATION_ENDPOINT_URL, language_code=language)
             
             language_api_client = LanguageApiClient()
@@ -131,13 +131,13 @@ def get_language_config(language=None):
                 language_config = response.get('body', {})
                 cache_service_manager.set_cache(key=cache_key, value=language_config)
             else:
-                logging.error(f"Failed to fetch language config: {response}")
+                print(f"ERROR : Failed to fetch language config: {response}")
                 return {}
                 
         return language_config
     
     except Exception as e:
-        logging.error(f"Error retrieving language config for language '{language}': {str(e)}")
+        print(f"ERROR : Error retrieving language config for language '{language}': {str(e)}")
         return {}
 
 
@@ -150,7 +150,7 @@ def get_languages():
         language_list = cache_service_manager.get_cache(key=language_list_cache_key)
         
         if not language_list:
-            logging.info("Fetching language config.")
+            print("INFO : Fetching language list.")
             language_api = settings.LANGUAGE_LIST_ENDPOINT_URL
             
             language_api_client = LanguageApiClient()
@@ -160,13 +160,13 @@ def get_languages():
                 language_list = response.get('body', {})
                 cache_service_manager.set_cache(key=language_list_cache_key, value=language_list)
             else:
-                logging.error(f"Failed to fetch language : {response}")
+                print(f"ERROR : Failed to fetch language list : {response}")
                 return {}
                 
         return language_list
     
     except Exception as e:
-        logging.error(f"Error retrieving language list : {str(e)}")
+        print(f"ERROR : Error retrieving language list : {str(e)}")
         return {}
    
     
