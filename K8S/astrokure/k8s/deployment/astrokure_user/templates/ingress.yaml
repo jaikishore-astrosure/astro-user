@@ -12,7 +12,7 @@ metadata:
     ingress.bluemix.net/redirect-to-https: "True"
 spec:
   rules:
-  - host: "{{ .Values.domain }}.kuremeds.com"
+  - host: "{{ .Values.domain }}.astrokure.com"
     http:
       paths:
       - pathType: Prefix
