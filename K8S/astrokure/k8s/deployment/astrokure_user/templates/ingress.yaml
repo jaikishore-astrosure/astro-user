@@ -72,4 +72,32 @@ spec:
           service:
             name: block-paths
             port:
-              number: {{ .Values.service.externalPort }}    
+              number: {{ .Values.service.externalPort }}
+      - pathType: Exact
+        path: /api/v1/llm-summary/swagger/
+        backend:
+          service:
+            name: block-paths
+            port:
+              number: {{ .Values.service.externalPort }}
+      - pathType: Exact
+        path: /api/v1/horoscope/swagger/
+        backend:
+          service:
+            name: block-paths
+            port:
+              number: {{ .Values.service.externalPort }}
+      - pathType: Exact
+        path: /api/v1/compatibility/swagger/
+        backend:
+          service:
+            name: block-paths
+            port:
+              number: {{ .Values.service.externalPort }}
+      - pathType: Exact
+        path: /api/v1/language/swagger/
+        backend:
+          service:
+            name: block-paths
+            port:
+              number: {{ .Values.service.externalPort }}
