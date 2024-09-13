@@ -68,8 +68,8 @@ spec:
               number: {{ .Values.service.externalPort }}
       - pathType: Exact
         path: /api/v1/user/swagger/
-            backend:
-              service:
-                name: block-paths
-                port:
-                  number: use-annotation    
+        backend:
+          service:
+            name: block-paths
+            port:
+              number: use-annotation    
