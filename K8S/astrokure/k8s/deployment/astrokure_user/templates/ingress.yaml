@@ -10,48 +10,15 @@ metadata:
     alb.ingress.kubernetes.io/group.name: {{ .Values.alb.group }}
     ingress.bluemix.net/client-max-body-size: "size=10m"
     ingress.bluemix.net/redirect-to-https: "True"
+    nginx.ingress.kubernetes.io/server-snippet: |
+      location ~* /(api/v1/horoscope/swagger|api/v1/llm-summary/swagger|api/v1/compatibility/swagger|api/v1/user/swagger|api/v1/language/swagger)/ {
+        return 403;
+      }
 spec:
   rules:
   - host: "{{ .Values.domain }}.kuremeds.com"
     http:
       paths:
-      # Blocked paths for swagger
-      - pathType: Exact
-        path: /api/v1/horoscope/swagger
-        backend:
-          service:
-            name: default-backend
-            port:
-              number: 80
-      - pathType: Exact
-        path: /api/v1/llm-summary/swagger
-        backend:
-          service:
-            name: default-backend
-            port:
-              number: 80
-      - pathType: Exact
-        path: /api/v1/compatibility/swagger
-        backend:
-          service:
-            name: default-backend
-            port:
-              number: 80
-      - pathType: Exact
-        path: /api/v1/user/swagger
-        backend:
-          service:
-            name: default-backend
-            port:
-              number: 80
-      - pathType: Exact
-        path: /api/v1/language/swagger/
-        backend:
-          service:
-            name: default-backend
-            port:
-              number: 80
-      # exisiting
       - pathType: Prefix
         path: /
         backend:
