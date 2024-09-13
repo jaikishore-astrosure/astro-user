@@ -10,8 +10,8 @@ metadata:
     alb.ingress.kubernetes.io/group.name: {{ .Values.alb.group }}
     ingress.bluemix.net/client-max-body-size: "size=10m"
     ingress.bluemix.net/redirect-to-https: "True"
-    nginx.ingress.kubernetes.io/server-snippet: |
-      location ~* /(api/v1/horoscope/swagger|api/v1/llm-summary/swagger|api/v1/compatibility/swagger|api/v1/user/swagger|api/v1/language/swagger)/ {
+    nginx.ingress.kubernetes.io/configuration-snippet: |
+      if ($request_uri ~* "^/api/v1/(horoscope|llm-summary|compatibility|user|language)/swagger") {
         return 403;
       }
 spec:
@@ -19,6 +19,7 @@ spec:
   - host: "{{ .Values.domain }}.kuremeds.com"
     http:
       paths:
+      # Your existing paths (unchanged)
       - pathType: Prefix
         path: /
         backend:
