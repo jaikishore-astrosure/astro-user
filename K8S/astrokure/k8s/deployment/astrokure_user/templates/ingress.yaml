@@ -72,4 +72,4 @@ spec:
           service:
             name: block-paths
             port:
-              number: use-annotation    
+              number: {{ .Values.service.externalPort }}    
