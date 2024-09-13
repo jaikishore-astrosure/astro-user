@@ -10,16 +10,20 @@ metadata:
     alb.ingress.kubernetes.io/group.name: {{ .Values.alb.group }}
     ingress.bluemix.net/client-max-body-size: "size=10m"
     ingress.bluemix.net/redirect-to-https: "True"
-    nginx.ingress.kubernetes.io/configuration-snippet: |
-      if ($request_uri ~* "^/api/v1/(horoscope|llm-summary|compatibility|user|language)/swagger") {
-        return 403;
+    alb.ingress.kubernetes.io/actions.block-paths: |
+      {
+        "Type": "fixed-response",
+        "FixedResponseConfig": {
+          "ContentType": "text/plain",
+          "StatusCode": "403",
+          "MessageBody": "Access Forbidden"
+        }
       }
 spec:
   rules:
   - host: "{{ .Values.domain }}.kuremeds.com"
     http:
       paths:
-      # Your existing paths (unchanged)
       - pathType: Prefix
         path: /
         backend:
@@ -62,3 +66,10 @@ spec:
             name: {{ .Values.service.compatibility }}
             port:
               number: {{ .Values.service.externalPort }}
+      - pathType: Exact
+        path: /api/v1/user/swagger/
+            backend:
+              service:
+                name: block-paths
+                port:
+                  number: use-annotation    
