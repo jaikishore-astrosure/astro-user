@@ -1808,7 +1808,7 @@ class MobileUpdateView(APIView):
         
         token_hash = extracted_payload.get('token_key')
         
-        projection = {"default_language": 1}
+        projection = {"default_language": 1, "mobile_number": 1}
         query = {
             '_id': ObjectId(profile_id),
             'user_id': ObjectId(user_id),
@@ -1819,6 +1819,9 @@ class MobileUpdateView(APIView):
         
         if not user_profile:
             return ApiResponse.not_found(response=response, data={"error": "User profile not found."}, message="User profile not found")
+        
+        if "mobile_number" in user_profile and user_mobile_number == user_profile.get("mobile_number"):
+            return ApiResponse.error(response=response, data={"error": "Mobile number already exists."}, message="Mobile number already exists")
         
         default_language = user_profile.get("default_language")
         language_config = get_language_config(language=default_language)
