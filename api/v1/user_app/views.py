@@ -1108,17 +1108,26 @@ class UserProfileCreateRetrieveUpdateView(APIView):
             "date_of_birth": 1,
             "birth_time": 1,
             "place_of_birth": 1,
+            'country_code': 1,
             "mobile_number": 1,
             "email": 1,
             "default_language": 1,
             "default_astrology": 1,
             "is_primary_profile": 1,
             'profile_image_url': 1,
+            'panchang_preferred_location': 1,
+            'planetary_positions_location': 1
         }
         profile = fetch_user_profile(query=query, projection=projection)
 
         if not profile:
             return ApiResponse.not_found(response=response, data={"error": f"User profile not found."}, message="User profile not found")
+                
+        if 'panchang_preferred_location' not in profile:
+            profile['panchang_preferred_location'] = profile.get('place_of_birth', {})
+        
+        if 'planetary_positions_location' not in profile:
+            profile['planetary_positions_location'] = profile.get('place_of_birth', {})
         
         return ApiResponse.success(response=response, data=profile)
 
@@ -1497,12 +1506,15 @@ class ListUserProfilesView(APIView):
             "date_of_birth": 1,
             "birth_time": 1,
             "place_of_birth": 1,
+            'country_code': 1,
             "mobile_number": 1,
             "email": 1,
             "default_language": 1,
             "default_astrology": 1,
             "is_primary_profile": 1,
-            "profile_image_url": 1
+            "profile_image_url": 1,
+            "panchang_preferred_location": 1,
+            "planetary_positions_location": 1
         }
         query = {
             "user_id": ObjectId(user_id), 
@@ -1518,12 +1530,17 @@ class ListUserProfilesView(APIView):
             order_type='ASC'
         )
         execution_timer(start_time=start_time, message="MongoDBServiceManager list_documents mongodb")
-
-        pretty_print(user_profiles)
         
         start_time = time.time()
         for profile in user_profiles:
             profile['profile_id'] = str(profile.pop('_id'))
+            
+            if 'panchang_preferred_location' not in profile:
+                profile['panchang_preferred_location'] = profile.get('place_of_birth', {})
+            
+            if 'planetary_positions_location' not in profile:
+                profile['planetary_positions_location'] = profile.get('place_of_birth', {})
+            
         
         execution_timer(start_time=start_time, message="ListUserProfilesView For Loop")
         
