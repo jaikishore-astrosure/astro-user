@@ -1585,7 +1585,7 @@ class EmailUpdateView(APIView):
         
         token_hash = extracted_payload.get('token_key')
         
-        projection = {"default_language": 1}
+        projection = {"default_language": 1, "email": 1}
         query = {
             '_id': ObjectId(profile_id),
             'user_id': ObjectId(user_id),
@@ -1595,6 +1595,9 @@ class EmailUpdateView(APIView):
         
         if not user_profile:
             return ApiResponse.not_found(response=response, data={"error": "User profile not found."}, message="User profile not found")
+        
+        if "email" in user_profile and user_email == user_profile.get('email'):
+            return ApiResponse.error(response=response, data={"error": "Email already exists in the system."}, message="Email already exists in the system")
         
         default_language = user_profile.get("default_language")
         language_config = get_language_config(language=default_language)
@@ -1686,16 +1689,20 @@ class VerifyEmailOTPView(APIView):
         
         token_hash = extracted_payload.get('token_key')
         
-        projection = {"default_language": 1}
+        projection = {"default_language": 1, "email": 1}
         query = {
             '_id': ObjectId(profile_id),
             'user_id': ObjectId(user_id),
+            'is_primary_profile': True,
             'is_active': True,
         }
         user_profile = fetch_user_profile(query=query, projection=projection)
-        
+
         if not user_profile:
             return ApiResponse.not_found(response=response, data={"error": "User profile not found."}, message="User profile not found")
+        
+        if "email" in user_profile and email == user_profile.get('email'):
+            return ApiResponse.error(response=response, data={"error": "Email already exists in the system."}, message="Email already exists in the system")
         
         default_language = user_profile.get("default_language")
         language_config = get_language_config(language=default_language)
@@ -1732,17 +1739,36 @@ class VerifyEmailOTPView(APIView):
                 return ApiResponse.not_found(response=response, data={"error": "Email update failed", "message": f"User profile not found for id : {profile_id}"}, message="Email update failed")
 
             projection = {
-                'created_at': 0,
-                'updated_at': 0,
-                'current_location': 0,
-                'ip_address': 0
+                "username": 1,
+                "first_name": 1,
+                "last_name":1,
+                "full_name": 1,
+                "gender": 1,
+                "date_of_birth": 1,
+                "birth_time": 1,
+                "place_of_birth": 1,
+                "country_code": 1,
+                "mobile_number": 1,
+                "email": 1,
+                "default_language": 1,
+                "default_astrology": 1,
+                "is_primary_profile": 1,
+                "profile_image_url": 1,
+                "panchang_preferred_location": 1,
+                "planetary_positions_location": 1
             }
             profile = fetch_user_profile(query=query, projection=projection)
             
             if profile:
                 profile['profile_id'] = str(profile.pop('_id'))
-                profile['user_id'] = str(profile.pop('user_id'))
                 
+                
+            if 'panchang_preferred_location' not in profile:
+                profile['panchang_preferred_location'] = profile.get('place_of_birth', {})
+            
+            if 'planetary_positions_location' not in profile:
+                profile['planetary_positions_location'] = profile.get('place_of_birth', {})
+            
             message = language_config.get('email_updated_successfully_message')
             
             return ApiResponse.success(response=response, data=profile, message=message)
@@ -1913,7 +1939,7 @@ class VerifyMobileOTPView(APIView):
         
         token_hash = extracted_payload.get('token_key')
         
-        projection = {"default_language": 1}
+        projection = {"default_language": 1, "mobile_number": 1}
         query = {
             '_id': ObjectId(profile_id),
             'user_id': ObjectId(user_id),
@@ -1924,6 +1950,9 @@ class VerifyMobileOTPView(APIView):
         
         if not user_profile:
             return ApiResponse.not_found(response=response, data={"error": "User profile not found."}, message="User profile not found")
+        
+        if "mobile_number" in user_profile and mobile_number == user_profile.get("mobile_number"):
+            return ApiResponse.error(response=response, data={"error": "Mobile number already exists."}, message="Mobile number already exists")
         
         default_language = user_profile.get("default_language")
         language_config = get_language_config(language=default_language)
@@ -1953,7 +1982,7 @@ class VerifyMobileOTPView(APIView):
             user_result = mongodb_service_manager_object.update_document(
                 collection_name=user_collection,
                 query=query_user,
-                update_data={"mobile_number": mobile_number}
+                update_data={"country_code": country_code, "mobile_number": mobile_number}
             )
 
             if not profile_result or not user_result:
@@ -1984,10 +2013,10 @@ class VerifyMobileOTPView(APIView):
                 profile['profile_id'] = str(profile.pop('_id'))
             
             if 'panchang_preferred_location' not in profile:
-                profile['panchang_preferred_location'] = profile.get('place_of_birth')
+                profile['panchang_preferred_location'] = profile.get('place_of_birth', {})
             
             if 'planetary_positions_location' not in profile:
-                profile['planetary_positions_location'] = profile.get('place_of_birth')
+                profile['planetary_positions_location'] = profile.get('place_of_birth', {})
             
             message = language_config.get('mobile_number_updated_successfully_message')
             
