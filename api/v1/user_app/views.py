@@ -1761,7 +1761,7 @@ class MobileUpdateView(APIView):
     """
     authentication_classes = [CustomTokenAuthentication]
     permission_classes = [UserPermission]
-    serializer_class = serializers.EmailUpdateSerializer
+    serializer_class = serializers.MobileUpdateSerializer
     
     @extend_schema(
         tags=["Mobile Authentication APIs"],
@@ -1791,7 +1791,11 @@ class MobileUpdateView(APIView):
         if not ValidationHelper.validate_object_id(object_id=profile_id):
             return ApiResponse.error(response, data={"error": "Invalid profile"}, message="Invalid profile ID")
 
+        country_code = request.data.get('country_code', None)
         user_mobile_number = request.data.get('mobile_number', None)
+        
+        if not country_code:
+            return ApiResponse.error(response=response, data={"error": "Country code is required"}, message="Country code is required")
         
         if not user_mobile_number:
             return ApiResponse.error(response=response, data={"error": "Mobile number is required"}, message="Mobile number is required")
@@ -1808,6 +1812,7 @@ class MobileUpdateView(APIView):
         query = {
             '_id': ObjectId(profile_id),
             'user_id': ObjectId(user_id),
+            'is_primary_profile': True,
             'is_active': True,
         }
         user_profile = fetch_user_profile(query=query, projection=projection)
@@ -1823,7 +1828,7 @@ class MobileUpdateView(APIView):
         if not status:
             return ApiResponse.error(response=response, data={"error": "Failed to send verification email."}, message="Failed to send verification email")
         
-        input_dict = {'mobile_number': user_mobile_number, 'iat': int(datetime.now().timestamp()), 'expiry': get_expiry_timestamp(expire_in_mins=10)}
+        input_dict = {'mobile_number': user_mobile_number, 'country_code': country_code, 'iat': int(datetime.now().timestamp()), 'expiry': get_expiry_timestamp(expire_in_mins=10)}
         otp_token = dict_to_base64(input_dict=input_dict)
         
         message = language_config.get('verification_sms_sent_successfully_message')
@@ -1894,6 +1899,7 @@ class VerifyMobileOTPView(APIView):
         if not expiry or (int(round(timezone.now().timestamp())) > expiry and (int(round(timezone.now().timestamp())) - iat) > 300):
             return ApiResponse.error(response, data={"error": "OTP is expired"}, message="OTP is expired")
 
+        country_code = user_data.get('country_code', None)
         mobile_number = user_data.get('mobile_number', None)
         
         if not ValidationHelper.validate_mobile_number(mobile_number=mobile_number):
@@ -1908,6 +1914,7 @@ class VerifyMobileOTPView(APIView):
         query = {
             '_id': ObjectId(profile_id),
             'user_id': ObjectId(user_id),
+            'is_primary_profile': True,
             'is_active': True,
         }
         user_profile = fetch_user_profile(query=query, projection=projection)
@@ -1931,7 +1938,7 @@ class VerifyMobileOTPView(APIView):
             profile_result = mongodb_service_manager_object.update_document(
                 collection_name=user_profiles_collection,
                 query=query,
-                update_data={"mobile_number": mobile_number}
+                update_data={"country_code": country_code, "mobile_number": mobile_number}
             )
             
             query_user = {
@@ -1958,18 +1965,27 @@ class VerifyMobileOTPView(APIView):
                 "date_of_birth": 1,
                 "birth_time": 1,
                 "place_of_birth": 1,
+                "country_code": 1,
                 "mobile_number": 1,
                 "email": 1,
                 "default_language": 1,
                 "default_astrology": 1,
                 "is_primary_profile": 1,
-                "profile_image_url": 1
+                "profile_image_url": 1,
+                "panchang_preferred_location": 1,
+                "planetary_positions_location": 1
             }
             profile = fetch_user_profile(query=query, projection=projection)
             
             if profile:
                 profile['profile_id'] = str(profile.pop('_id'))
-                
+            
+            if 'panchang_preferred_location' not in profile:
+                profile['panchang_preferred_location'] = profile.get('place_of_birth')
+            
+            if 'planetary_positions_location' not in profile:
+                profile['planetary_positions_location'] = profile.get('place_of_birth')
+            
             message = language_config.get('mobile_number_updated_successfully_message')
             
             return ApiResponse.success(response=response, data=profile, message=message)
