@@ -1,4 +1,4 @@
-from pymongo import MongoClient, ASCENDING, DESCENDING, ReturnDocument
+from pymongo import MongoClient, ASCENDING, DESCENDING, ReturnDocument, UpdateOne, UpdateMany
 from gridfs import GridFS
 from django.conf import settings
 from datetime import datetime
@@ -19,7 +19,7 @@ class MongoDBServiceManager:
         collection = self.db[collection_name]
         current_time = timezone.now()
         
-        if insert_many == True and isinstance(document, list):
+        if insert_many and isinstance(document, list):
             for each in document:
                 each['created_at'] = current_time
                 each['updated_at'] = current_time
@@ -35,7 +35,7 @@ class MongoDBServiceManager:
         for each in extra_indexing:
             collection.create_index([(f"{each}", DESCENDING)])
 
-        return result.inserted_id if insert_many == False else "OK"
+        return result.inserted_id if not insert_many else "OK"
 
     def read_document(self, collection_name, query, projection=None):
         collection = self.db[collection_name]
@@ -59,6 +59,23 @@ class MongoDBServiceManager:
         result = collection.delete_one(query)
         return result.deleted_count
     
+    def delete_multiple_documents(self, collection_name, query):
+        """
+        Deletes multiple documents from the specified collection based on the provided query.
+
+        :param collection_name: The name of the collection from which to delete documents
+        :param query: The query to filter the documents to be deleted
+        :return: The number of documents deleted
+        """
+        collection = self.db[collection_name]
+        result = collection.delete_many(query)
+        return result.deleted_count
+    
+    def get_document_count(self, collection_name, filters=dict({})):
+        collection = self.db[collection_name]
+        documents = collection.count_documents(filters)
+        return documents
+
     def list_documents(self, collection_name, filters=dict({}), projection=None, order_by=None, order_type='DESC', skip_count=None, page_size=None, external_count=False, limit=None):
         collection = self.db[collection_name]
         if projection:
@@ -85,23 +102,6 @@ class MongoDBServiceManager:
             return list(documents), total_document_count
         return list(documents)
     
-    def delete_multiple_document(self, collection_name, query):
-        """
-        Deletes multiple documents from the specified collection based on the provided query.
-
-        :param collection_name: The name of the collection from which to delete documents
-        :param query: The query to filter the documents to be deleted
-        :return: The number of documents deleted
-        """
-        collection = self.db[collection_name]
-        result = collection.delete_many(query)
-        return result.deleted_count
-    
-    def get_document_count(self, collection_name, filters=dict({})):
-        collection = self.db[collection_name]
-        documents = collection.count_documents(filters)
-        return documents
-
     def list_documents_with_aggregate(
         self,
         collection_name,
@@ -135,28 +135,29 @@ class MongoDBServiceManager:
         if filters:
             pipeline.append({"$match": filters})
         
-        # pipeline.append({
-        #     "$addFields": {
-        #         "_id": {"$toString": "$_id"},
-        #         "user_id": {"$toString": "$user_id"}
-        #     }
-        # })
-        
         if order_by:
             pipeline.append({"$sort": {order_by: (DESCENDING if order_type == "DESC" else ASCENDING)}})
         documents = collection.aggregate(pipeline)
         return list(documents)
+
+    def bulk_write(self, collection_name, operations):
+        """
+        Perform bulk write operations on a MongoDB collection.
+
+        :param collection_name: The name of the collection to perform operations on.
+        :param operations: List of operations to be performed.
+                            Each operation is a dictionary specifying the type of operation and its details.
+        :return: Result of the bulk write operation.
+        """
+        collection = self.db[collection_name]
+        result = collection.bulk_write(operations)
+        return result
 
     def disconnect(self):
         self.client.close()
 
 
 class GridFSServiceManager:
-    # def __init__(self, host, port, db_name):
-    #     self.client = MongoClient(host, port)
-    #     self.db = self.client[db_name]
-    #     self.fs = GridFS(self.db)
-
     def __init__(self, connection_string=settings.MONGODB, db_name=settings.MONGODB_PRIMARY_DB_NAME):
         self.client = MongoClient(connection_string)
         self.db = self.client[db_name]
@@ -194,4 +195,3 @@ class GridFSServiceManager:
     
     def disconnect(self):
         self.client.close()
-    

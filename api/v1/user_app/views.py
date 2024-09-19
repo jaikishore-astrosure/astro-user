@@ -5,6 +5,7 @@ from rest_framework.views import APIView
 from drf_spectacular.utils import extend_schema
 from rest_framework.response import Response
 import requests
+from pymongo import UpdateOne, UpdateMany
 
 from django.conf import settings
 
@@ -578,7 +579,7 @@ class UserLoginView(APIView):
 
             response_data = {
                 'otp_block_status': user_blocked,
-                'error': language_config.get('otp_block_error_message').format(remaining_hour, remaining_minutes)
+                'error': language_config.get('otp_block_error').format(remaining_hour, remaining_minutes)
             }
             
             response = ApiResponse.user_blocked(response=response, data=response_data, message=language_config.get('user_blocked_message'))
@@ -684,7 +685,7 @@ class ResendOTPView(APIView):
 
             response_data = {
                 'otp_block_status': user_blocked,
-                'error': language_config.get('otp_block_error_message').format(remaining_hour, remaining_minutes)
+                'error': language_config.get('otp_block_error').format(remaining_hour, remaining_minutes)
             }
             
             response = ApiResponse.user_blocked(response=response, data=response_data)
@@ -716,7 +717,7 @@ class VerifyOTPView(APIView):
             }
             
             if message and (not login_success or not success):
-                data["body"]["otp_error_message"] = message
+                data["body"]["otp_error"] = message
                 
             if token:
                 data["body"]["auth_token"] = token
@@ -820,7 +821,7 @@ class VerifyOTPView(APIView):
                     message = language_config.get('otp_failed_four_time_message').format(otp_counter, Constants.OTP_MAX_TRIES)
                 else:  # ATTEMPT 5
                     user_block_status = True
-                    message = language_config.get('otp_block_error_message').format(remaining_hour, remaining_minutes)
+                    message = language_config.get('otp_block_error').format(remaining_hour, remaining_minutes)
             
             elif login_success and success:
                 
@@ -1065,7 +1066,7 @@ class LogoutView(APIView):
                 mongodb_service_manager_object.disconnect()
 
 
-class UserProfileCreateRetrieveUpdateView(APIView):
+class UserProfileCreateRetrieveUpdateDeleteView(APIView):
     authentication_classes = [CustomTokenAuthentication]
     permission_classes = [UserPermission]
     serializer_class = serializers.RequestUpdateUserProfileSerializer
@@ -1086,11 +1087,36 @@ class UserProfileCreateRetrieveUpdateView(APIView):
         user_id = request.user.get('id', None)
         profile_id = request.query_params.get('profile_id', None)
         
+        # Validate input parameters.
         if not ValidationHelper.validate_object_id(object_id=user_id):
-            return ApiResponse.auth_failed(response, data={"error": "You do not have to permission to perform this action"})
-        
+            return ApiResponse.auth_failed(
+                response=response,
+                data={
+                    "error_code": "INVALID_USER_ID",
+                    "error": "You do not have permission to perform this action.",
+                    "user_id": user_id
+                },
+                debug_info={
+                    "exception": "InvalidUserIDException",
+                    "detail": "The provided user ID '{}' is invalid or unauthorized.".format(user_id)
+                },
+                message="Permission denied. Please check your credentials or contact support."
+            )
+            
         if not ValidationHelper.validate_object_id(object_id=profile_id):
-            return ApiResponse.error(response, data={"error": f"Invalid profile ID : {profile_id}"}, message="Invalid profile ID")
+            return ApiResponse.error(
+                response=response,
+                data={
+                    "error_code": "INVALID_PROFILE_ID",
+                    "error": "The profile you are trying to access is unavailable.",
+                    "profile_id": profile_id
+                },
+                debug_info={
+                    "exception": "InvalidProfileIDException",
+                    "detail": "Profile ID '{}' is invalid or does not exist.".format(profile_id)
+                },
+                message="We couldn't find your profile. Please try again or contact support if the issue persists."
+            )
 
         query = {
             "_id": ObjectId(profile_id),
@@ -1113,6 +1139,7 @@ class UserProfileCreateRetrieveUpdateView(APIView):
             "email": 1,
             "default_language": 1,
             "default_astrology": 1,
+            "is_default": 1,
             "is_primary_profile": 1,
             'profile_image_url': 1,
             'panchang_preferred_location': 1,
@@ -1121,8 +1148,15 @@ class UserProfileCreateRetrieveUpdateView(APIView):
         profile = fetch_user_profile(query=query, projection=projection)
 
         if not profile:
-            return ApiResponse.not_found(response=response, data={"error": f"User profile not found."}, message="User profile not found")
-                
+            return ApiResponse.not_found(
+                response=response,
+                data={
+                    "error_code": "PROFILE_NOT_FOUND",
+                    "error": "The user profile you are trying to access does not exist. Please check the profile ID and try again."
+                },
+                message="User profile not found. Please verify the profile ID and try again."
+            )
+     
         if 'panchang_preferred_location' not in profile:
             profile['panchang_preferred_location'] = profile.get('place_of_birth', {})
         
@@ -1150,21 +1184,70 @@ class UserProfileCreateRetrieveUpdateView(APIView):
         
         payload = request.data
 
-        if not ValidationHelper.validate_object_id(object_id=user_id):
-            return ApiResponse.auth_failed(response, data={"error": "You do not have to permission to perform this action"})
-        
-        if not ValidationHelper.validate_object_id(object_id=profile_id):
-            return ApiResponse.error(response, data={"error": f"Invalid profile ID : {profile_id}"}, message="Invalid profile ID")
-        
-        if payload.get('date_of_birth', '') and not ValidationHelper.validate_date_string(date_string=payload.get('date_of_birth', '')):
-            return ApiResponse.error(response, data={"error": "Invalid Date of Birth"}, message="Invalid Date of Birth format")
-        
-        if payload.get('place_of_birth', '') and not payload.get('place_of_birth', None):
-            return ApiResponse.error(response, data={"error": "Invalid place of birth details.", "message": "Please provide valid place of birth details."}, message="Invalid place of birth details.")
-     
+        # Check if payload is empty
         if not payload:
-            return ApiResponse.error(response=response, data={"error": "No data to update."}, message="No data to update.")
-        
+            return ApiResponse.error(
+                response=response,
+                data={
+                    "error_code": "NO_UPDATE_DATA_PROVIDED",
+                    "error": "No data provided for update."
+                },
+                message="No data available for updating the profile. Please provide necessary details."
+            )
+            
+        # Validate input parameters.
+        if not ValidationHelper.validate_object_id(object_id=user_id):
+            return ApiResponse.auth_failed(
+                response=response,
+                data={
+                    "error_code": "INVALID_USER_ID",
+                    "error": "You do not have permission to perform this action.",
+                    "user_id": user_id
+                },
+                debug_info={
+                    "exception": "InvalidUserIDException",
+                    "detail": "The provided user ID '{}' is invalid or unauthorized.".format(user_id)
+                },
+                message="Permission denied. Please check your credentials or contact support."
+            )
+            
+        if not ValidationHelper.validate_object_id(object_id=profile_id):
+            return ApiResponse.error(
+                response=response,
+                data={
+                    "error_code": "INVALID_PROFILE_ID",
+                    "error": "The profile you are trying to access is unavailable.",
+                    "profile_id": profile_id
+                },
+                debug_info={
+                    "exception": "InvalidProfileIDException",
+                    "detail": "Profile ID '{}' is invalid or does not exist.".format(profile_id)
+                },
+                message="We couldn't find your profile. Please try again or contact support if the issue persists."
+            )
+            
+        # Validate Date of Birth format
+        if payload.get('date_of_birth', '') and not ValidationHelper.validate_date_string(date_string=payload.get('date_of_birth', '')):
+            return ApiResponse.error(
+                response=response,
+                data={
+                    "error_code": "INVALID_DATE_OF_BIRTH",
+                    "error": "The Date of Birth format is invalid."
+                },
+                message="Invalid Date of Birth format. Please use the correct format (YYYY-MM-DD)."
+            )
+
+        # Validate Place of Birth
+        if payload.get('place_of_birth', '') and not payload.get('place_of_birth', None):
+            return ApiResponse.error(
+                response=response,
+                data={
+                    "error_code": "INVALID_PLACE_OF_BIRTH",
+                    "error": "Invalid place of birth details."
+                },
+                message="The place of birth details provided are invalid. Please provide valid details."
+            )
+
         mongodb_service_manager_object = MongoDBServiceManager()
         user_profiles_collection = MongoDBCollections.USER_PROFILE_COLLECTION
         
@@ -1258,8 +1341,15 @@ class UserProfileCreateRetrieveUpdateView(APIView):
         )
 
         if not user_profile_result:
-            return ApiResponse.error(response=response, data={"error": "User profile not updated.", "message": "User profile not updated. Please provide valid details for profile update."}, message="User profile not updated.")
-        
+            return ApiResponse.error(
+                response=response,
+                data={
+                    "error_code": "USER_PROFILE_UPDATE_FAILED",
+                    "error": "We were unable to update your profile. Please provide valid details and try again."
+                },
+                message="Profile update failed. Please verify the details and try again."
+            )
+
         # query = {
         #     "_id": ObjectId(profile_id),
         #     "user_id": ObjectId(user_id),
@@ -1284,17 +1374,17 @@ class UserProfileCreateRetrieveUpdateView(APIView):
         # }
         # profile = fetch_user_profile(query=query, projection=projection)
         
-        profile = payload.copy()
-        for key in ['user_id', 'birth_advance_panchang', 'birth_nakshatra_number', 'birth_zodiac_sign', 'created_at', 'updated_at', 'date_of_join', 'is_active']:
-            if key in profile:
-                profile.pop(key, None)
+        # profile = payload.copy()
+        # for key in ['user_id', 'birth_advance_panchang', 'birth_nakshatra_number', 'birth_zodiac_sign', 'created_at', 'updated_at', 'date_of_join', 'is_active']:
+        #     if key in profile:
+        #         profile.pop(key, None)
 
         # Update profile related informations for user to show
         token = extract_token(request=request)
         
         update_user_profile_related_information(user_id=user_id, profile_id=profile_id, token=token)
 
-        return ApiResponse.success(response=response, data=profile, message="Profile updated successfully")
+        return ApiResponse.success(response=response, data={"message": "User profile has been updated successfully."}, message="Profile updated successfully")
     
     @extend_schema(
         tags=["User Profile"],
@@ -1305,30 +1395,70 @@ class UserProfileCreateRetrieveUpdateView(APIView):
     def post(self, request):
         response = Response()
         user_id = request.user.get('id')  # Assuming user ID is stored in the request object
-        pretty_print(user_id)
         
         payload = request.data.copy()
         
+        # Validate input parameters.
         if not ValidationHelper.validate_object_id(object_id=user_id):
-            return ApiResponse.auth_failed(response, data={"error": "You do not have to permission to perform this action"})
-        
+            return ApiResponse.auth_failed(
+                response=response,
+                data={
+                    "error_code": "INVALID_USER_ID",
+                    "error": "You do not have permission to perform this action.",
+                    "user_id": user_id
+                },
+                debug_info={
+                    "exception": "InvalidUserIDException",
+                    "detail": "The provided user ID '{}' is invalid or unauthorized.".format(user_id)
+                },
+                message="Permission denied. Please check your credentials or contact support."
+            )
+            
         required_fields = self.fetch_required_fields(payload)
-        pretty_print(required_fields)
         
         missing_fields = ValidationHelper.validate_required_fields(payload, required_fields)
-        
+
         if missing_fields:
             return ApiResponse.error(
-                response=response, 
-                data={'error': 'Please enter required field.', 'missing_fields': missing_fields}, 
-                message="Missing required fields"
+                response=response,
+                data={
+                    "error_code": "MISSING_REQUIRED_FIELDS",
+                    "error": "One or more required fields are missing. Missing fields: {}".format(", ".join(missing_fields)),
+                    "missing_fields": missing_fields  # List of fields that are missing
+                },
+                debug_info={
+                    "exception": "MissingFieldsException",
+                    "detail": "The following required fields are missing: {}".format(", ".join(missing_fields))
+                },
+                message="Please provide all required fields and try again."
+            )
+
+        # Logic for validating user number of profiles created
+        user_profiles_collection = MongoDBCollections.USER_PROFILE_COLLECTION
+        mongodb_service_manager_object = MongoDBServiceManager()
+        
+        query = {
+            'user_id': ObjectId(user_id),
+            'is_primary_profile': False,
+            'is_active': True
+        }
+        
+        user_profiles_count = mongodb_service_manager_object.get_document_count(collection_name=user_profiles_collection, filters=query)
+        
+        if user_profiles_count >= Constants.USER_SUB_PROFILES_MAX_LIMIT:
+            return ApiResponse.error(
+                response=response,
+                data={
+                    "error_code": "MAX_USER_SUB_PROFILES_REACHED",
+                    "error": "You have reached the maximum number of user profiles allowed. Please delete or deactivate some profiles to create a new one."
+                },
+                message="Maximum number of user profiles reached. Please delete or deactivate some profiles to create a new one."
             )
         
+        # Validate and sanitize date of birth
         parsed_date = datetime.fromisoformat(str(timezone.now()))
         date_of_join = parsed_date.strftime("%B %d, %Y")
         
-        mongodb_service_manager_object = MongoDBServiceManager()
-                
         updated_document = {
             'user_id' : ObjectId(user_id)
         }
@@ -1407,6 +1537,7 @@ class UserProfileCreateRetrieveUpdateView(APIView):
             **payload,
             'date_of_join': date_of_join,
             'is_primary_profile': False,
+            'is_default': False,
             'is_active': True,  
         })
         
@@ -1414,21 +1545,29 @@ class UserProfileCreateRetrieveUpdateView(APIView):
         profile_created = mongodb_service_manager_object.create_document(collection_name=user_profile_collection, document=updated_document)
         
         if not profile_created:
-            return ApiResponse.not_found(response=response, data={"error": "User profile not created", "message": "User profile not created. Please provide valid details for profile creation."}, message="User profile not created")
+            return ApiResponse.not_found(
+                response=response,
+                data={
+                    "error_code": "USER_PROFILE_CREATION_FAILED",
+                    "error": "We were unable to create your profile. Ensure all required fields are correctly filled and try again."
+                },
+                message="Profile creation unsuccessful. Please verify your details and try again."
+            )
+
+
+        # if '_id' in updated_document:
+        #     updated_document["profile_id"] = str(updated_document.pop("_id", None))
         
-        if '_id' in updated_document:
-            updated_document["profile_id"] = str(updated_document.pop("_id"))
-        
-        for key in ['user_id', 'birth_advance_panchang', 'birth_nakshatra_number', 'birth_zodiac_sign', 'created_at', 'updated_at', 'date_of_join', 'is_active']:
-            if key in updated_document:
-                updated_document.pop(key, None)
+        # for key in ['user_id', 'birth_advance_panchang', 'birth_nakshatra_number', 'birth_zodiac_sign', 'created_at', 'updated_at', 'date_of_join', 'is_active']:
+        #     if key in updated_document:
+        #         updated_document.pop(key, None)
         
         # Update profile related informations for user to show
         token = extract_token(request=request)
         
         update_user_profile_related_information(user_id=user_id, profile_id=updated_document.get("profile_id"), token=token)
         
-        return ApiResponse.success(response=response, data=updated_document, message="Profile created successfully", status_code=201)
+        return ApiResponse.success(response=response, data={"message": "User profile has been added successfully."}, message="Profile added successfully")
 
     @extend_schema(
         tags=["User Profile"],
@@ -1444,12 +1583,37 @@ class UserProfileCreateRetrieveUpdateView(APIView):
         user_id = request.user.get('id')
         profile_id = request.query_params.get('profile_id')
 
+        # Validate input parameters.
         if not ValidationHelper.validate_object_id(object_id=user_id):
-            return ApiResponse.auth_failed(response, data={"error": "You do not have permission to perform this action"})
-        
+            return ApiResponse.auth_failed(
+                response=response,
+                data={
+                    "error_code": "INVALID_USER_ID",
+                    "error": "You do not have permission to perform this action.",
+                    "user_id": user_id
+                },
+                debug_info={
+                    "exception": "InvalidUserIDException",
+                    "detail": "The provided user ID '{}' is invalid or unauthorized.".format(user_id)
+                },
+                message="Permission denied. Please check your credentials or contact support."
+            )
+            
         if not ValidationHelper.validate_object_id(object_id=profile_id):
-            return ApiResponse.error(response, data={"error": f"Invalid profile ID : {profile_id}"}, message="Invalid profile ID")
-
+            return ApiResponse.error(
+                response=response,
+                data={
+                    "error_code": "INVALID_PROFILE_ID",
+                    "error": "The profile you are trying to access is unavailable.",
+                    "profile_id": profile_id
+                },
+                debug_info={
+                    "exception": "InvalidProfileIDException",
+                    "detail": "Profile ID '{}' is invalid or does not exist.".format(profile_id)
+                },
+                message="We couldn't find your profile. Please try again or contact support if the issue persists."
+            )
+            
         query = {
             "_id": ObjectId(profile_id),
             "user_id": ObjectId(user_id),
@@ -1463,9 +1627,16 @@ class UserProfileCreateRetrieveUpdateView(APIView):
         delete_result = mongodb_service_manager_object.delete_document(collection_name=user_profiles_collection, query=query)
         
         if not delete_result:
-            return ApiResponse.error(response=response, data={"error": "User profile not found or already deleted."}, message="User profile not found or already deleted.")
-        
-        return ApiResponse.success(response=response, data={"message": "User profile deleted successfully."}, message="User profile deleted successfully.")
+            return ApiResponse.error(
+                response=response,
+                data={
+                    "error_code": "USER_PROFILE_NOT_FOUND",
+                    "error": "User profile not found or has already been deleted."
+                },
+                message="The user profile you are trying to delete was not found or has already been deleted."
+            )
+
+        return ApiResponse.success(response=response, data={"message": "User profile has been deleted successfully."}, message="User profile deleted successfully.")
 
     def fetch_required_fields(self, payload):
         # Determine required fields based on is_social_login and login_type
@@ -1489,10 +1660,22 @@ class ListUserProfilesView(APIView):
     def get(self, request):
         response = Response()
         user_id = request.user.get('id')  # Assuming user ID is stored in the request object
-        
+
+        # Validate input parameters.
         if not ValidationHelper.validate_object_id(object_id=user_id):
-            return ApiResponse.auth_failed(response, data={"error": "You do not have to permission to perform this action"})
-        
+            return ApiResponse.auth_failed(
+                response=response,
+                data={
+                    "error_code": "INVALID_USER_ID",
+                    "error": "You do not have permission to perform this action.",
+                    "user_id": user_id
+                },
+                debug_info={
+                    "exception": "InvalidUserIDException",
+                    "detail": "The provided user ID '{}' is invalid or unauthorized.".format(user_id)
+                },
+                message="Permission denied. Please check your credentials or contact support."
+            )
         start_time = time.time()
         
         user_profile_collection = MongoDBCollections.USER_PROFILE_COLLECTION
@@ -1511,6 +1694,7 @@ class ListUserProfilesView(APIView):
             "email": 1,
             "default_language": 1,
             "default_astrology": 1,
+            "is_default": 1,
             "is_primary_profile": 1,
             "profile_image_url": 1,
             "panchang_preferred_location": 1,
@@ -1545,8 +1729,87 @@ class ListUserProfilesView(APIView):
         execution_timer(start_time=start_time, message="ListUserProfilesView For Loop")
         
         return ApiResponse.success(response=response, data=user_profiles)
-  
-     
+
+
+class SetDefaultProfileView(APIView):
+    authentication_classes = [CustomTokenAuthentication]
+    permission_classes = [UserPermission]
+    serializer_class = serializers.ProfileIdInputSerializer
+
+    @extend_schema(
+        tags=["User Profile"],
+        description='Set a user profile as default. Only one profile can be default at a time.',
+        summary="Set Default User Profile",
+    )
+    def post(self, request):
+        response = Response()
+        user_id = request.user.get('id')  # Assuming user ID is stored in the request object
+
+        # Validate input parameters.
+        if not ValidationHelper.validate_object_id(object_id=user_id):
+            return ApiResponse.auth_failed(
+                response=response,
+                data={
+                    "error_code": "INVALID_USER_ID",
+                    "error": "You do not have permission to perform this action.",
+                    "user_id": user_id
+                },
+                debug_info={
+                    "exception": "InvalidUserIDException",
+                    "detail": "The provided user ID '{}' is invalid or unauthorized.".format(user_id)
+                },
+                message="Permission denied. Please check your credentials or contact support."
+            )
+
+        # Get profile ID to set as default
+        profile_id = request.data.get('profile_id')
+        if not ValidationHelper.validate_object_id(object_id=profile_id):
+            return ApiResponse.validation_failed(
+                response=response,
+                data={
+                    "error_code": "INVALID_PROFILE_ID",
+                    "error": "The provided profile ID is invalid.",
+                    "profile_id": profile_id
+                },
+                message="Invalid profile ID provided."
+            )
+
+        start_time = time.time()
+        user_profile_collection = MongoDBCollections.USER_PROFILE_COLLECTION
+
+        bulk_operations = [
+            UpdateMany(
+                filter={"user_id": ObjectId(user_id)},
+                update={"$set": {"is_default": False}}
+            ),
+            UpdateOne(
+                filter={"_id": ObjectId(profile_id), "user_id": ObjectId(user_id)},
+                update={"$set": {"is_default": True}}
+            )
+        ]
+
+        # Perform bulk write operations
+        mongodb_service_manager_object = MongoDBServiceManager()
+        result = mongodb_service_manager_object.bulk_write(
+            collection_name=user_profile_collection,
+            operations=bulk_operations
+        )
+        
+        if result.modified_count <= 0:
+            return ApiResponse.validation_failed(
+                response=response,
+                data={
+                    "error_code": "NO_DEFAULT_PROFILE_FOUND",
+                    "error": "No default profile found for the user."
+                },
+                message="No default profile found for the user."
+            )
+
+        execution_timer(start_time=start_time, message="MongoDBServiceManager bulk_write")
+
+        return ApiResponse.success(response=response, data={"message": "Profile set as default successfully."}, message="The profile has been successfully set as the default.")
+
+
 class EmailUpdateView(APIView):
     """
     View to handle email update requests for user profiles.
@@ -1582,12 +1845,37 @@ class EmailUpdateView(APIView):
         user_id = request.user.get('id', None)
         profile_id = request.query_params.get('profile_id', None)
     
+        # Validate input parameters.
         if not ValidationHelper.validate_object_id(object_id=user_id):
-            return ApiResponse.auth_failed(response, data={"error": "You do not have to permission to perform this action"})
-        
+            return ApiResponse.auth_failed(
+                response=response,
+                data={
+                    "error_code": "INVALID_USER_ID",
+                    "error": "You do not have permission to perform this action.",
+                    "user_id": user_id
+                },
+                debug_info={
+                    "exception": "InvalidUserIDException",
+                    "detail": "The provided user ID '{}' is invalid or unauthorized.".format(user_id)
+                },
+                message="Permission denied. Please check your credentials or contact support."
+            )
+            
         if not ValidationHelper.validate_object_id(object_id=profile_id):
-            return ApiResponse.error(response, data={"error": "Invalid profile"}, message="Invalid profile ID")
-
+            return ApiResponse.error(
+                response=response,
+                data={
+                    "error_code": "INVALID_PROFILE_ID",
+                    "error": "The profile you are trying to access is unavailable.",
+                    "profile_id": profile_id
+                },
+                debug_info={
+                    "exception": "InvalidProfileIDException",
+                    "detail": "Profile ID '{}' is invalid or does not exist.".format(profile_id)
+                },
+                message="We couldn't find your profile. Please try again or contact support if the issue persists."
+            )
+            
         user_email = request.data.get('email', None)
         user_email = user_email.lower() if user_email else None
         
@@ -1606,16 +1894,36 @@ class EmailUpdateView(APIView):
         query = {
             '_id': ObjectId(profile_id),
             'user_id': ObjectId(user_id),
+            'is_primary_profile': True,
             'is_active': True,
         }
         user_profile = fetch_user_profile(query=query, projection=projection)
         
         if not user_profile:
-            return ApiResponse.not_found(response=response, data={"error": "User profile not found."}, message="User profile not found")
+            # return ApiResponse.not_found(response=response, data={"error": "User profile not found."}, message="User profile not found")
+            return ApiResponse.error(
+                response=response,
+                data={
+                    "error_code": "UPDATE_NOT_ALLOWED",
+                    "error": "Only the primary profile is allowed to update the email address.",
+                    "details": {
+                        "profile_id": profile_id
+                    }
+                },
+                message="You do not have permission to update the email address. Only the primary profile can perform this action."
+            )
         
         if "email" in user_profile and user_email == user_profile.get('email'):
-            return ApiResponse.error(response=response, data={"error": "Email already exists in the system."}, message="Email already exists in the system")
-        
+            return ApiResponse.error(
+                response=response,
+                data={
+                    "error_code": "EMAIL_ALREADY_EXISTS",
+                    "error": "The email address you provided is already associated with another account.",
+                    "email": user_email
+                },
+                message="The email address already exists in the system. Please provide a different email address."
+            )
+            
         default_language = user_profile.get("default_language")
         language_config = get_language_config(language=default_language)
         
@@ -1664,42 +1972,112 @@ class VerifyEmailOTPView(APIView):
         """
         response = Response()
         
-        error_msg = 'Invalid OTP'
+        # error_msg = 'Invalid OTP'
         user_input = request.data
         
         user_id = request.user.get('id')
         profile_id = request.query_params.get('profile_id', None)
         
+        # Validate input parameters.
         if not ValidationHelper.validate_object_id(object_id=user_id):
-            return ApiResponse.auth_failed(response, data={"error": "You do not have to permission to perform this action"})
-        
+            return ApiResponse.auth_failed(
+                response=response,
+                data={
+                    "error_code": "INVALID_USER_ID",
+                    "error": "You do not have permission to perform this action.",
+                    "user_id": user_id
+                },
+                debug_info={
+                    "exception": "InvalidUserIDException",
+                    "detail": "The provided user ID '{}' is invalid or unauthorized.".format(user_id)
+                },
+                message="Permission denied. Please check your credentials or contact support."
+            )
+            
         if not ValidationHelper.validate_object_id(object_id=profile_id):
-            return ApiResponse.error(response, data={"error": "Invalid profile"}, message="Invalid profile ID")
+            return ApiResponse.error(
+                response=response,
+                data={
+                    "error_code": "INVALID_PROFILE_ID",
+                    "error": "The profile you are trying to access is unavailable.",
+                    "profile_id": profile_id
+                },
+                debug_info={
+                    "exception": "InvalidProfileIDException",
+                    "detail": "Profile ID '{}' is invalid or does not exist.".format(profile_id)
+                },
+                message="We couldn't find your profile. Please try again or contact support if the issue persists."
+            )
 
-        missing_required_field = ValidationHelper.validate_required_fields(user_input=user_input, required_fields=['otp', 'otp_token'])
+        missing_required_fields = ValidationHelper.validate_required_fields(user_input=user_input, required_fields=['otp', 'otp_token'])
         
-        if missing_required_field:
-            return ApiResponse.error(response, data={'error': 'Please enter required field.', "missing_field": missing_required_field}, message="Missing required field")
-        
+        if missing_required_fields:
+            return ApiResponse.error(
+                response=response,
+                data={
+                    "error_code": "MISSING_REQUIRED_FIELDS",
+                    "error": "One or more required fields are missing. Missing fields: {}".format(", ".join(missing_required_fields)),
+                    "missing_fields": missing_required_fields
+                },
+                debug_info={
+                    "exception": "MissingRequiredFieldsException",
+                    "detail": "The following required fields are missing: {}".format(", ".join(missing_required_fields))
+                },
+                message="Some required fields are missing. Please provide all required information."
+            )
+            
         email_otp = request.data.get('otp', None)
         otp_token = request.data.get('otp_token', None)
         
         if not email_otp or not otp_token:
-            return ApiResponse.error(response, data={"error": error_msg}, message=error_msg)
+            return ApiResponse.error(
+                response=response,
+                data={
+                    "error_code": "MISSING_OTP_DETAILS",
+                    "error": "Both email OTP and OTP token are required.",
+                    "details": {
+                        "email_otp_present": bool(email_otp),
+                        "otp_token_present": bool(otp_token)
+                    }
+                },
+                message="Both email OTP and OTP token are required. Please provide both to proceed."
+            )
         
         user_data = base64_to_dict(base64_str=otp_token)
         
         expiry = user_data.get('expiry', None)
         iat = user_data.get('iat', None)
         
+        # Check if OTP is expired
         if not expiry or (int(round(timezone.now().timestamp())) > expiry and (int(round(timezone.now().timestamp())) - iat) > 300):
-            return ApiResponse.error(response, data={"error": "OTP is expired"}, message="OTP is expired")
-
+            return ApiResponse.error(
+                response=response,
+                data={
+                    "error_code": "OTP_EXPIRED",
+                    "error": "The OTP has expired. Please request a new OTP.",
+                    "expiry_timestamp": expiry,
+                    "current_timestamp": int(round(timezone.now().timestamp()))
+                },
+                debug_info={
+                    "exception": "OtpExpiredException",
+                    "detail": "OTP expired check failed. Expiry timestamp: {}, Current timestamp: {}, Issued at: {}".format(expiry, int(round(timezone.now().timestamp())), iat)
+                },
+                message="The OTP you entered has expired. Please request a new OTP and try again."
+            )
+            
         email = user_data.get('email', None)
         email = email.lower() if email else None
         
         if not ValidationHelper.validate_email(email=email):
-            return ApiResponse.error(response=response, data={"error": f"Invalid email: {email}"}, message="Invalid email")
+            return ApiResponse.error(
+                response=response,
+                data={
+                    "error_code": "INVALID_EMAIL",
+                    "error": f"The provided email address '{email}' is not valid.",
+                    "email": email
+                },
+                message="The email address you entered is invalid. Please provide a valid email address."
+            )
 
         token = extract_token(request=request)
         extracted_payload = extract_jwt_payload(token=token)
@@ -1714,13 +2092,31 @@ class VerifyEmailOTPView(APIView):
             'is_active': True,
         }
         user_profile = fetch_user_profile(query=query, projection=projection)
-
+        
         if not user_profile:
-            return ApiResponse.not_found(response=response, data={"error": "User profile not found."}, message="User profile not found")
-        
+            return ApiResponse.error(
+                response=response,
+                data={
+                    "error_code": "UPDATE_NOT_ALLOWED",
+                    "error": "Only the primary profile is allowed to update the email address.",
+                    "details": {
+                        "profile_id": profile_id
+                    }
+                },
+                message="You do not have permission to update the email address. Only the primary profile can perform this action."
+            )
+
         if "email" in user_profile and email == user_profile.get('email'):
-            return ApiResponse.error(response=response, data={"error": "Email already exists in the system."}, message="Email already exists in the system")
-        
+            return ApiResponse.error(
+                response=response,
+                data={
+                    "error_code": "EMAIL_ALREADY_EXISTS",
+                    "error": "The email address you provided is already associated with another account.",
+                    "email": email
+                },
+                message="The email address already exists in the system. Please provide a different email address."
+            )
+
         default_language = user_profile.get("default_language")
         language_config = get_language_config(language=default_language)
         
@@ -1729,8 +2125,15 @@ class VerifyEmailOTPView(APIView):
         login_success, success, _, _, _, expiry, _, message, user_blocked, _, _ = vault_manager_object.authenticate_otp(otp=email_otp, token_hash=token_hash)
         
         if user_blocked:
-            return ApiResponse.user_blocked(response=response, data={"error": "User is blocked"})
-        
+            return ApiResponse.error(
+                response=response,
+                data={
+                    "error_code": "USER_BLOCKED",
+                    "error": "Your account has been blocked. Please contact support for further assistance."
+                },
+                message="Your account is blocked. Please contact support for assistance."
+            )
+
         if login_success and success:
             mongodb_service_manager_object = MongoDBServiceManager()
             user_profiles_collection = MongoDBCollections.USER_PROFILE_COLLECTION
@@ -1751,46 +2154,66 @@ class VerifyEmailOTPView(APIView):
                 query=query_user,
                 update_data={"email": email}
             )
-
+            
             if not profile_result or not user_result:
-                return ApiResponse.not_found(response=response, data={"error": "Email update failed", "message": f"User profile not found for id : {profile_id}"}, message="Email update failed")
+                return ApiResponse.not_found(
+                    response=response,
+                    data={
+                        "error_code": "PROFILE_OR_USER_NOT_FOUND",
+                        "error": "The update operation failed because either the user profile or user record could not be found.",
+                        "profile_id": profile_id,
+                        "message": "The user profile or user record was not found. Please check the profile ID and try again."
+                    },
+                    debug_info={
+                        "exception": "ProfileOrUserNotFoundException",
+                        "detail": "Update attempt failed. No matching user profile or user record found for ID: {}".format(profile_id)
+                    },
+                    message="Mobile number update failed. Please ensure that the profile exists and try again."
+                )
 
-            projection = {
-                "username": 1,
-                "first_name": 1,
-                "last_name":1,
-                "full_name": 1,
-                "gender": 1,
-                "date_of_birth": 1,
-                "birth_time": 1,
-                "place_of_birth": 1,
-                "country_code": 1,
-                "mobile_number": 1,
-                "email": 1,
-                "default_language": 1,
-                "default_astrology": 1,
-                "is_primary_profile": 1,
-                "profile_image_url": 1,
-                "panchang_preferred_location": 1,
-                "planetary_positions_location": 1
-            }
-            profile = fetch_user_profile(query=query, projection=projection)
+            # projection = {
+            #     "username": 1,
+            #     "first_name": 1,
+            #     "last_name":1,
+            #     "full_name": 1,
+            #     "gender": 1,
+            #     "date_of_birth": 1,
+            #     "birth_time": 1,
+            #     "place_of_birth": 1,
+            #     "country_code": 1,
+            #     "mobile_number": 1,
+            #     "email": 1,
+            #     "default_language": 1,
+            #     "default_astrology": 1,
+            #     "is_primary_profile": 1,
+            #     "profile_image_url": 1,
+            #     "panchang_preferred_location": 1,
+            #     "planetary_positions_location": 1
+            # }
+            # profile = fetch_user_profile(query=query, projection=projection)
             
-            if profile:
-                profile['profile_id'] = str(profile.pop('_id'))
+            # if profile:
+            #     profile['profile_id'] = str(profile.pop('_id'))
                 
                 
-            if 'panchang_preferred_location' not in profile:
-                profile['panchang_preferred_location'] = profile.get('place_of_birth', {})
+            # if 'panchang_preferred_location' not in profile:
+            #     profile['panchang_preferred_location'] = profile.get('place_of_birth', {})
             
-            if 'planetary_positions_location' not in profile:
-                profile['planetary_positions_location'] = profile.get('place_of_birth', {})
+            # if 'planetary_positions_location' not in profile:
+            #     profile['planetary_positions_location'] = profile.get('place_of_birth', {})
             
             message = language_config.get('email_updated_successfully_message')
             
-            return ApiResponse.success(response=response, data=profile, message=message)
+            return ApiResponse.success(response=response, data={"message": "The email address has been updated successfully."}, message=message)
         else:
-            return ApiResponse.error(response=response, data={'error': 'Invalid OTP entered.'}, message="Invalid OTP.")
+            return ApiResponse.error(
+                response=response,
+                data={
+                    "error_code": "INVALID_OTP",
+                    "error": "The OTP you entered is invalid. Please check and try again."
+                },
+                message="The OTP you entered is invalid. Please verify the OTP and try again."
+            )
 
   
 class MobileUpdateView(APIView):
@@ -1828,12 +2251,38 @@ class MobileUpdateView(APIView):
         user_id = request.user.get('id', None)
         profile_id = request.query_params.get('profile_id', None)
     
-        if not ValidationHelper.validate_object_id(object_id=user_id):
-            return ApiResponse.auth_failed(response, data={"error": "You do not have to permission to perform this action"})
         
+        # Validate input parameters.
+        if not ValidationHelper.validate_object_id(object_id=user_id):
+            return ApiResponse.auth_failed(
+                response=response,
+                data={
+                    "error_code": "INVALID_USER_ID",
+                    "error": "You do not have permission to perform this action.",
+                    "user_id": user_id
+                },
+                debug_info={
+                    "exception": "InvalidUserIDException",
+                    "detail": "The provided user ID '{}' is invalid or unauthorized.".format(user_id)
+                },
+                message="Permission denied. Please check your credentials or contact support."
+            )
+            
         if not ValidationHelper.validate_object_id(object_id=profile_id):
-            return ApiResponse.error(response, data={"error": "Invalid profile"}, message="Invalid profile ID")
-
+            return ApiResponse.error(
+                response=response,
+                data={
+                    "error_code": "INVALID_PROFILE_ID",
+                    "error": "The profile you are trying to access is unavailable.",
+                    "profile_id": profile_id
+                },
+                debug_info={
+                    "exception": "InvalidProfileIDException",
+                    "detail": "Profile ID '{}' is invalid or does not exist.".format(profile_id)
+                },
+                message="We couldn't find your profile. Please try again or contact support if the issue persists."
+            )
+            
         country_code = request.data.get('country_code', None)
         user_mobile_number = request.data.get('mobile_number', None)
         
@@ -1861,19 +2310,44 @@ class MobileUpdateView(APIView):
         user_profile = fetch_user_profile(query=query, projection=projection)
         
         if not user_profile:
-            return ApiResponse.not_found(response=response, data={"error": "User profile not found."}, message="User profile not found")
+            return ApiResponse.error(
+                response=response,
+                data={
+                    "error_code": "UPDATE_NOT_ALLOWED",
+                    "error": "Only the primary profile is allowed to update the mobile number.",
+                    "details": {
+                        "profile_id": profile_id
+                    }
+                },
+                message="You do not have permission to update the mobile number. Only the primary profile can perform this action."
+            )
         
         if "mobile_number" in user_profile and user_mobile_number == user_profile.get("mobile_number"):
-            return ApiResponse.error(response=response, data={"error": "Mobile number already exists."}, message="Mobile number already exists")
-        
+            return ApiResponse.error(
+                response=response,
+                data={
+                    "error_code": "MOBILE_NUMBER_ALREADY_EXISTS",
+                    "error": "The mobile number you provided is already associated with this user profile.",
+                    "existing_mobile_number": user_profile.get("mobile_number")
+                },
+                message="The mobile number you provided already exists in the system. Please provide a different number."
+            )
+
         default_language = user_profile.get("default_language")
         language_config = get_language_config(language=default_language)
         
         status = send_verification_otp_sms(mobile_number=user_mobile_number, token_hash=token_hash, language=default_language)
 
         if not status:
-            return ApiResponse.error(response=response, data={"error": "Failed to send verification email."}, message="Failed to send verification email")
-        
+            return ApiResponse.error(
+                response=response,
+                data={
+                    "error_code": "VERIFICATION_EMAIL_SEND_FAILED",
+                    "error": "There was an issue sending the verification email. Please try again later or contact support if the issue persists."
+                },
+                message="Failed to send the verification email. Please try again later or contact support if the problem continues."
+            )
+
         input_dict = {'mobile_number': user_mobile_number, 'country_code': country_code, 'iat': int(datetime.now().timestamp()), 'expiry': get_expiry_timestamp(expire_in_mins=10)}
         otp_token = dict_to_base64(input_dict=input_dict)
         
@@ -1919,18 +2393,57 @@ class VerifyMobileOTPView(APIView):
         
         user_id = request.user.get('id')
         profile_id = request.query_params.get('profile_id', None)
-        
+
+        # Validate input parameters.
         if not ValidationHelper.validate_object_id(object_id=user_id):
-            return ApiResponse.auth_failed(response, data={"error": "You do not have to permission to perform this action"})
+            return ApiResponse.auth_failed(
+                response=response,
+                data={
+                    "error_code": "INVALID_USER_ID",
+                    "error": "You do not have permission to perform this action.",
+                    "user_id": user_id
+                },
+                debug_info={
+                    "exception": "InvalidUserIDException",
+                    "detail": "The provided user ID '{}' is invalid or unauthorized.".format(user_id)
+                },
+                message="Permission denied. Please check your credentials or contact support."
+            )
         
         if not ValidationHelper.validate_object_id(object_id=profile_id):
-            return ApiResponse.error(response, data={"error": "Invalid profile"}, message="Invalid profile ID")
+            return ApiResponse.error(
+                response=response,
+                data={
+                    "error_code": "INVALID_PROFILE_ID",
+                    "error": "The profile you are trying to access is unavailable.",
+                    "profile_id": profile_id
+                },
+                debug_info={
+                    "exception": "InvalidProfileIDException",
+                    "detail": "Profile ID '{}' is invalid or does not exist.".format(profile_id)
+                },
+                message="We couldn't find your profile. Please try again or contact support if the issue persists."
+            )
 
-        missing_required_field = ValidationHelper.validate_required_fields(user_input=user_input, required_fields=['otp', 'otp_token'])
-        
-        if missing_required_field:
-            return ApiResponse.error(response, data={'error': 'Please enter required field.', "missing_field": missing_required_field}, message="Missing required field")
-        
+        # Check for missing required fields
+        missing_required_fields = ValidationHelper.validate_required_fields(user_input=user_input, required_fields=['otp', 'otp_token'])
+
+        if missing_required_fields:
+            return ApiResponse.error(
+                response=response,
+                data={
+                    "error_code": "MISSING_REQUIRED_FIELDS",
+                    "error": "One or more required fields are missing. Missing fields: {}".format(", ".join(missing_required_fields)),
+                    "missing_fields": missing_required_fields
+                },
+                debug_info={
+                    "exception": "MissingRequiredFieldsException",
+                    "detail": "The following required fields are missing: {}".format(", ".join(missing_required_fields))
+                },
+                message="Some required fields are missing. Please provide all required information."
+            )
+            
+
         email_otp = request.data.get('otp', None)
         otp_token = request.data.get('otp_token', None)
         
@@ -1941,15 +2454,42 @@ class VerifyMobileOTPView(APIView):
         
         expiry = user_data.get('expiry', None)
         iat = user_data.get('iat', None)
-        
-        if not expiry or (int(round(timezone.now().timestamp())) > expiry and (int(round(timezone.now().timestamp())) - iat) > 300):
-            return ApiResponse.error(response, data={"error": "OTP is expired"}, message="OTP is expired")
 
+       # Check if OTP is expired
+        if not expiry or (int(round(timezone.now().timestamp())) > expiry and (int(round(timezone.now().timestamp())) - iat) > 300):
+            return ApiResponse.error(
+                response=response,
+                data={
+                    "error_code": "OTP_EXPIRED",
+                    "error": "The OTP has expired. Please request a new OTP.",
+                    "expiry_timestamp": expiry,
+                    "current_timestamp": int(round(timezone.now().timestamp()))
+                },
+                debug_info={
+                    "exception": "OtpExpiredException",
+                    "detail": "OTP expired check failed. Expiry timestamp: {}, Current timestamp: {}, Issued at: {}".format(expiry, int(round(timezone.now().timestamp())), iat)
+                },
+                message="The OTP you entered has expired. Please request a new OTP and try again."
+            )
+
+        # Validate mobile number
         country_code = user_data.get('country_code', None)
         mobile_number = user_data.get('mobile_number', None)
-        
+
         if not ValidationHelper.validate_mobile_number(mobile_number=mobile_number):
-            return ApiResponse.error(response=response, data={"error": f"Invalid mobile number: {mobile_number}"}, message="Invalid mobile number")
+            return ApiResponse.error(
+                response=response,
+                data={
+                    "error_code": "INVALID_MOBILE_NUMBER",
+                    "error": f"The mobile number '{mobile_number}' is invalid. Please check and enter a valid number.",
+                    "mobile_number": mobile_number
+                },
+                debug_info={
+                    "exception": "InvalidMobileNumberException",
+                    "detail": "The provided mobile number '{}' is invalid.".format(mobile_number)
+                },
+                message="The mobile number you entered is invalid. Please provide a valid number and try again."
+            )
 
         token = extract_token(request=request)
         extracted_payload = extract_jwt_payload(token=token)
@@ -1963,14 +2503,36 @@ class VerifyMobileOTPView(APIView):
             'is_primary_profile': True,
             'is_active': True,
         }
+        
         user_profile = fetch_user_profile(query=query, projection=projection)
-        
         if not user_profile:
-            return ApiResponse.not_found(response=response, data={"error": "User profile not found."}, message="User profile not found")
-        
+            return ApiResponse.error(
+                response=response,
+                data={
+                    "error_code": "UPDATE_NOT_ALLOWED",
+                    "error": "Only the primary profile is allowed to update the mobile number.",
+                    "details": {
+                        "profile_id": profile_id
+                    }
+                },
+                message="You do not have permission to update the mobile number. Only the primary profile can perform this action."
+            )
+
         if "mobile_number" in user_profile and mobile_number == user_profile.get("mobile_number"):
-            return ApiResponse.error(response=response, data={"error": "Mobile number already exists."}, message="Mobile number already exists")
-        
+            return ApiResponse.error(
+                response=response,
+                data={
+                    "error_code": "MOBILE_NUMBER_ALREADY_EXISTS",
+                    "error": "The provided mobile number is already associated with this user profile.",
+                    "mobile_number": mobile_number
+                },
+                debug_info={
+                    "exception": "MobileNumberAlreadyExistsException",
+                    "detail": "Attempted to add a mobile number that is already associated with the user profile."
+                },
+                message="The mobile number you entered is already associated with this user profile. Please provide a different number."
+            )
+
         default_language = user_profile.get("default_language")
         language_config = get_language_config(language=default_language)
         
@@ -2003,43 +2565,64 @@ class VerifyMobileOTPView(APIView):
             )
 
             if not profile_result or not user_result:
-                return ApiResponse.not_found(response=response, data={"error": "Mobile Number update failed", "message": f"User profile not found for id : {profile_id}"}, message="Mobile Number update failed")
+                return ApiResponse.not_found(
+                    response=response,
+                    data={
+                        "error_code": "PROFILE_OR_USER_NOT_FOUND",
+                        "error": "The update operation failed because either the user profile or user record could not be found.",
+                        "profile_id": profile_id,
+                        "message": "The user profile or user record was not found. Please check the profile ID and try again."
+                    },
+                    debug_info={
+                        "exception": "ProfileOrUserNotFoundException",
+                        "detail": "Update attempt failed. No matching user profile or user record found for ID: {}".format(profile_id)
+                    },
+                    message="Mobile number update failed. Please ensure that the profile exists and try again."
+                )
 
-            projection = {
-                "username": 1,
-                "first_name": 1,
-                "last_name":1,
-                "full_name": 1,
-                "gender": 1,
-                "date_of_birth": 1,
-                "birth_time": 1,
-                "place_of_birth": 1,
-                "country_code": 1,
-                "mobile_number": 1,
-                "email": 1,
-                "default_language": 1,
-                "default_astrology": 1,
-                "is_primary_profile": 1,
-                "profile_image_url": 1,
-                "panchang_preferred_location": 1,
-                "planetary_positions_location": 1
-            }
-            profile = fetch_user_profile(query=query, projection=projection)
+
+            # projection = {
+            #     "username": 1,
+            #     "first_name": 1,
+            #     "last_name":1,
+            #     "full_name": 1,
+            #     "gender": 1,
+            #     "date_of_birth": 1,
+            #     "birth_time": 1,
+            #     "place_of_birth": 1,
+            #     "country_code": 1,
+            #     "mobile_number": 1,
+            #     "email": 1,
+            #     "default_language": 1,
+            #     "default_astrology": 1,
+            #     "is_primary_profile": 1,
+            #     "profile_image_url": 1,
+            #     "panchang_preferred_location": 1,
+            #     "planetary_positions_location": 1
+            # }
+            # profile = fetch_user_profile(query=query, projection=projection)
             
-            if profile:
-                profile['profile_id'] = str(profile.pop('_id'))
+            # if profile:
+            #     profile['profile_id'] = str(profile.pop('_id'))
             
-            if 'panchang_preferred_location' not in profile:
-                profile['panchang_preferred_location'] = profile.get('place_of_birth', {})
+            # if 'panchang_preferred_location' not in profile:
+            #     profile['panchang_preferred_location'] = profile.get('place_of_birth', {})
             
-            if 'planetary_positions_location' not in profile:
-                profile['planetary_positions_location'] = profile.get('place_of_birth', {})
+            # if 'planetary_positions_location' not in profile:
+            #     profile['planetary_positions_location'] = profile.get('place_of_birth', {})
             
             message = language_config.get('mobile_number_updated_successfully_message')
             
-            return ApiResponse.success(response=response, data=profile, message=message)
+            return ApiResponse.success(response=response, data={"message": "Mobile number updated successfully."}, message=message)
         else:
-            return ApiResponse.error(response=response, data={'error': 'Invalid OTP entered.'}, message="Invalid OTP.")
+           return ApiResponse.error(
+                response=response,
+                data={
+                    "error_code": "INVALID_OTP",
+                    "error": "The OTP you entered is invalid. Please check and try again."
+                },
+                message="The OTP you entered is invalid. Please verify the OTP and try again."
+            )
 
         
 class SearchAPI(APIView):
@@ -2297,4 +2880,3 @@ class SearchGeolocationAPIView(APIView):
             print('An exception occurred')                                                                                                            
             get_traceback_str(e)                                                                                                                      
             return ApiResponse.internal_server_error(response=response, data={'error': 'An exception occurred', 'exception': str(e)})
-        

@@ -9,9 +9,11 @@ urlpatterns = [
     path('profile/bulk/update/', views.BUlkUpdateUserProfileView.as_view(), name='bulk-user-profile-update'),
     
     # USER PROFILE APIS
-    path('profile/', views.UserProfileCreateRetrieveUpdateView.as_view(), name='user-profile-create-retrieve-update'),
+    path('profile/', views.UserProfileCreateRetrieveUpdateDeleteView.as_view(), name='user-profile-create-retrieve-update'),
     
     path('profile/members/', views.ListUserProfilesView.as_view(), name='member-profile-list'),
+    
+    path('profile/set-default/', views.SetDefaultProfileView.as_view(), name='profile-set-default'),
     
     path('profile/image/upload/', views.ProfileImageUploadView.as_view(), name='user-profile-image-upload'),
 

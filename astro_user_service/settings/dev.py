@@ -143,7 +143,13 @@ if not DEBUG:
     SECURE_BROWSER_XSS_FILTER = True
     SECURE_CONTENT_TYPE_NOSNIFF = True
     X_FRAME_OPTIONS = 'DENY'
-    
+
+# trust only hosted backend server.
+CSRF_TRUSTED_ORIGINS = env.list('CSRF_TRUSTED_ORIGINS')
+
+if DEBUG:
+    CSRF_TRUSTED_ORIGINS += ['http://127.0.0.1', 'http://localhost']
+
 # ======================
 # LOGGING CONFIGURATION
 # ======================
