@@ -1350,41 +1350,43 @@ class UserProfileCreateRetrieveUpdateDeleteView(APIView):
                 message="Profile update failed. Please verify the details and try again."
             )
 
-        # query = {
-        #     "_id": ObjectId(profile_id),
-        #     "user_id": ObjectId(user_id),
-        #     'is_active': True
-        # }
-        # projection = {
-        #     "_id": 0,
-        #     "username": 1,
-        #     "first_name": 1,
-        #     "last_name":1,
-        #     "full_name": 1,
-        #     "gender": 1,
-        #     "date_of_birth": 1,
-        #     "birth_time": 1,
-        #     "place_of_birth": 1,
-        #     "mobile_number": 1,
-        #     "email": 1,
-        #     "default_language": 1,
-        #     "default_astrology": 1,
-        #     "is_primary_profile": 1,
-        #     "profile_image_url": 1
-        # }
-        # profile = fetch_user_profile(query=query, projection=projection)
+        query = {
+            "_id": ObjectId(profile_id),
+            "user_id": ObjectId(user_id),
+            'is_active': True
+        }
+        projection = {
+            "_id": 0,
+            "username": 1,
+            "first_name": 1,
+            "last_name":1,
+            "full_name": 1,
+            "gender": 1,
+            "date_of_birth": 1,
+            "birth_time": 1,
+            "place_of_birth": 1,
+            "mobile_number": 1,
+            "email": 1,
+            "default_language": 1,
+            "default_astrology": 1,
+            "is_primary_profile": 1,
+            "is_default": 1,
+            "profile_image_url": 1,
+            "created_at": 1
+        }
+        profile = fetch_user_profile(query=query, projection=projection)
         
-        # profile = payload.copy()
-        # for key in ['user_id', 'birth_advance_panchang', 'birth_nakshatra_number', 'birth_zodiac_sign', 'created_at', 'updated_at', 'date_of_join', 'is_active']:
-        #     if key in profile:
-        #         profile.pop(key, None)
+        profile = payload.copy()
+        for key in ['user_id', 'birth_advance_panchang', 'birth_nakshatra_number', 'birth_zodiac_sign', 'updated_at', 'date_of_join', 'is_active']:
+            if key in profile:
+                profile.pop(key, None)
 
         # Update profile related informations for user to show
         token = extract_token(request=request)
         
         update_user_profile_related_information(user_id=user_id, profile_id=profile_id, token=token)
 
-        return ApiResponse.success(response=response, data={"message": "User profile has been updated successfully."}, message="Profile updated successfully")
+        return ApiResponse.success(response=response, data=profile, message="Profile updated successfully")
     
     @extend_schema(
         tags=["User Profile"],
@@ -1555,19 +1557,19 @@ class UserProfileCreateRetrieveUpdateDeleteView(APIView):
             )
 
 
-        # if '_id' in updated_document:
-        #     updated_document["profile_id"] = str(updated_document.pop("_id", None))
+        if '_id' in updated_document:
+            updated_document["profile_id"] = str(updated_document.pop("_id", None))
         
-        # for key in ['user_id', 'birth_advance_panchang', 'birth_nakshatra_number', 'birth_zodiac_sign', 'created_at', 'updated_at', 'date_of_join', 'is_active']:
-        #     if key in updated_document:
-        #         updated_document.pop(key, None)
+        for key in ['user_id', 'birth_advance_panchang', 'birth_nakshatra_number', 'birth_zodiac_sign', 'updated_at', 'date_of_join', 'is_active']:
+            if key in updated_document:
+                updated_document.pop(key, None)
         
         # Update profile related informations for user to show
         token = extract_token(request=request)
         
         update_user_profile_related_information(user_id=user_id, profile_id=updated_document.get("profile_id"), token=token)
         
-        return ApiResponse.success(response=response, data={"message": "User profile has been added successfully."}, message="Profile added successfully")
+        return ApiResponse.success(response=response, data=updated_document, message="Profile added successfully")
 
     @extend_schema(
         tags=["User Profile"],
