@@ -247,12 +247,14 @@ def send_verification_otp_sms(mobile_number, token_hash, language='en'):
     return True  #status and success
 
 def update_user_profile_related_information(user_id, profile_id, token):
+    print('11 STARTED ---------------------------')
     delete_insight_related_information(user_id, profile_id)
     update_insight_related_information(user_id, profile_id, token)
 
     delete_planets_related_information(profile_id)
     update_planets_related_information(user_id, profile_id, token)
 
+    print('22 END ---------------------------')
 
 def delete_insight_related_information(user_id, profile_id):
     
@@ -347,16 +349,17 @@ def update_planets_related_information(user_id, profile_id, token):
     
     BACKEND_DOMAIN_URL = settings.BACKEND_DOMAIN_URL
     
-    for planets_positions in ['birth', 'current']:
+    # for planets_positions in ['birth', 'current']:
         
-        api_url = f"{BACKEND_DOMAIN_URL}/api/v1/horoscope/home/planetary-positions/?planets_positions={planets_positions}&profile_id={profile_id}&X_user_id={user_id}"
+    api_url = f"{BACKEND_DOMAIN_URL}/api/v1/horoscope/planetary-positions/birth/?profile_id={profile_id}&X_user_id={user_id}"
 
-        print('api_url: ', api_url)
-        
-        headers = {
-            'Authorization': f'Token {token}'
-        }
-        
-        response = requests.get(url=api_url, headers=headers)
-        print('response: ', response)
+    print('api_url: ', api_url)
+    
+    headers = {
+        'Authorization': f'Token {token}'
+    }
+    
+    response = requests.get(url=api_url, headers=headers)
+    print('response: ', response)
+    print('response: ', response.text)
         

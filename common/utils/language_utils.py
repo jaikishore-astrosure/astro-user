@@ -10,7 +10,7 @@ logger = logging.getLogger(__name__)
 class LanguageApiClient:
     def __init__(self, auth_token=None):
         """
-        Initializes the AstrologyApiClient with the given API version.
+        Initializes the LanguageApiClient with the given API version.
         """
         self.base_url = settings.LANGUAGE_DOMAIN_URL
         self.headers = {

@@ -153,12 +153,6 @@ CORS_ALLOW_ALL_ORIGINS = True
 # Allow all headers
 CORS_ALLOW_ALL_HEADERS = True
 
-# # trust only hosted backend server.
-# CSRF_TRUSTED_ORIGINS = [
-#     "127.0.0.1",
-#     "localhost",
-# ]
-
 REST_FRAMEWORK = {
     'DEFAULT_PAGINATION_CLASS': 'rest_framework.pagination.PageNumberPagination',
     'PAGE_SIZE': 12,
@@ -205,14 +199,3 @@ SECURE_PROXY_SSL_HEADER = (
 
 # generally frontend domain.
 USER_SESSION_COOKIE_DOMAIN = 'localhost'
-
-# Security settings
-SECURE_HSTS_SECONDS = 31536000
-SECURE_HSTS_INCLUDE_SUBDOMAINS = True
-SECURE_HSTS_PRELOAD = True
-SECURE_SSL_REDIRECT = True
-SESSION_COOKIE_SECURE = True
-CSRF_COOKIE_SECURE = True
-SECURE_BROWSER_XSS_FILTER = True
-SECURE_CONTENT_TYPE_NOSNIFF = True
-X_FRAME_OPTIONS = 'DENY'

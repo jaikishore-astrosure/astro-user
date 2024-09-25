@@ -138,6 +138,11 @@ class RequestUpdateUserProfileSerializer(serializers.Serializer):
 
 class EmailUpdateSerializer(serializers.Serializer):
     email = serializers.CharField(required=True, help_text="New email address to be updated")
+    
+    
+class MobileUpdateSerializer(serializers.Serializer):
+    country_code = serializers.CharField(default="+91", help_text="Country code for the user's mobile number")
+    mobile_number = serializers.CharField(required=True, help_text="New mobile number to be updated")
 
 
 class VerifyEmailOTPSerializer(serializers.Serializer):

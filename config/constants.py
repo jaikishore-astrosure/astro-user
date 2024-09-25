@@ -43,6 +43,8 @@ class Constants:
         The AstroKure Team
     """
     
+    USER_SUB_PROFILES_MAX_LIMIT = 5
+    
     
 class MongoDBCollections:
     
