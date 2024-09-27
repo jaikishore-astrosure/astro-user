@@ -8,7 +8,7 @@ from rest_framework.status import (
     HTTP_429_TOO_MANY_REQUESTS,
     HTTP_500_INTERNAL_SERVER_ERROR,
 )
-# from rest_framework.response import Response
+from rest_framework.response import Response
 
 
 class ApiResponse:
@@ -17,7 +17,7 @@ class ApiResponse:
     """
 
     @staticmethod
-    def success(response, data={}, message="Request was successful"):
+    def success(response=None, data={}, message="Request was successful"):
         """
         Generates a success response.
 
@@ -28,6 +28,7 @@ class ApiResponse:
         Returns:
             Response: A Response object with HTTP status 200.
         """
+        response = response if response else Response()
         response.data = {
             "status_code": HTTP_200_OK,
             "success": True,
@@ -38,7 +39,7 @@ class ApiResponse:
         return response
 
     @staticmethod
-    def error(response, data={}, debug_info={}, message="An error occurred"):
+    def error(response=None, data={}, debug_info={}, message="An error occurred"):
         """
         Generates an error response.
 
@@ -49,6 +50,7 @@ class ApiResponse:
         Returns:
             Response: A Response object with HTTP status 400.
         """
+        response = response if response else Response()
         response.data = {
             "status_code": HTTP_400_BAD_REQUEST,
             "success": False,
@@ -61,7 +63,7 @@ class ApiResponse:
 
     @staticmethod
     def not_found(
-        response, data={}, debug_info={}, message="The resource you are looking for does not exist."
+        response=None, data={}, debug_info={}, message="The resource you are looking for does not exist."
     ):
         """
         Creates a 404 Not Found response.
@@ -73,7 +75,7 @@ class ApiResponse:
         Returns:
             Response: A Response object with HTTP status 404.
         """
-
+        response = response if response else Response()
         response.data = {
             "status_code": HTTP_404_NOT_FOUND,
             "success": False,
@@ -86,7 +88,7 @@ class ApiResponse:
         return response
 
     @staticmethod
-    def auth_failed(response, data={}, debug_info={}, message="Authentication failed"):
+    def auth_failed(response=None, data={}, debug_info={}, message="Authentication failed"):
         """
         Generates an authentication failed response.
 
@@ -97,6 +99,7 @@ class ApiResponse:
         Returns:
             Response: A Response object with HTTP status 401.
         """
+        response = response if response else Response()
         response.data = {
             "status_code": HTTP_401_UNAUTHORIZED,
             "success": False,
@@ -108,7 +111,7 @@ class ApiResponse:
         return response
 
     @staticmethod
-    def login_not_allowed(response, data={}, debug_info={}, message="Login not allowed"):
+    def login_not_allowed(response=None, data={}, debug_info={}, message="Login not allowed"):
         """
         Generates a login not allowed response.
 
@@ -119,6 +122,7 @@ class ApiResponse:
         Returns:
             Response: A Response object with HTTP status 403.
         """
+        response = response if response else Response()
         response.data = {
             "status_code": HTTP_403_FORBIDDEN,
             "success": False,
@@ -130,7 +134,7 @@ class ApiResponse:
         return response
 
     @staticmethod
-    def user_blocked(response, data={}, debug_info={}, message="User is blocked"):
+    def user_blocked(response=None, data={}, debug_info={}, message="User is blocked"):
         """
         Generates a user blocked response.
 
@@ -141,6 +145,7 @@ class ApiResponse:
         Returns:
             Response: A Response object with HTTP status 403.
         """
+        response = response if response else Response()
         response.data = {
             "status_code": HTTP_403_FORBIDDEN,
             "success": False,
@@ -158,7 +163,7 @@ class ApiResponse:
         return response
 
     @staticmethod
-    def exceeded_max_attempts(response, data={}, debug_info={}, message="Exceeded maximum attempts"):
+    def exceeded_max_attempts(response=None, data={}, debug_info={}, message="Exceeded maximum attempts"):
         """
         Generates an exceeded maximum attempts response.
 
@@ -169,6 +174,7 @@ class ApiResponse:
         Returns:
             Response: A Response object with HTTP status 429.
         """
+        response = response if response else Response()
         response.data = {
             "status_code": HTTP_429_TOO_MANY_REQUESTS,
             "success": False,
@@ -180,7 +186,7 @@ class ApiResponse:
         return response
 
     @staticmethod
-    def internal_server_error(response, data={}, debug_info={}, message="Internal server error"):
+    def internal_server_error(response=None, data={}, debug_info={}, message="Internal server error"):
         """
         Generates an internal server error response.
 
@@ -191,6 +197,7 @@ class ApiResponse:
         Returns:
             Response: A Response object with HTTP status 500.
         """
+        response = response if response else Response()
         response.data = {
             "status_code": HTTP_500_INTERNAL_SERVER_ERROR,
             "success": False,
@@ -202,7 +209,7 @@ class ApiResponse:
         return response
 
     @staticmethod
-    def validation_error(response, errors, debug_info={}, message="Validation error"):
+    def validation_error(response=None, errors={}, debug_info={}, message="Validation error"):
         """
         Generates a validation error response.
 
@@ -213,6 +220,7 @@ class ApiResponse:
         Returns:
             Response: A Response object with HTTP status 422.
         """
+        response = response if response else Response()
         response.data = {
             "status_code": HTTP_422_UNPROCESSABLE_ENTITY,
             "success": False,
@@ -224,7 +232,7 @@ class ApiResponse:
         return response
 
     @staticmethod
-    def required(response, data={}, debug_info={}, message="Required field missing"):
+    def required(response=None, data={}, debug_info={}, message="Required field missing"):
         """
         Generates a required field missing response.
 
@@ -235,6 +243,7 @@ class ApiResponse:
         Returns:
             Response: A Response object with HTTP status 400.
         """
+        response = response if response else Response()
         response.data = {
             "status_code": HTTP_400_BAD_REQUEST,
             "success": False,

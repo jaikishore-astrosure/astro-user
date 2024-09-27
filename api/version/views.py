@@ -3,16 +3,23 @@ from django.http import HttpResponse
 from drf_spectacular.utils import extend_schema, OpenApiResponse
 
 from rest_framework.response import Response
-from rest_framework.status import (
-    HTTP_200_OK,
-    HTTP_400_BAD_REQUEST,
-    HTTP_401_UNAUTHORIZED,
-    HTTP_403_FORBIDDEN,
+
+from common import (
+    CustomTokenAuthentication, 
+    UserPermission, 
+    ValidationHelper
 )
 
-from apps.version.models import Version
+from common.services import MongoDBServiceManager
+from config import Constants, MongoDBCollections
+from common.utils import (get_traceback_str, 
+                          ApiResponse, CookieService, 
+                          get_language_config)
 
-from .serializers import VersionCheckSerializer, VersionResponseSerializer
+
+# from apps.version.models import Version
+
+from .serializers import (VersionCheckSerializer, CommonVersionResponseSerializer)
 # Create your views here.
 
 class HeartBeatView(APIView):
@@ -40,48 +47,83 @@ class HeartBeatView(APIView):
         return HttpResponse("🟢 Server is up and running.")
 
 
-class AppAPIVersionView(APIView):
-    permission_classes = []
-    authentication_classes = []
+class AppVersionAPIView(APIView):
+    authentication_classes = [CustomTokenAuthentication]  # Assuming you have a custom token authentication
+    permission_classes = [UserPermission]  # Assuming you have custom permissions
     serializer_class = VersionCheckSerializer
+    
+    def validate_request_data(self, request_data):
+        current_version = request_data.get('current_version')
+        platform = request_data.get('platform')
+
+        if not current_version:
+            return False, {'error': 'Current version is required.'}
+        if not platform or platform not in ['ios', 'android', 'web']:
+            return False, {'error': 'Invalid or missing platform. Must be one of "ios", "android", "web".'}
+        
+        return True, {
+            'current_version': current_version,
+            'platform': platform
+        }
+
+    def fetch_version_data(self, platform):
+        # Fetch the app version details from MongoDB
+        
+        configurations_collection = MongoDBCollections.CONFIGURATIONS_COLLECTION
+        mongodb_service_manager_object = MongoDBServiceManager()
+        
+        query = {"_id": "app_version_config"}
+        projection = {f"platforms.{platform}": 1}
+        
+        result = mongodb_service_manager_object.read_document(
+            collection_name=configurations_collection, 
+            query=query,
+            projection=projection
+        )
+        config = result.get('platforms', {}).get(platform, {})
+        
+        return config
 
     @extend_schema(
         tags=["Version & System API"],
         description='Available App Versioning API',
         summary="Version API",
-        parameters=[VersionCheckSerializer],
-        responses={
-            HTTP_200_OK: VersionResponseSerializer,
-            HTTP_400_BAD_REQUEST: OpenApiResponse(response=None,  description='BAD REQUEST'),
-            HTTP_401_UNAUTHORIZED: OpenApiResponse(response=None,  description='UNAUTHORIZED'),
-            HTTP_403_FORBIDDEN: OpenApiResponse(response=None,  description='FORBIDDEN'),
-        }
+        responses=CommonVersionResponseSerializer
     )
-    def get(self, request, **kwargs):
-        '''
-        APP Version Check
-        parameters:
-        device_type: <str> ["android", "ios"]
-        app_version: <str> "0.0.1"
-        '''
-        payload = request.query_params
+    def post(self, request, *args, **kwargs):
+        try:
+            is_valid, validation_result = self.validate_request_data(request.data)
+            if not is_valid:
+                return ApiResponse.error(data=validation_result)
 
-        response_data = {
-            "versionCompatible": False,
-            "updateAvailable": False
-        }
+            platform = validation_result.get('platform')
+            current_version = float(validation_result.get('current_version'))
 
-        version_objects = Version.objects.all()
+            # Fetch the version data from the database
+            version_data = self.fetch_version_data(platform)
 
-        latest_version_object = version_objects.filter(device_type=payload['device_type'], app_version=payload['app_version'])
-        if latest_version_object.exists():
-            latest_version_object = latest_version_object.first()
-            response_data["versionCompatible"] = latest_version_object.is_active
+            if not version_data:
+                return Response({'error': 'No version data found for the specified platform.'}, status=status.HTTP_404_NOT_FOUND)
 
-        latest_version_object = version_objects.filter(device_type=payload['device_type'], app_version__gt=payload['app_version'], is_active=True)
-        if latest_version_object.exists():
-            latest_version_object = latest_version_object.first()
-            response_data["updateAvailable"] = latest_version_object.is_active
+            latest_version = version_data.get('latest_version', 0)
+            min_version = version_data.get('min_version', 0)
+            force_update_message = version_data.get('force_update_message', '')
+            update_message = version_data.get('update_message', '')
+            app_url = version_data.get('app_url', '')
 
-        return Response(response_data, status=HTTP_200_OK)
+            # Determine if an update is required
+            update_required = current_version < latest_version
+            is_force_update = current_version < min_version
 
+            response_data = {
+                'update_required': update_required,
+                'is_force_update': is_force_update,
+                'update_message': force_update_message if is_force_update else update_message,
+                'app_url': app_url
+            }
+
+            return ApiResponse.success(data=response_data)
+        
+        except Exception as e:
+            print(f'An error occurred: {e}')
+            return ApiResponse.internal_server_error(data={'error': 'An internal server error occurred.', 'exception': str(e)})
