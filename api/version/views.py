@@ -48,23 +48,32 @@ class HeartBeatView(APIView):
 
 
 class AppVersionAPIView(APIView):
-    authentication_classes = [CustomTokenAuthentication]  # Assuming you have a custom token authentication
-    permission_classes = [UserPermission]  # Assuming you have custom permissions
+    authentication_classes = [] # [CustomTokenAuthentication]  # Assuming you have a custom token authentication
+    permission_classes = [] # [UserPermission]  # Assuming you have custom permissions
     serializer_class = VersionCheckSerializer
     
     def validate_request_data(self, request_data):
-        current_version = request_data.get('current_version')
-        platform = request_data.get('platform')
+        try:
+            current_version = request_data.get('current_version')
+            platform = request_data.get('platform')
 
-        if not current_version:
-            return False, {'error': 'Current version is required.'}
-        if not platform or platform not in ['ios', 'android', 'web']:
-            return False, {'error': 'Invalid or missing platform. Must be one of "ios", "android", "web".'}
-        
-        return True, {
-            'current_version': current_version,
-            'platform': platform
-        }
+            if not current_version:
+                return False, {'error': 'Current version is required.'}
+            if not platform or platform not in ['ios', 'android', 'web']:
+                return False, {'error': 'Invalid or missing platform. Must be one of "ios", "android", "web".'}
+            try:
+                if float(current_version) <= 0:
+                    return False, {'error': 'The current version must be a positive number.'}
+            except:
+                return False, {'error': 'The current version must be a positive number.'}
+                
+            return True, {
+                'current_version': current_version,
+                'platform': platform
+            }
+        except Exception as e:
+            print('An error occurred:', e)
+            return False, {'error': 'An error occurred while validating the request data.'}
 
     def fetch_version_data(self, platform):
         # Fetch the app version details from MongoDB
@@ -103,7 +112,7 @@ class AppVersionAPIView(APIView):
             version_data = self.fetch_version_data(platform)
 
             if not version_data:
-                return Response({'error': 'No version data found for the specified platform.'}, status=status.HTTP_404_NOT_FOUND)
+                return ApiResponse.not_found(data={'error': 'No version data found for the specified platform.'})
 
             latest_version = version_data.get('latest_version', 0)
             min_version = version_data.get('min_version', 0)
@@ -114,11 +123,16 @@ class AppVersionAPIView(APIView):
             # Determine if an update is required
             update_required = current_version < latest_version
             is_force_update = current_version < min_version
-
+            
+            # Set the appropriate update message
+            update_message = (
+                force_update_message if is_force_update else update_message if update_required else 'You are already using the latest version.'
+            )
+            
             response_data = {
                 'update_required': update_required,
                 'is_force_update': is_force_update,
-                'update_message': force_update_message if is_force_update else update_message,
+                'update_message': update_message,
                 'app_url': app_url
             }
 

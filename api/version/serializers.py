@@ -7,7 +7,7 @@ class VersionCheckSerializer(serializers.Serializer):
         ("web", "Web"),
     ]
     platform = serializers.ChoiceField(choices=DEVICE_PLATFORM_CHOICES, default="android", help_text="The platform of the app: ios, android, or web.")
-    current_version = serializers.CharField(help_text="The current version of the app installed on the user's device.", required=True)
+    current_version = serializers.IntegerField(help_text="The current version of the app installed on the user's device.", required=True)
 
 
 class VersionResponseSerializer(serializers.Serializer):
