@@ -1915,16 +1915,16 @@ class EmailUpdateView(APIView):
                 message="You do not have permission to update the email address. Only the primary profile can perform this action."
             )
         
-        if "email" in user_profile and user_email == user_profile.get('email'):
-            return ApiResponse.error(
-                response=response,
-                data={
-                    "error_code": "EMAIL_ALREADY_EXISTS",
-                    "error": "The email address you provided is already associated with another account.",
-                    "email": user_email
-                },
-                message="The email address already exists in the system. Please provide a different email address."
-            )
+        # if "email" in user_profile and user_email == user_profile.get('email'):
+        #     return ApiResponse.error(
+        #         response=response,
+        #         data={
+        #             "error_code": "EMAIL_ALREADY_EXISTS",
+        #             "error": "The email address you provided is already associated with another account.",
+        #             "email": user_email
+        #         },
+        #         message="The email address already exists in the system. Please provide a different email address."
+        #     )
             
         default_language = user_profile.get("default_language")
         language_config = get_language_config(language=default_language)
@@ -2108,16 +2108,16 @@ class VerifyEmailOTPView(APIView):
                 message="You do not have permission to update the email address. Only the primary profile can perform this action."
             )
 
-        if "email" in user_profile and email == user_profile.get('email'):
-            return ApiResponse.error(
-                response=response,
-                data={
-                    "error_code": "EMAIL_ALREADY_EXISTS",
-                    "error": "The email address you provided is already associated with another account.",
-                    "email": email
-                },
-                message="The email address already exists in the system. Please provide a different email address."
-            )
+        # if "email" in user_profile and email == user_profile.get('email'):
+        #     return ApiResponse.error(
+        #         response=response,
+        #         data={
+        #             "error_code": "EMAIL_ALREADY_EXISTS",
+        #             "error": "The email address you provided is already associated with another account.",
+        #             "email": email
+        #         },
+        #         message="The email address already exists in the system. Please provide a different email address."
+        #     )
 
         default_language = user_profile.get("default_language")
         language_config = get_language_config(language=default_language)
@@ -2324,16 +2324,16 @@ class MobileUpdateView(APIView):
                 message="You do not have permission to update the mobile number. Only the primary profile can perform this action."
             )
         
-        if "mobile_number" in user_profile and user_mobile_number == user_profile.get("mobile_number"):
-            return ApiResponse.error(
-                response=response,
-                data={
-                    "error_code": "MOBILE_NUMBER_ALREADY_EXISTS",
-                    "error": "The mobile number you provided is already associated with this user profile.",
-                    "existing_mobile_number": user_profile.get("mobile_number")
-                },
-                message="The mobile number you provided already exists in the system. Please provide a different number."
-            )
+        # if "mobile_number" in user_profile and user_mobile_number == user_profile.get("mobile_number"):
+        #     return ApiResponse.error(
+        #         response=response,
+        #         data={
+        #             "error_code": "MOBILE_NUMBER_ALREADY_EXISTS",
+        #             "error": "The mobile number you provided is already associated with this user profile.",
+        #             "existing_mobile_number": user_profile.get("mobile_number")
+        #         },
+        #         message="The mobile number you provided already exists in the system. Please provide a different number."
+        #     )
 
         default_language = user_profile.get("default_language")
         language_config = get_language_config(language=default_language)
@@ -2520,20 +2520,20 @@ class VerifyMobileOTPView(APIView):
                 message="You do not have permission to update the mobile number. Only the primary profile can perform this action."
             )
 
-        if "mobile_number" in user_profile and mobile_number == user_profile.get("mobile_number"):
-            return ApiResponse.error(
-                response=response,
-                data={
-                    "error_code": "MOBILE_NUMBER_ALREADY_EXISTS",
-                    "error": "The provided mobile number is already associated with this user profile.",
-                    "mobile_number": mobile_number
-                },
-                debug_info={
-                    "exception": "MobileNumberAlreadyExistsException",
-                    "detail": "Attempted to add a mobile number that is already associated with the user profile."
-                },
-                message="The mobile number you entered is already associated with this user profile. Please provide a different number."
-            )
+        # if "mobile_number" in user_profile and mobile_number == user_profile.get("mobile_number"):
+        #     return ApiResponse.error(
+        #         response=response,
+        #         data={
+        #             "error_code": "MOBILE_NUMBER_ALREADY_EXISTS",
+        #             "error": "The provided mobile number is already associated with this user profile.",
+        #             "mobile_number": mobile_number
+        #         },
+        #         debug_info={
+        #             "exception": "MobileNumberAlreadyExistsException",
+        #             "detail": "Attempted to add a mobile number that is already associated with the user profile."
+        #         },
+        #         message="The mobile number you entered is already associated with this user profile. Please provide a different number."
+        #     )
 
         default_language = user_profile.get("default_language")
         language_config = get_language_config(language=default_language)
