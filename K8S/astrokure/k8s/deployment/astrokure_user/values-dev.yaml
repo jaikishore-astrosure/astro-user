@@ -18,7 +18,7 @@ service:
   language: astrokure-language-dev
   llm: astrokure-llm-dev
   compatibility: astrokure-compatibility-dev
-  notifications: astrokure-notifications-dev
+  notification: astrokure-notification-dev
 resources:
   limits:
     memory: "600Mi"
