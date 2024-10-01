@@ -19,6 +19,7 @@ service:
   llm: astrokure-llm-dev
   compatibility: astrokure-compatibility-dev
   notification: astrokure-notification-dev
+  blogs: astrokure-blogs-dev
 resources:
   limits:
     memory: "600Mi"
