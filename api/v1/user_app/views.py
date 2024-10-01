@@ -1829,7 +1829,7 @@ class EmailUpdateView(APIView):
         tags=["Email Authentication APIs"],
         description='Endpoint to initiate the process of updating a user\'s email address. Sends a verification OTP to the new email address.',
         summary='Initiate Email Update',
-        parameters=[serializers.ProfileIdInputSerializer]
+        # parameters=[serializers.ProfileIdInputSerializer]
     )
     def post(self, request, *args, **kwargs):
         """
@@ -1845,7 +1845,7 @@ class EmailUpdateView(APIView):
         response = Response()
         
         user_id = request.user.get('id', None)
-        profile_id = request.query_params.get('profile_id', None)
+        # profile_id = request.query_params.get('profile_id', None)
     
         # Validate input parameters.
         if not ValidationHelper.validate_object_id(object_id=user_id):
@@ -1863,20 +1863,20 @@ class EmailUpdateView(APIView):
                 message="Permission denied. Please check your credentials or contact support."
             )
             
-        if not ValidationHelper.validate_object_id(object_id=profile_id):
-            return ApiResponse.error(
-                response=response,
-                data={
-                    "error_code": "INVALID_PROFILE_ID",
-                    "error": "The profile you are trying to access is unavailable.",
-                    "profile_id": profile_id
-                },
-                debug_info={
-                    "exception": "InvalidProfileIDException",
-                    "detail": "Profile ID '{}' is invalid or does not exist.".format(profile_id)
-                },
-                message="We couldn't find your profile. Please try again or contact support if the issue persists."
-            )
+        # if not ValidationHelper.validate_object_id(object_id=profile_id):
+        #     return ApiResponse.error(
+        #         response=response,
+        #         data={
+        #             "error_code": "INVALID_PROFILE_ID",
+        #             "error": "The profile you are trying to access is unavailable.",
+        #             "profile_id": profile_id
+        #         },
+        #         debug_info={
+        #             "exception": "InvalidProfileIDException",
+        #             "detail": "Profile ID '{}' is invalid or does not exist.".format(profile_id)
+        #         },
+        #         message="We couldn't find your profile. Please try again or contact support if the issue persists."
+        #     )
             
         user_email = request.data.get('email', None)
         user_email = user_email.lower() if user_email else None
@@ -1894,27 +1894,23 @@ class EmailUpdateView(APIView):
         
         projection = {"default_language": 1, "email": 1}
         query = {
-            '_id': ObjectId(profile_id),
+            # '_id': ObjectId(profile_id),
             'user_id': ObjectId(user_id),
             'is_primary_profile': True,
             'is_active': True,
         }
         user_profile = fetch_user_profile(query=query, projection=projection)
-        
+
         if not user_profile:
-            # return ApiResponse.not_found(response=response, data={"error": "User profile not found."}, message="User profile not found")
             return ApiResponse.error(
                 response=response,
                 data={
-                    "error_code": "UPDATE_NOT_ALLOWED",
-                    "error": "Only the primary profile is allowed to update the email address.",
-                    "details": {
-                        "profile_id": profile_id
-                    }
+                    "error_code": "PROFILE_NOT_FOUND",
+                    "error": "Profile not found."
                 },
-                message="You do not have permission to update the email address. Only the primary profile can perform this action."
+                message="Profile not found."
             )
-        
+
         # if "email" in user_profile and user_email == user_profile.get('email'):
         #     return ApiResponse.error(
         #         response=response,
@@ -1959,7 +1955,7 @@ class VerifyEmailOTPView(APIView):
         tags=["Email Authentication APIs"],
         description='Endpoint to verify the OTP sent to the user\'s email address for updating the email.',
         summary="Verify Email OTP",
-        parameters=[serializers.ProfileIdInputSerializer]
+        # parameters=[serializers.ProfileIdInputSerializer]
     )
     def post(self, request, *args, **kwargs):
         """
@@ -1978,7 +1974,7 @@ class VerifyEmailOTPView(APIView):
         user_input = request.data
         
         user_id = request.user.get('id')
-        profile_id = request.query_params.get('profile_id', None)
+        # profile_id = request.query_params.get('profile_id', None)
         
         # Validate input parameters.
         if not ValidationHelper.validate_object_id(object_id=user_id):
@@ -1996,20 +1992,20 @@ class VerifyEmailOTPView(APIView):
                 message="Permission denied. Please check your credentials or contact support."
             )
             
-        if not ValidationHelper.validate_object_id(object_id=profile_id):
-            return ApiResponse.error(
-                response=response,
-                data={
-                    "error_code": "INVALID_PROFILE_ID",
-                    "error": "The profile you are trying to access is unavailable.",
-                    "profile_id": profile_id
-                },
-                debug_info={
-                    "exception": "InvalidProfileIDException",
-                    "detail": "Profile ID '{}' is invalid or does not exist.".format(profile_id)
-                },
-                message="We couldn't find your profile. Please try again or contact support if the issue persists."
-            )
+        # if not ValidationHelper.validate_object_id(object_id=profile_id):
+        #     return ApiResponse.error(
+        #         response=response,
+        #         data={
+        #             "error_code": "INVALID_PROFILE_ID",
+        #             "error": "The profile you are trying to access is unavailable.",
+        #             "profile_id": profile_id
+        #         },
+        #         debug_info={
+        #             "exception": "InvalidProfileIDException",
+        #             "detail": "Profile ID '{}' is invalid or does not exist.".format(profile_id)
+        #         },
+        #         message="We couldn't find your profile. Please try again or contact support if the issue persists."
+        #     )
 
         missing_required_fields = ValidationHelper.validate_required_fields(user_input=user_input, required_fields=['otp', 'otp_token'])
         
@@ -2088,24 +2084,22 @@ class VerifyEmailOTPView(APIView):
         
         projection = {"default_language": 1, "email": 1}
         query = {
-            '_id': ObjectId(profile_id),
+            # '_id': ObjectId(profile_id),
             'user_id': ObjectId(user_id),
             'is_primary_profile': True,
             'is_active': True,
         }
+
         user_profile = fetch_user_profile(query=query, projection=projection)
-        
+
         if not user_profile:
             return ApiResponse.error(
                 response=response,
                 data={
-                    "error_code": "UPDATE_NOT_ALLOWED",
-                    "error": "Only the primary profile is allowed to update the email address.",
-                    "details": {
-                        "profile_id": profile_id
-                    }
+                    "error_code": "PROFILE_NOT_FOUND",
+                    "error": "Profile not found."
                 },
-                message="You do not have permission to update the email address. Only the primary profile can perform this action."
+                message="Profile not found."
             )
 
         # if "email" in user_profile and email == user_profile.get('email'):
@@ -2163,12 +2157,12 @@ class VerifyEmailOTPView(APIView):
                     data={
                         "error_code": "PROFILE_OR_USER_NOT_FOUND",
                         "error": "The update operation failed because either the user profile or user record could not be found.",
-                        "profile_id": profile_id,
+                        # "profile_id": profile_id,
                         "message": "The user profile or user record was not found. Please check the profile ID and try again."
                     },
                     debug_info={
                         "exception": "ProfileOrUserNotFoundException",
-                        "detail": "Update attempt failed. No matching user profile or user record found for ID: {}".format(profile_id)
+                        "detail": "Update attempt failed. No matching user profile"
                     },
                     message="Mobile number update failed. Please ensure that the profile exists and try again."
                 )
@@ -2235,7 +2229,7 @@ class MobileUpdateView(APIView):
         tags=["Mobile Authentication APIs"],
         description='Endpoint to initiate the process of updating a user\'s mobile number. Sends a verification OTP to the new mobile number.',
         summary='Initiate Mobile Number Update',
-        parameters=[serializers.ProfileIdInputSerializer]
+        # parameters=[serializers.ProfileIdInputSerializer]
     )
     def post(self, request, *args, **kwargs):
         """
@@ -2251,7 +2245,7 @@ class MobileUpdateView(APIView):
         response = Response()
         
         user_id = request.user.get('id', None)
-        profile_id = request.query_params.get('profile_id', None)
+        # profile_id = request.query_params.get('profile_id', None)
     
         
         # Validate input parameters.
@@ -2270,20 +2264,20 @@ class MobileUpdateView(APIView):
                 message="Permission denied. Please check your credentials or contact support."
             )
             
-        if not ValidationHelper.validate_object_id(object_id=profile_id):
-            return ApiResponse.error(
-                response=response,
-                data={
-                    "error_code": "INVALID_PROFILE_ID",
-                    "error": "The profile you are trying to access is unavailable.",
-                    "profile_id": profile_id
-                },
-                debug_info={
-                    "exception": "InvalidProfileIDException",
-                    "detail": "Profile ID '{}' is invalid or does not exist.".format(profile_id)
-                },
-                message="We couldn't find your profile. Please try again or contact support if the issue persists."
-            )
+        # if not ValidationHelper.validate_object_id(object_id=profile_id):
+        #     return ApiResponse.error(
+        #         response=response,
+        #         data={
+        #             "error_code": "INVALID_PROFILE_ID",
+        #             "error": "The profile you are trying to access is unavailable.",
+        #             "profile_id": profile_id
+        #         },
+        #         debug_info={
+        #             "exception": "InvalidProfileIDException",
+        #             "detail": "Profile ID '{}' is invalid or does not exist.".format(profile_id)
+        #         },
+        #         message="We couldn't find your profile. Please try again or contact support if the issue persists."
+        #     )
             
         country_code = request.data.get('country_code', None)
         user_mobile_number = request.data.get('mobile_number', None)
@@ -2304,26 +2298,23 @@ class MobileUpdateView(APIView):
         
         projection = {"default_language": 1, "mobile_number": 1}
         query = {
-            '_id': ObjectId(profile_id),
+            # '_id': ObjectId(profile_id),
             'user_id': ObjectId(user_id),
             'is_primary_profile': True,
             'is_active': True,
         }
         user_profile = fetch_user_profile(query=query, projection=projection)
-        
+
         if not user_profile:
             return ApiResponse.error(
                 response=response,
                 data={
-                    "error_code": "UPDATE_NOT_ALLOWED",
-                    "error": "Only the primary profile is allowed to update the mobile number.",
-                    "details": {
-                        "profile_id": profile_id
-                    }
+                    "error_code": "PROFILE_NOT_FOUND",
+                    "error": "Profile not found."
                 },
-                message="You do not have permission to update the mobile number. Only the primary profile can perform this action."
+                message="Profile not found."
             )
-        
+
         # if "mobile_number" in user_profile and user_mobile_number == user_profile.get("mobile_number"):
         #     return ApiResponse.error(
         #         response=response,
@@ -2375,7 +2366,7 @@ class VerifyMobileOTPView(APIView):
         tags=["Mobile Authentication APIs"],
         description='Endpoint to verify the OTP sent to the user\'s mobile number for updating the mobile.',
         summary="Verify Mobile Number OTP",
-        parameters=[serializers.ProfileIdInputSerializer]
+        # parameters=[serializers.ProfileIdInputSerializer]
     )
     def post(self, request, *args, **kwargs):
         """
@@ -2394,7 +2385,7 @@ class VerifyMobileOTPView(APIView):
         user_input = request.data
         
         user_id = request.user.get('id')
-        profile_id = request.query_params.get('profile_id', None)
+        # profile_id = request.query_params.get('profile_id', None)
 
         # Validate input parameters.
         if not ValidationHelper.validate_object_id(object_id=user_id):
@@ -2412,20 +2403,20 @@ class VerifyMobileOTPView(APIView):
                 message="Permission denied. Please check your credentials or contact support."
             )
         
-        if not ValidationHelper.validate_object_id(object_id=profile_id):
-            return ApiResponse.error(
-                response=response,
-                data={
-                    "error_code": "INVALID_PROFILE_ID",
-                    "error": "The profile you are trying to access is unavailable.",
-                    "profile_id": profile_id
-                },
-                debug_info={
-                    "exception": "InvalidProfileIDException",
-                    "detail": "Profile ID '{}' is invalid or does not exist.".format(profile_id)
-                },
-                message="We couldn't find your profile. Please try again or contact support if the issue persists."
-            )
+        # if not ValidationHelper.validate_object_id(object_id=profile_id):
+        #     return ApiResponse.error(
+        #         response=response,
+        #         data={
+        #             "error_code": "INVALID_PROFILE_ID",
+        #             "error": "The profile you are trying to access is unavailable.",
+        #             "profile_id": profile_id
+        #         },
+        #         debug_info={
+        #             "exception": "InvalidProfileIDException",
+        #             "detail": "Profile ID '{}' is invalid or does not exist.".format(profile_id)
+        #         },
+        #         message="We couldn't find your profile. Please try again or contact support if the issue persists."
+        #     )
 
         # Check for missing required fields
         missing_required_fields = ValidationHelper.validate_required_fields(user_input=user_input, required_fields=['otp', 'otp_token'])
@@ -2500,7 +2491,7 @@ class VerifyMobileOTPView(APIView):
         
         projection = {"default_language": 1, "mobile_number": 1}
         query = {
-            '_id': ObjectId(profile_id),
+            # '_id': ObjectId(profile_id),
             'user_id': ObjectId(user_id),
             'is_primary_profile': True,
             'is_active': True,
@@ -2511,13 +2502,10 @@ class VerifyMobileOTPView(APIView):
             return ApiResponse.error(
                 response=response,
                 data={
-                    "error_code": "UPDATE_NOT_ALLOWED",
-                    "error": "Only the primary profile is allowed to update the mobile number.",
-                    "details": {
-                        "profile_id": profile_id
-                    }
+                    "error_code": "PROFILE_NOT_FOUND",
+                    "error": "Profile not found."
                 },
-                message="You do not have permission to update the mobile number. Only the primary profile can perform this action."
+                message="Profile not found."
             )
 
         # if "mobile_number" in user_profile and mobile_number == user_profile.get("mobile_number"):
@@ -2572,12 +2560,12 @@ class VerifyMobileOTPView(APIView):
                     data={
                         "error_code": "PROFILE_OR_USER_NOT_FOUND",
                         "error": "The update operation failed because either the user profile or user record could not be found.",
-                        "profile_id": profile_id,
+                        # "profile_id": profile_id,
                         "message": "The user profile or user record was not found. Please check the profile ID and try again."
                     },
                     debug_info={
                         "exception": "ProfileOrUserNotFoundException",
-                        "detail": "Update attempt failed. No matching user profile or user record found for ID: {}".format(profile_id)
+                        "detail": "Update attempt failed. No matching user profile"
                     },
                     message="Mobile number update failed. Please ensure that the profile exists and try again."
                 )
