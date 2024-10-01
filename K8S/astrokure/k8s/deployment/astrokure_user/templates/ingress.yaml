@@ -73,6 +73,13 @@ spec:
             name: {{ .Values.service.notification }}
             port:
               number: {{ .Values.service.externalPort }}
+      - pathType: Prefix
+        path: /api/v1/blogs/
+        backend:
+          service:
+            name: {{ .Values.service.blogs }}
+            port:
+              number: {{ .Values.service.externalPort }}
       - pathType: Exact
         path: /api/v1/user/swagger/
         backend:
@@ -110,6 +117,13 @@ spec:
               number: {{ .Values.service.externalPort }}
       - pathType: Exact
         path: /api/v1/notification/swagger/
+        backend:
+          service:
+            name: block-paths
+            port:
+              number: {{ .Values.service.externalPort }}
+      - pathType: Exact
+        path: /api/v1/blogs/swagger/
         backend:
           service:
             name: block-paths
