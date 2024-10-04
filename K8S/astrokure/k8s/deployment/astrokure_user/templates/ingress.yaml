@@ -74,7 +74,7 @@ spec:
             port:
               number: {{ .Values.service.externalPort }}
       - pathType: Prefix
-        path: /api/v1/blogs/
+        path: /api/v1/article-blogs/
         backend:
           service:
             name: {{ .Values.service.blogs }}
@@ -123,7 +123,7 @@ spec:
             port:
               number: {{ .Values.service.externalPort }}
       - pathType: Exact
-        path: /api/v1/blogs/swagger/
+        path: /api/v1/article-blogs/swagger/
         backend:
           service:
             name: block-paths
