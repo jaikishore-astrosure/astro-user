@@ -70,7 +70,7 @@ spec:
         path: /api/v1/notification/
         backend:
           service:
-            name: {{ .Values.service.notification }}
+            name: {{ .Values.service.notifications }}
             port:
               number: {{ .Values.service.externalPort }}
       - pathType: Prefix
