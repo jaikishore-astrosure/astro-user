@@ -18,7 +18,7 @@ service:
   language: astrokure-language-dev
   llm: astrokure-llm-dev
   compatibility: astrokure-compatibility-dev
-  notification: astrokure-notification-dev
+  notifications: astrokure-notifications-dev
   blogs: astrokure-blogs-dev
 resources:
   limits:
