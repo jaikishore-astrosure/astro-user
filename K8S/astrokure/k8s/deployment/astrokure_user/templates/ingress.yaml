@@ -115,4 +115,18 @@ spec:
             name: block-paths
             port:
               number: {{ .Values.service.externalPort }}
+      - pathType: Exact
+        path: /api/v1/notification/swagger/
+        backend:
+          service:
+            name: block-paths
+            port:
+              number: {{ .Values.service.externalPort }}
+      - pathType: Exact
+        path: /api/v1/aritcle-blogs/swagger/
+        backend:
+          service:
+            name: block-paths
+            port:
+              number: {{ .Values.service.externalPort }}
       
