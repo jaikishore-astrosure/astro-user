@@ -5,6 +5,7 @@ from rest_framework.views import APIView
 from drf_spectacular.utils import extend_schema
 from rest_framework.response import Response
 import requests
+import random
 from pymongo import UpdateOne, UpdateMany
 
 from django.conf import settings
@@ -54,6 +55,8 @@ from rest_framework import status
 
 from bson import ObjectId
 from icecream import ic as pretty_print
+
+from .models import WorldCitiesModel
 
 import logging
 logger = logging.getLogger(__name__)
@@ -2861,12 +2864,34 @@ class SearchGeolocationAPIView(APIView):
                 validation_result.get('country'),                                                                                                         
                 validation_result.get('pincode')                                                                                                          
             )                                                                                                                                         
-                                                                                                                                                    
+
             if not location_data:                                                                                                                     
                 return ApiResponse.error(response, data={'error': 'Failed to fetch geolocation data'}, message="Failed to fetch geolocation data")    
-                                                                                                                                                    
+            
+            location_data.update(
+                {
+                    'id': self.generate_unique_id(10),
+                    "city_name": validation_result.get('city'),
+                    "state_name": validation_result.get('state'),
+                    "country_name": validation_result.get('country'),
+                })
+            _ = WorldCitiesModel.save_location(payload=location_data)
+            
+            for key in ['_id', 'created_at', 'updated_at']:
+                location_data.pop(key, None)
+            
             return ApiResponse.success(response=response, data=location_data)                                                                         
         except Exception as e:                                                                                                                        
             print('An exception occurred')                                                                                                            
             get_traceback_str(e)                                                                                                                      
             return ApiResponse.internal_server_error(response=response, data={'error': 'An exception occurred', 'exception': str(e)})
+        
+    def generate_unique_id(self, length=10):
+        # Ensure the first digit is not 0 to maintain 10 digits
+        first_digit = random.randint(1, 9)
+        remaining_digits = random.choices(range(10), k=length - 1)
+        
+        # Combine the first digit with the remaining random digits
+        unique_id = str(first_digit) + ''.join(map(str, remaining_digits))
+        
+        return unique_id
