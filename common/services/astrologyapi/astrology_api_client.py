@@ -143,7 +143,7 @@ class AstrologyApiClient:
         if response is not None:
             subject = f"Astrology API Failure Notification: {response.request.method} {response.url}"
             message = f"""
-            An Astrology API request has failed.
+            An Astrology API request has failed on `{settings.STAGE_SETUP.upper()}` environment.
 
             URL: {response.url}
             Method: {response.request.method}
@@ -157,7 +157,7 @@ class AstrologyApiClient:
         else:
             subject = f"Astrology API Failure Notification: {method} {url}"
             message = f"""
-            An Astrology API request has failed.
+            An Astrology API request has failed on `{settings.STAGE_SETUP.upper()}` environment.
 
             URL: {url}
             Method: {method}
@@ -168,6 +168,6 @@ class AstrologyApiClient:
             Response Text: 
             Exception Text: {message}
             """
-        recipient_list = [settings.ADMIN_EMAIL]  # Add the email addresses of the recipients here
+        recipient_list = settings.ADMIN_EMAIL  # Add the email addresses of the recipients here
         email_service_manager_object = EmailServiceManager()
         email_service_manager_object.dispatch_email(subject, recipient_list, message=message)
