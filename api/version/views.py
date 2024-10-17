@@ -106,6 +106,7 @@ class AppVersionAPIView(APIView):
             # First, check if current version is at least the minimum version
             if current_version < min_version:
                 is_force_update = True
+                update_required = True
                 update_message = force_update_message
             else:
                 # If current version meets minimum requirements, check against latest version
@@ -113,6 +114,7 @@ class AppVersionAPIView(APIView):
                     # Check major version for force update
                     if current_version[0] < latest_version[0]:
                         is_force_update = True
+                        update_required = True
                         update_message = force_update_message
                     # Check minor and patch versions for regular update
                     elif current_version[1] < latest_version[1] or current_version[2] < latest_version[2]:
