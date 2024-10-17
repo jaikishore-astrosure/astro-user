@@ -1376,7 +1376,7 @@ class UserProfileCreateRetrieveUpdateDeleteView(APIView):
         }
         profile = fetch_user_profile(query=query, projection=projection)
         
-        profile = payload.copy()
+        profile = profile.copy()
         for key in ['user_id', 'birth_advance_panchang', 'birth_nakshatra_number', 'birth_zodiac_sign', 'updated_at', 'date_of_join', 'is_active']:
             if key in profile:
                 profile.pop(key, None)
