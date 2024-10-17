@@ -123,6 +123,7 @@ class AppVersionAPIView(APIView):
                     update_message = 'You are already using the latest version.'
 
             response_data = {
+                'latest_version': version_data.get('latest_version', '0.0.0'),                
                 'update_required': update_required,
                 'is_force_update': is_force_update,
                 'update_message': update_message,
