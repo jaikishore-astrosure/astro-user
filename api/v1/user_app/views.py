@@ -1289,6 +1289,11 @@ class UserProfileCreateRetrieveUpdateDeleteView(APIView):
             
             place_of_birth = payload.get('place_of_birth')
             
+            if 'is_mannual_entry' in place_of_birth:
+                payload['place_of_birth'].update({
+                    'utc_offset': 5.5
+                })
+            
             request_payload_data = {
                 'day': day,
                 'month': month,
@@ -1297,7 +1302,7 @@ class UserProfileCreateRetrieveUpdateDeleteView(APIView):
                 'min': minutes,
                 'lat': place_of_birth.get('latitude'),
                 'lon': place_of_birth.get('longitude'),
-                'tzone': place_of_birth.get('utc_offset'), # Should be made dynamic once confirmed
+                'tzone': place_of_birth.get('utc_offset', 5.5), # Should be made dynamic once confirmed
             }
             
             # --- Start birth nakshatra number logic ---
@@ -1490,6 +1495,11 @@ class UserProfileCreateRetrieveUpdateDeleteView(APIView):
             
             place_of_birth = payload.get('place_of_birth')
             
+            if 'is_mannual_entry' in place_of_birth:
+                payload['place_of_birth'].update({
+                    'utc_offset': 5.5
+                })
+                
             request_payload_data = {
                 'day': day,
                 'month': month,
@@ -1498,7 +1508,7 @@ class UserProfileCreateRetrieveUpdateDeleteView(APIView):
                 'min': minutes,
                 'lat': place_of_birth.get('latitude'),
                 'lon': place_of_birth.get('longitude'),
-                'tzone': place_of_birth.get('utc_offset'), # Should be made dynamic once confirmed
+                'tzone': place_of_birth.get('utc_offset', 5.5), # Should be made dynamic once confirmed
             }
             
             # --- Start birth nakshatra number logic ---
