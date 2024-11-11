@@ -104,6 +104,7 @@ EMAIL_BACKEND=env.get_value('EMAIL_BACKEND')
 DEFAULT_FROM_EMAIL=env.get_value('DEFAULT_FROM_EMAIL')
 
 AWS_SES_AUTO_THROTTLE = 0.5  # (default; safety factor applied to rate limit)
+ADMIN_EMAIL=env.list('ADMIN_EMAIL')
 
 KARIX_ACCOUNT_SID=env.get_value('KARIX_ACCOUNT_SID')
 KARIX_AUTH_TOKEN=env.get_value('KARIX_AUTH_TOKEN')
@@ -301,4 +302,3 @@ if not DISABLE_ALL_CUSTOM_LOGGING:
         },
     }
     
-              

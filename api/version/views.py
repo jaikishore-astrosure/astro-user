@@ -1,18 +1,14 @@
 from rest_framework.views import APIView
 from django.http import HttpResponse
-from drf_spectacular.utils import extend_schema, OpenApiResponse
+from drf_spectacular.utils import extend_schema
 
-from rest_framework.response import Response
-from rest_framework.status import (
-    HTTP_200_OK,
-    HTTP_400_BAD_REQUEST,
-    HTTP_401_UNAUTHORIZED,
-    HTTP_403_FORBIDDEN,
-)
+from common.services import MongoDBServiceManager
+from config import MongoDBCollections
+from common.utils import (ApiResponse)
 
-from apps.version.models import Version
+import re
 
-from .serializers import VersionCheckSerializer, VersionResponseSerializer
+from .serializers import (VersionCheckSerializer, CommonVersionResponseSerializer)
 # Create your views here.
 
 class HeartBeatView(APIView):
@@ -40,48 +36,102 @@ class HeartBeatView(APIView):
         return HttpResponse("🟢 Server is up and running.")
 
 
-class AppAPIVersionView(APIView):
-    permission_classes = []
+
+class AppVersionAPIView(APIView):
     authentication_classes = []
+    permission_classes = []
     serializer_class = VersionCheckSerializer
+    
+    VERSION_PATTERN = r'^\d+\.\d+\.\d+$'
+
+    def validate_request_data(self, request_data):
+        current_version = request_data.get('current_version')
+        platform = request_data.get('platform')
+
+        if not current_version:
+            return False, {'error': 'Current version is required.'}
+
+        if not platform or platform not in ['ios', 'android', 'web']:
+            return False, {'error': 'Invalid or missing platform. Must be one of "ios", "android", "web".'}
+
+        if not re.match(self.VERSION_PATTERN, current_version):
+            return False, {'error': 'Invalid version format. It must follow the format: major.minor.patch (e.g., 1.0.0).'}
+
+        return True, {'current_version': current_version, 'platform': platform}
+
+    def fetch_version_data(self, platform):
+        configurations_collection = MongoDBCollections.CONFIGURATIONS_COLLECTION
+        mongodb_service_manager_object = MongoDBServiceManager()
+        
+        query = {"_id": "app_version_config"}
+        projection = {f"platforms.{platform}": 1}
+        
+        result = mongodb_service_manager_object.read_document(
+            collection_name=configurations_collection, 
+            query=query,
+            projection=projection
+        )
+        return result.get('platforms', {}).get(platform, {})
+
+    def version_string_to_tuple(self, version_str):
+        return tuple(map(int, version_str.split('.')))
 
     @extend_schema(
         tags=["Version & System API"],
         description='Available App Versioning API',
         summary="Version API",
-        parameters=[VersionCheckSerializer],
-        responses={
-            HTTP_200_OK: VersionResponseSerializer,
-            HTTP_400_BAD_REQUEST: OpenApiResponse(response=None,  description='BAD REQUEST'),
-            HTTP_401_UNAUTHORIZED: OpenApiResponse(response=None,  description='UNAUTHORIZED'),
-            HTTP_403_FORBIDDEN: OpenApiResponse(response=None,  description='FORBIDDEN'),
-        }
+        responses=CommonVersionResponseSerializer
     )
-    def get(self, request, **kwargs):
-        '''
-        APP Version Check
-        parameters:
-        device_type: <str> ["android", "ios"]
-        app_version: <str> "0.0.1"
-        '''
-        payload = request.query_params
+    def post(self, request, *args, **kwargs):
+        try:
+            is_valid, validation_result = self.validate_request_data(request.data)
+            if not is_valid:
+                return ApiResponse.error(data=validation_result)
 
-        response_data = {
-            "versionCompatible": False,
-            "updateAvailable": False
-        }
+            platform = validation_result['platform']
+            current_version = self.version_string_to_tuple(validation_result['current_version'])
 
-        version_objects = Version.objects.all()
+            version_data = self.fetch_version_data(platform)
+            if not version_data:
+                return ApiResponse.not_found(data={'error': f'No version data found for platform: {platform}'})
 
-        latest_version_object = version_objects.filter(device_type=payload['device_type'], app_version=payload['app_version'])
-        if latest_version_object.exists():
-            latest_version_object = latest_version_object.first()
-            response_data["versionCompatible"] = latest_version_object.is_active
+            min_version = self.version_string_to_tuple(version_data.get('min_version', '0.0.0'))
+            latest_version = self.version_string_to_tuple(version_data.get('latest_version', '0.0.0'))
+            
+            is_force_update = False
+            update_required = False
+            update_message = version_data.get('update_message', '')
+            force_update_message = version_data.get('force_update_message', '')
 
-        latest_version_object = version_objects.filter(device_type=payload['device_type'], app_version__gt=payload['app_version'], is_active=True)
-        if latest_version_object.exists():
-            latest_version_object = latest_version_object.first()
-            response_data["updateAvailable"] = latest_version_object.is_active
+            # First, check if current version is at least the minimum version
+            if current_version < min_version:
+                is_force_update = True
+                update_required = True
+                update_message = force_update_message
+            else:
+                # If current version meets minimum requirements, check against latest version
+                if current_version < latest_version:
+                    # Check major version for force update
+                    if current_version[0] < latest_version[0]:
+                        is_force_update = True
+                        update_required = True
+                        update_message = force_update_message
+                    # Check minor and patch versions for regular update
+                    elif current_version[1] < latest_version[1] or current_version[2] < latest_version[2]:
+                        update_required = True
+                else:
+                    update_message = 'You are already using the latest version.'
 
-        return Response(response_data, status=HTTP_200_OK)
+            response_data = {
+                'latest_version': version_data.get('latest_version', '0.0.0'),                
+                'update_required': update_required,
+                'is_force_update': is_force_update,
+                'update_message': update_message,
+                'app_url': version_data.get('app_url', '')
+            }
 
+            return ApiResponse.success(data=response_data)
+
+        except Exception as e:
+            print(f'An error occurred: {e}')
+            return ApiResponse.internal_server_error(data={'error': 'An internal server error occurred.', 'exception': str(e)})
