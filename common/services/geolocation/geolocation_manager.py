@@ -48,8 +48,8 @@ class GeolocationServiceManager:
                 lat = location_data['lat']
                 lng = location_data['lng']
                 
+                location_from_coordinates = self.get_location_from_coordinates(lat, lng)
                 timezone_info = self.get_timezone(lat, lng)
-                print('timezone_info: ', timezone_info)
                 
                 return {'display_name': display_name, 'latitude': lat, 'longitude': lng, 'offset': timezone_info.get('offset'), 'utc_offset': timezone_info.get('utc_offset'), 'timezone': timezone_info.get('timezone')}
             else:
@@ -90,4 +90,43 @@ class GeolocationServiceManager:
                 return {'offset': offset, 'utc_offset': utc_offset, 'timezone': timezone_id}
         except Exception as e:
             print(f"Error fetching timezone: {e}")
+            return {}
+        
+    def get_location_from_coordinates(self, lat, lng):
+        """
+        Retrieve city, state, and country information from latitude and longitude.
+        
+        Args:
+        - lat (float): Latitude of the location
+        - lng (float): Longitude of the location
+        
+        Returns:
+        - dict: {'city': city, 'state': state, 'country': country} if successful, None otherwise
+        """
+        url = f'https://maps.googleapis.com/maps/api/geocode/json?latlng={lat},{lng}&key={self.api_key}'
+        
+        try:
+            response = requests.get(url)
+            data = response.json()
+            
+            if data['status'] == 'OK':
+                address_components = data['results'][0]['address_components']
+                
+                # Initialize variables for city, state, and country
+                city, state, country = None, None, None
+                
+                # Loop through address components to find relevant information
+                for component in address_components:
+                    if 'locality' in component['types']:
+                        city = component['long_name']
+                    elif 'administrative_area_level_1' in component['types']:
+                        state = component['long_name']
+                    elif 'country' in component['types']:
+                        country = component['long_name']
+                
+                return {'city': city, 'state': state, 'country': country}
+            else:
+                return {}
+        except Exception as e:
+            print(f"Error fetching location from coordinates: {e}")
             return {}

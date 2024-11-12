@@ -1292,10 +1292,27 @@ class UserProfileCreateRetrieveUpdateDeleteView(APIView):
             
             place_of_birth = payload.get('place_of_birth')
             
-            if 'is_mannual_entry' in place_of_birth:
-                payload['place_of_birth'].update({
-                    'utc_offset': 5.5
+            if 'is_mannual_entry' in place_of_birth and place_of_birth.get('is_mannual_entry', False):
+                
+                # Convert the string to float
+                latitude = float(place_of_birth.pop('latitude', ''))
+                longitude = float(place_of_birth.pop('longitude', ''))
+                
+                location_result = self.fetch_geolocation(latitude, longitude)
+                
+                location_result.update({
+                    'city_name': location_result.pop('city', None),
+                    'state_name': location_result.pop('state', None),
+                    'country_name': location_result.pop('country', None),
+                    'latitude': latitude,
+                    'longitude': longitude
                 })
+                
+                payload['place_of_birth'].update(**location_result)
+                
+                # payload['place_of_birth'].update({
+                #     'utc_offset': 5.5
+                # })
             
             request_payload_data = {
                 'day': day,
@@ -1395,6 +1412,13 @@ class UserProfileCreateRetrieveUpdateDeleteView(APIView):
         update_user_profile_related_information(user_id=user_id, profile_id=profile_id, token=token)
 
         return ApiResponse.success(response=response, data=profile, message="Profile updated successfully")
+    
+    def fetch_geolocation(self, lat, lng):                                                                                             
+        geolocation_service = GeolocationServiceManager()                         
+        location_timezon_data = geolocation_service.get_timezone(lat, lng)                                                            
+        location_data = geolocation_service.get_location_from_coordinates(lat, lng)                                                            
+        
+        return {**location_timezon_data, **location_data}  
     
     @extend_schema(
         tags=["User Profile"],
@@ -1498,10 +1522,27 @@ class UserProfileCreateRetrieveUpdateDeleteView(APIView):
             
             place_of_birth = payload.get('place_of_birth')
             
-            if 'is_mannual_entry' in place_of_birth:
-                payload['place_of_birth'].update({
-                    'utc_offset': 5.5
+            if 'is_mannual_entry' in place_of_birth and place_of_birth.get('is_mannual_entry', False):
+                
+                # Convert the string to float
+                latitude = float(place_of_birth.pop('latitude', ''))
+                longitude = float(place_of_birth.pop('longitude', ''))
+                
+                location_result = self.fetch_geolocation(latitude, longitude)
+                
+                location_result.update({
+                    'city_name': location_result.pop('city', None),
+                    'state_name': location_result.pop('state', None),
+                    'country_name': location_result.pop('country', None),
+                    'latitude': latitude,
+                    'longitude': longitude
                 })
+                
+                payload['place_of_birth'].update(**location_result)
+                
+                # payload['place_of_birth'].update({
+                #     'utc_offset': 5.5
+                # })
                 
             request_payload_data = {
                 'day': day,
