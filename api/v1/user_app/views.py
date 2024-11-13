@@ -331,13 +331,16 @@ class UserLoginView(APIView):
         prepare_jwt_data = None
         token_hash = None
         user_blocked = False
-                
+        
+        country_code = payload.get("country_code")
+        
         extra_secret_data = {
             'target_cred': target_cred,
             'is_social_login': payload.get("is_social_login"),
             'login_type': payload.get("login_type"),
             'social_user_id': payload.get("social_user_id"),
             'mobile_number': payload.get("mobile_number"),
+            'country_code': country_code,
             'email': payload.get("email").lower() if payload.get("email") else None,
             'is_verified': False,
             'is_active': True
@@ -453,8 +456,9 @@ class UserLoginView(APIView):
                 start_time_send_otp = time.time()
                 if login_type == "email":
                     success, message = send_otp_over_mail(token_hash=token_hash, email_address=target_cred, language=default_language)
-                elif login_type == "mobile":
-                    success, message = send_otp_over_sms(token_hash=token_hash, mobile_number=target_cred, language=default_language)
+                elif login_type == "mobile_number":
+                    mobile_number_with_country_code = [f"{country_code}{target_cred}"]
+                    success, message = send_otp_over_sms(token_hash=token_hash, mobile_number=mobile_number_with_country_code, language=default_language)
                 execution_timer(start_time=start_time_send_otp, message=f"Call send_otp_over_{login_type}")
         else:
             print(" ==> Processing for existing user...")
@@ -471,6 +475,15 @@ class UserLoginView(APIView):
                     start_time_send_otp = time.time()
                     success, message = send_otp_over_mail(token_hash=token_hash, email_address=target_cred, language=default_language)
                     execution_timer(start_time=start_time_send_otp, message="Call send_otp_over_mail")
+                
+                start_time_send_otp = time.time()
+                if not payload.get("is_social_login") and payload.get("login_type") == "mobile_number":
+                    
+                    mobile_number_with_country_code = [f"{target_cred}"]
+                    print('mobile_number_with_country_code: ', mobile_number_with_country_code)
+                    success, message = send_otp_over_sms(token_hash=token_hash, mobile_number=mobile_number_with_country_code, language=default_language)
+                    
+                execution_timer(start_time=start_time_send_otp, message=f"Call send_otp_over_{login_type}")
                 
                 if payload.get("is_social_login"):
                     start_time_prepare_2f_jwt_token = time.time()

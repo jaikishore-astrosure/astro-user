@@ -1,64 +1,79 @@
 from django.conf import settings
-from karix import ApiClient
-# from karix.exceptions import KarixException
 from django.utils.translation import gettext as _
 import traceback
+import requests
+import json
 
 class SMSServiceManager:
-    """
-    A class to manage the Karix SMS service.
+    
+    def __init__(self):
+       
+        self.auth_token = settings.SMS_API_AUTH_TOKEN_KEY
+        print('self.auth_token: ', self.auth_token)
+        self.dlt_entity_id = settings.DLT_ENTITY_ID
+        print('self.dlt_entity_id : ', self.dlt_entity_id )
+        self.dlt_template_id = settings.DLT_TEMPLATE_ID
+        print('self.dlt_template_id: ', self.dlt_template_id)
 
-    Attributes:
-    - account_sid (str): The Karix account SID.
-    - auth_token (str): The Karix auth token.
-    """
 
-    def __init__(self, account_sid=None, auth_token=None):
-        """
-        Initialize the KarixSMSManager with the account SID and auth token.
+    def _prepare_headers(self):
+        print('__prepare_headers')
+        return {
+            'Content-Type': 'application/json',
+            'Authorization': f'Basic {self.auth_token}'
+        }
 
-        Args:
-        - account_sid (str): The Karix account SID. Defaults to settings.KARIX_ACCOUNT_SID.
-        - auth_token (str): The Karix auth token. Defaults to settings.KARIX_AUTH_TOKEN.
-        """
-        self.account_sid = account_sid or settings.KARIX_ACCOUNT_SID
-        self.auth_token = auth_token or settings.KARIX_AUTH_TOKEN
-        self.client = KarixClient(account_sid=self.account_sid, auth_token=self.auth_token)
 
-    def send_sms(self, recipient_number, subject, message_body, sender_id=None):
-        """
-        Send an SMS message using the Karix client.
-
-        Args:
-        - message_body (str): The message body.
-        - subject (str): The subject.
-        - sender_id (str): The sender ID or number. Defaults to settings.KARIX_SMS_SENDER_ID.
-        - recipient_number (str): The recipient number.
-
-        Returns:
-        - dict: The response from the Karix API.
-        """
-        try:
+    def send_sms(self, recipient_number, message_body):
+        print('message_body: ', message_body)
+        print('send_sms:')
+        print('recipient_number: ', recipient_number)
+        
+        # try:
             
-            sender_id = sender_id or settings.KARIX_SENDER_ID
-            
-            response = self.client.messages.create(
-                from_=sender_id,
-                to=recipient_number,
-                subject=subject,
-                body=message_body
-            )
-            
-            return True, response
-        except KarixException as e:
-            # Handle Karix exceptions
-            traceback.print_exc()  # Print traceback for debugging
-            return None, _(f'Karix Exception: {str(e)}')
-        except Exception as e:
-            # Handle exceptions here
-            # You can log the error, raise a custom exception, or return an error message
-            # For now, we'll just print the error message
-            print(f"An error occurred: {str(e)}")
-            return False, _(f'Exception: {str(e)}')
+        headers = self._prepare_headers()
+        print('headers: ', headers)
+
+        url = "https://sms.byteplusapi.com/sms/openapi/send_sms"
+
+        mobile_number = ','.join(recipient_number)
+        print('mobile_number: ', mobile_number)
+        
+        # payload = json.dumps({
+        #     "PhoneNumbers": mobile_number,
+        #     "Content": message_body,
+        #     "From": "ASTSUR",
+        #     "Extra": {
+        #         "DltEntityId": self.dlt_entity_id,
+        #         "DltTemplateId": self.dlt_entity_id
+        #     }
+        # })
+        
+        # " 117456 is the OTP to login to AstroSure. Valid for next 8 minutes.",
+        payload = json.dumps({
+            "PhoneNumbers": mobile_number,
+            "Content": message_body,
+            "From": "ASTSUR",
+            "Extra": {
+                "DltEntityId": self.dlt_entity_id,
+                "DltTemplateId": self.dlt_template_id
+            }
+        })
+        
+        print('\n\npayload: ', payload)
+        print('\n\n')
+
+        response = requests.request("POST", url, headers=headers, data=payload)
+
+        print(response.text)
+        
+        return True, response
+        
+        # except Exception as e:
+        #     # Handle exceptions here
+        #     # You can log the error, raise a custom exception, or return an error message
+        #     # For now, we'll just print the error message
+        #     print(f"An error occurred: {str(e)}")
+        #     return False, _(f'Exception: {str(e)}')
 
 
