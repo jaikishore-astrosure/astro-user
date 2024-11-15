@@ -5,6 +5,7 @@ from rest_framework.views import APIView
 from drf_spectacular.utils import extend_schema
 from rest_framework.response import Response
 import requests
+import random
 from pymongo import UpdateOne, UpdateMany
 
 from django.conf import settings
@@ -54,6 +55,8 @@ from rest_framework import status
 
 from bson import ObjectId
 from icecream import ic as pretty_print
+
+from .models import WorldCitiesModel
 
 import logging
 logger = logging.getLogger(__name__)
@@ -328,13 +331,16 @@ class UserLoginView(APIView):
         prepare_jwt_data = None
         token_hash = None
         user_blocked = False
-                
+        
+        country_code = payload.get("country_code")
+        
         extra_secret_data = {
             'target_cred': target_cred,
             'is_social_login': payload.get("is_social_login"),
             'login_type': payload.get("login_type"),
             'social_user_id': payload.get("social_user_id"),
             'mobile_number': payload.get("mobile_number"),
+            'country_code': country_code,
             'email': payload.get("email").lower() if payload.get("email") else None,
             'is_verified': False,
             'is_active': True
@@ -450,8 +456,9 @@ class UserLoginView(APIView):
                 start_time_send_otp = time.time()
                 if login_type == "email":
                     success, message = send_otp_over_mail(token_hash=token_hash, email_address=target_cred, language=default_language)
-                elif login_type == "mobile":
-                    success, message = send_otp_over_sms(token_hash=token_hash, mobile_number=target_cred, language=default_language)
+                elif login_type == "mobile_number":
+                    mobile_number_with_country_code = [f"{country_code}{target_cred}"]
+                    success, message = send_otp_over_sms(token_hash=token_hash, mobile_number=mobile_number_with_country_code, language=default_language)
                 execution_timer(start_time=start_time_send_otp, message=f"Call send_otp_over_{login_type}")
         else:
             print(" ==> Processing for existing user...")
@@ -468,6 +475,15 @@ class UserLoginView(APIView):
                     start_time_send_otp = time.time()
                     success, message = send_otp_over_mail(token_hash=token_hash, email_address=target_cred, language=default_language)
                     execution_timer(start_time=start_time_send_otp, message="Call send_otp_over_mail")
+                
+                start_time_send_otp = time.time()
+                if not payload.get("is_social_login") and payload.get("login_type") == "mobile_number":
+                    
+                    mobile_number_with_country_code = [f"{target_cred}"]
+                    print('mobile_number_with_country_code: ', mobile_number_with_country_code)
+                    success, message = send_otp_over_sms(token_hash=token_hash, mobile_number=mobile_number_with_country_code, language=default_language)
+                    
+                execution_timer(start_time=start_time_send_otp, message=f"Call send_otp_over_{login_type}")
                 
                 if payload.get("is_social_login"):
                     start_time_prepare_2f_jwt_token = time.time()
@@ -1289,10 +1305,27 @@ class UserProfileCreateRetrieveUpdateDeleteView(APIView):
             
             place_of_birth = payload.get('place_of_birth')
             
-            if 'is_mannual_entry' in place_of_birth:
-                payload['place_of_birth'].update({
-                    'utc_offset': 5.5
+            if 'is_mannual_entry' in place_of_birth and place_of_birth.get('is_mannual_entry', False):
+                
+                # Convert the string to float
+                latitude = float(place_of_birth.pop('latitude', ''))
+                longitude = float(place_of_birth.pop('longitude', ''))
+                
+                location_result = self.fetch_geolocation(latitude, longitude)
+                
+                location_result.update({
+                    'city_name': location_result.pop('city', None),
+                    'state_name': location_result.pop('state', None),
+                    'country_name': location_result.pop('country', None),
+                    'latitude': latitude,
+                    'longitude': longitude
                 })
+                
+                payload['place_of_birth'].update(**location_result)
+                
+                # payload['place_of_birth'].update({
+                #     'utc_offset': 5.5
+                # })
             
             request_payload_data = {
                 'day': day,
@@ -1392,6 +1425,13 @@ class UserProfileCreateRetrieveUpdateDeleteView(APIView):
         update_user_profile_related_information(user_id=user_id, profile_id=profile_id, token=token)
 
         return ApiResponse.success(response=response, data=profile, message="Profile updated successfully")
+    
+    def fetch_geolocation(self, lat, lng):                                                                                             
+        geolocation_service = GeolocationServiceManager()                         
+        location_timezon_data = geolocation_service.get_timezone(lat, lng)                                                            
+        location_data = geolocation_service.get_location_from_coordinates(lat, lng)                                                            
+        
+        return {**location_timezon_data, **location_data}  
     
     @extend_schema(
         tags=["User Profile"],
@@ -1495,10 +1535,27 @@ class UserProfileCreateRetrieveUpdateDeleteView(APIView):
             
             place_of_birth = payload.get('place_of_birth')
             
-            if 'is_mannual_entry' in place_of_birth:
-                payload['place_of_birth'].update({
-                    'utc_offset': 5.5
+            if 'is_mannual_entry' in place_of_birth and place_of_birth.get('is_mannual_entry', False):
+                
+                # Convert the string to float
+                latitude = float(place_of_birth.pop('latitude', ''))
+                longitude = float(place_of_birth.pop('longitude', ''))
+                
+                location_result = self.fetch_geolocation(latitude, longitude)
+                
+                location_result.update({
+                    'city_name': location_result.pop('city', None),
+                    'state_name': location_result.pop('state', None),
+                    'country_name': location_result.pop('country', None),
+                    'latitude': latitude,
+                    'longitude': longitude
                 })
+                
+                payload['place_of_birth'].update(**location_result)
+                
+                # payload['place_of_birth'].update({
+                #     'utc_offset': 5.5
+                # })
                 
             request_payload_data = {
                 'day': day,
@@ -2830,8 +2887,8 @@ class SearchGeolocationAPIView(APIView):
             return False, {'error': 'Country Name is required.'}                                                                                      
         if not pincode:                                                                                                                               
             return False, {'error': 'Pincode is required.'}                                                                                           
-        if not ValidationHelper.validate_pincode(pincode):                                                                                            
-            return False, {'error': 'Invalid pincode format. Must be 6 digits.'}                                                                      
+        # if not ValidationHelper.validate_pincode(pincode):                                                                                            
+        #     return False, {'error': 'Invalid pincode format. Must be 6 digits.'}                                                                      
                                                                                                                                                     
         return True, {                                                                                                                                
             'city': city,                                                                                                                             
@@ -2845,7 +2902,7 @@ class SearchGeolocationAPIView(APIView):
         geolocation_service = GeolocationServiceManager()                                                                                             
         location_data = geolocation_service.get_geolocation(city, state, country, pincode)                                                            
         return location_data                                                                                                                          
-                     
+    
     @extend_schema(
         tags=["Search API"],
         description="",
@@ -2853,30 +2910,82 @@ class SearchGeolocationAPIView(APIView):
         request=serializers.LocationSearchSerializer
     )
     @log_execution_time                                                                                                                               
-    def post(self, request, *args, **kwargs):                                                                                                         
-        try:                                                                                                                                          
-            response = Response()                                                                                                                     
-            user_id = request.user.get('id')                                                                                                          
-                                                                                                                                                    
-            if not ValidationHelper.validate_object_id(object_id=user_id):                                                                            
-                return ApiResponse.auth_failed(response, data={"error": "You do not have to permission to perform this action"})                      
-                                                                                                                                                    
-            is_valid, validation_result = self.validate_request_data(request.data)                                                                    
-            if not is_valid:                                                                                                                          
-                return ApiResponse.error(response, data=validation_result)                                                                            
-                                                                                                                                                    
-            location_data = self.fetch_geolocation(                                                                                                   
-                validation_result.get('city'),                                                                                                            
-                validation_result.get('state'),                                                                                                           
-                validation_result.get('country'),                                                                                                         
-                validation_result.get('pincode')                                                                                                          
-            )                                                                                                                                         
-                                                                                                                                                    
-            if not location_data:                                                                                                                     
-                return ApiResponse.error(response, data={'error': 'Failed to fetch geolocation data'}, message="Failed to fetch geolocation data")    
-                                                                                                                                                    
-            return ApiResponse.success(response=response, data=location_data)                                                                         
-        except Exception as e:                                                                                                                        
-            print('An exception occurred')                                                                                                            
-            get_traceback_str(e)                                                                                                                      
+    def post(self, request, *args, **kwargs):
+        response = Response()
+        try:
+            user_id = request.user.get('id')
+            
+            if not ValidationHelper.validate_object_id(object_id=user_id):
+                return ApiResponse.auth_failed(response, data={"error": "You do not have permission to perform this action"})
+            
+            is_valid, validation_data = self.validate_request_data(request.data)
+            if not is_valid:
+                return ApiResponse.error(response, data=validation_data)
+            
+            search_query = {
+                'city_name': {'$regex': f"^{validation_data.get('city')}$", '$options': 'i'},
+                'state_name': {'$regex': f"^{validation_data.get('state')}$", '$options': 'i'},
+                'country_name': {'$regex': f"^{validation_data.get('country')}$", '$options': 'i'}
+            }
+
+            location_response = self._get_location_response(search_query, validation_data)
+            if location_response is None:
+                return ApiResponse.error(response, data={'error': 'Failed to fetch geolocation data'}, message="Failed to fetch geolocation data")
+
+            self._clean_response(location_response)
+            return ApiResponse.success(response=response, data=location_response)
+
+        except Exception as e:
+            print('An exception occurred')
+            get_traceback_str(e)
             return ApiResponse.internal_server_error(response=response, data={'error': 'An exception occurred', 'exception': str(e)})
+
+    def _get_location_response(self, search_query, validation_data):
+        world_cities_result = WorldCitiesModel.get_location(query=search_query)
+        
+        if world_cities_result:
+            return world_cities_result
+        
+        location_data = self.fetch_geolocation(
+            validation_data.get('city'),
+            validation_data.get('state'),
+            validation_data.get('country'),
+            validation_data.get('pincode')
+        )
+        
+        if not location_data:
+            return None
+        
+        location_data.update({
+            'id': self.generate_unique_id(10),
+            "city_name": validation_data.get('city').capitalize(),
+            "state_name": validation_data.get('state').capitalize(),
+            "country_name": validation_data.get('country').capitalize(),
+        })
+        
+        updated_search_query = {
+            'city_name': location_data.get('city_name'),
+            'state_name': location_data.get('state_name'),
+            'country_name': location_data.get('country_name')
+        }
+        
+        world_cities_result = WorldCitiesModel.get_location(query=updated_search_query)
+        if not world_cities_result:
+            WorldCitiesModel.save_location(payload=location_data)
+            return location_data
+        
+        return world_cities_result
+
+    def _clean_response(self, location_response):
+        for key in ['_id', 'created_at', 'updated_at']:
+            location_response.pop(key, None)
+
+    def generate_unique_id(self, length=10):
+        # Ensure the first digit is not 0 to maintain 10 digits
+        first_digit = random.randint(1, 9)
+        remaining_digits = random.choices(range(10), k=length - 1)
+        
+        # Combine the first digit with the remaining random digits
+        unique_id = str(first_digit) + ''.join(map(str, remaining_digits))
+        
+        return unique_id

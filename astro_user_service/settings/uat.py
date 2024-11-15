@@ -122,6 +122,10 @@ ASTRO_USER_ID = env.get_value('ASTRO_USER_ID')
 
 GEOLOCATION_MAP_API_KEY = env.get_value('GEOLOCATION_MAP_API_KEY')
 
+SMS_API_AUTH_TOKEN_KEY = env.get_value('SMS_API_AUTH_TOKEN_KEY')
+DLT_ENTITY_ID = env.get_value('DLT_ENTITY_ID')
+DLT_TEMPLATE_ID = env.get_value('DLT_TEMPLATE_ID')
+
 if not DEBUG:
     # Security settings
     SECURE_HSTS_SECONDS = 31536000

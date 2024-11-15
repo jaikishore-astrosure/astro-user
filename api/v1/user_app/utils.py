@@ -169,15 +169,19 @@ def send_otp_mail(recipient_email, vault_otp_code, language='en'):
     return success, message,
 
 def send_otp_sms(mobile_number, vault_otp_code, language='en'):
+    print('send_otp_sms ------------ : ')
 
-    subject = Constants.SMS_SUBJECT_TEXT,
-    message_body = Constants.SMS_BODY_TEXT.format(otp_code=vault_otp_code),
+    # subject = Constants.SMS_SUBJECT_TEXT
+    # print('subject: ', subject)
+    message_body = f"{vault_otp_code} is the OTP to login to AstroSure. Valid for next 8 minutes."
+    #Constants.SMS_BODY_TEXT.format(otp_code=vault_otp_code)
+    print('message_body: ', message_body)
     
     sms_service_manager_object = SMSServiceManager()
+    print('sms_service_manager_object: ', sms_service_manager_object)
     success, message = sms_service_manager_object.send_sms(
         recipient_number=mobile_number,
-        subject=subject,
-        message_body=message_body,
+        message_body=message_body
     )
     
     pretty_print('* * * * * * * * * * * * * * * * * * * * * * * * * * * *')
