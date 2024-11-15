@@ -593,13 +593,16 @@ class UserLoginView(APIView):
                 
         if not success and user_blocked and (remaining_hour > 0 or remaining_minutes > 0):
 
+            print('otp_block_status: ', user_blocked)
+            print('remaining_hour, remaining_minutes: ', remaining_hour, remaining_minutes)
+            print('language_config: ', language_config)
             response_data = {
                 'otp_block_status': user_blocked,
-                'error': language_config.get('otp_block_error').format(remaining_hour, remaining_minutes)
+                'error': language_config.get('otp_block_error_message').format(remaining_hour, remaining_minutes)
             }
             
             response = ApiResponse.user_blocked(response=response, data=response_data, message=language_config.get('user_blocked_message'))
-        
+        print("END of the function")
         return response
     
     
@@ -701,7 +704,7 @@ class ResendOTPView(APIView):
 
             response_data = {
                 'otp_block_status': user_blocked,
-                'error': language_config.get('otp_block_error').format(remaining_hour, remaining_minutes)
+                'error': language_config.get('otp_block_error_message').format(remaining_hour, remaining_minutes)
             }
             
             response = ApiResponse.user_blocked(response=response, data=response_data)
@@ -837,7 +840,7 @@ class VerifyOTPView(APIView):
                     message = language_config.get('otp_failed_four_time_message').format(otp_counter, Constants.OTP_MAX_TRIES)
                 else:  # ATTEMPT 5
                     user_block_status = True
-                    message = language_config.get('otp_block_error').format(remaining_hour, remaining_minutes)
+                    message = language_config.get('otp_block_error_message').format(remaining_hour, remaining_minutes)
             
             elif login_success and success:
                 
