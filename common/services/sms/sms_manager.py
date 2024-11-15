@@ -24,7 +24,7 @@ class SMSServiceManager:
         }
 
 
-    def send_sms(self, recipient_number, message_body):
+    def send_sms(self, sender, recipient_number, message_body):
         print('message_body: ', message_body)
         print('send_sms:')
         print('recipient_number: ', recipient_number)
@@ -53,12 +53,13 @@ class SMSServiceManager:
         payload = json.dumps({
             "PhoneNumbers": mobile_number,
             "Content": message_body,
-            "From": "ASTSUR",
+            "From": sender,
             "Extra": {
                 "DltEntityId": self.dlt_entity_id,
                 "DltTemplateId": self.dlt_template_id
             }
         })
+        print('payload: ', payload)
         
         print('\n\npayload: ', payload)
         print('\n\n')
