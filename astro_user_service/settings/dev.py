@@ -47,6 +47,7 @@ LANGUAGE_LIST_ENDPOINT_URL = env.get_value('LANGUAGE_LIST_ENDPOINT_URL')
 
 LANGUAGE_TRANSLATION_CACHE_KEY=env.get_value('LANGUAGE_TRANSLATION_CACHE_KEY', default='language_config')
 LANGUAGE_LIST_CACHE_KEY=env.get_value('LANGUAGE_LIST_CACHE_KEY', default='language_list')
+CONFIGURATIONS_LIST_CACHE_KEY=env.get_value('CONFIGURATIONS_LIST_CACHE_KEY', default='configurations_list')
 
 
 # ================================#

@@ -43,7 +43,7 @@ from rest_framework.permissions import AllowAny
 
 from config import Constants, MongoDBCollections
 from common.utils import (get_traceback_str, get_expiry_timestamp, mask_email, mask_mobile, 
-                          ApiResponse, CookieService, get_language_config, 
+                          ApiResponse, CookieService, get_language_config, get_configurations,
                           VEDIC_ASTROLOGY_COUNTRIES, SUPPORTED_LOGIN_TYPES, execution_timer, 
                           extract_date_components, extract_hours_minutes_24_hour, get_zodiac_sign)
 
@@ -1787,6 +1787,7 @@ class ListUserProfilesView(APIView):
         )
         execution_timer(start_time=start_time, message="MongoDBServiceManager list_documents mongodb")
         
+        profiles = []
         start_time = time.time()
         for profile in user_profiles:
             profile['profile_id'] = str(profile.pop('_id'))
@@ -1797,10 +1798,27 @@ class ListUserProfilesView(APIView):
             if 'planetary_positions_location' not in profile:
                 profile['planetary_positions_location'] = profile.get('place_of_birth', {})
             
-        
+            profiles.append(profile['profile_id'])
+            
         execution_timer(start_time=start_time, message="ListUserProfilesView For Loop")
         
-        return ApiResponse.success(response=response, data=user_profiles)
+        language_config = get_configurations()
+        
+        notifications_collection = MongoDBCollections.NOTIFICATIONS_COLLECTION
+        query = {
+            'profile_id': {'$in': profiles},
+            "read": False
+        }
+
+        unread_notifications_count = mongodb_service_manager_object.count_documents(collection_name=notifications_collection, query=query)
+        
+        data_set = {
+            "max_profile_count" : language_config.get('sub_profile_limit', {}).get('sub_profile_max_limit', 3),
+            "unread_notifications_count" : unread_notifications_count if unread_notifications_count else 0,
+            "members" : user_profiles
+        }
+        
+        return ApiResponse.success(response=response, data=data_set)
 
 
 class SetDefaultProfileView(APIView):

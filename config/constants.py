@@ -80,3 +80,5 @@ class MongoDBCollections:
     PLANETARY_POSITIONS_BIRTH_COLLECTION = "planetary_positions_birth"
     PLANETARY_POSITIONS_CURRENT_COLLECTION = "planetary_positions_current"
     
+    NOTIFICATIONS_COLLECTION = 'notifications'
+    

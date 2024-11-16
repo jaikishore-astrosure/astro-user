@@ -9,6 +9,12 @@ from icecream import ic as pretty_print
 from common.utils.language_utils import LanguageApiClient 
 from common.services.memcache import CacheServiceManager
 
+from common.services import (
+    MongoDBServiceManager,
+)
+
+from config import Constants, MongoDBCollections
+
 import logging
 logger = logging.getLogger(__name__)
 
@@ -132,8 +138,9 @@ def get_language_config(language=None):
                 cache_service_manager.set_cache(key=cache_key, value=language_config)
             else:
                 print(f"ERROR : Failed to fetch language config: {response}")
-                return {}
-                
+                return {response}, False
+        
+        print("INFO : Fetched language config for language")
         return language_config
     
     except Exception as e:
@@ -142,6 +149,19 @@ def get_language_config(language=None):
 
 
 def get_languages():
+    """
+    Retrieve the list of supported languages.
+    
+    This function attempts to get the language list from the cache.
+    If the language list is not found in the cache, it fetches the language list
+    from an external API, stores it in the cache, and then returns it.
+    
+    Returns:
+        dict: A dictionary containing the list of supported languages.
+    
+    Raises:
+        Exception: If there is an error fetching the language list from the API.
+    """
     try:
         language_list_cache_key = settings.LANGUAGE_LIST_CACHE_KEY
         
@@ -161,15 +181,69 @@ def get_languages():
                 cache_service_manager.set_cache(key=language_list_cache_key, value=language_list)
             else:
                 print(f"ERROR : Failed to fetch language list : {response}")
-                return {}
-                
+                return {response}, False
+        print("INFO : Successfully fetched language list.")
         return language_list
     
     except Exception as e:
         print(f"ERROR : Error retrieving language list : {str(e)}")
         return {}
-   
+
+
+def get_configurations():
+    """
+    Retrieve the configurations list from the cache or database.
+
+    This function first attempts to get the configurations list from the cache.
+    If the configurations list is not found in the cache, it fetches the list
+    from the MongoDB collection, converts it to a dictionary, stores it in the cache,
+    and then returns it.
+
+    Returns:
+        dict: The configurations list as a dictionary.
+
+    Raises:
+        Exception: If there is an error retrieving the configurations list from
+        the database or cache.
+    """
+    try:
+        
+        configurations_list_cache_key = settings.CONFIGURATIONS_LIST_CACHE_KEY
+        
+        cache_service_manager = CacheServiceManager()
+        
+        configurations_list = cache_service_manager.get_cache(key=configurations_list_cache_key)
+        
+        if not configurations_list:
+            print("INFO : Fetching configurations list.")
+        
+            configurations_collection = MongoDBCollections.CONFIGURATIONS_COLLECTION
+            mongodb_service_manager_object = MongoDBServiceManager()
+            
+            configurations_records = mongodb_service_manager_object.list_documents(collection_name=configurations_collection)
+            
+            configurations_list = convert_to_dict(configurations_records)
+            
+            cache_service_manager.set_cache(key=configurations_list_cache_key, value=configurations_list)
+            print("INFO : Successfully fetched configurations list.")
+        return configurations_list
     
+    except Exception as e:
+        print(f"ERROR : Error retrieving configurations list : {str(e)}")
+        return {}
+
+def convert_to_dict(configurations_records):
+    """
+    Convert a list of dictionaries into a dictionary using '_id' as the key.
+
+    Args:
+        configurations_records (list): List of dictionaries.
+
+    Returns:
+        dict: Dictionary with '_id' values as keys.
+    """
+    return {record['_id']: {key: value for key, value in record.items() if key != '_id'} for record in configurations_records}
+
 def get_client_ip(request):
     x_forwarded_for = request.META.get('HTTP_X_FORWARDED_FOR')
     if x_forwarded_for:

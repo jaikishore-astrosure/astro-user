@@ -153,6 +153,19 @@ class MongoDBServiceManager:
         result = collection.bulk_write(operations)
         return result
 
+    def count_documents(self, collection_name, query=None):
+        """
+        Counts the number of documents in a collection based on the provided query.
+
+        :param collection_name: The name of the collection to query.
+        :param query: The query to filter documents (default is None, which counts all documents).
+        :return: The count of documents matching the query.
+        """
+        collection = self.db[collection_name]
+        query = query if query else {}
+        document_count = collection.count_documents(query)
+        return document_count
+    
     def disconnect(self):
         self.client.close()
 
