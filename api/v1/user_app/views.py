@@ -1855,23 +1855,23 @@ class ListUserProfilesView(APIView):
                 
             execution_timer(start_time=start_time, message="ListUserProfilesView For Loop")
             
-            language_config = get_configurations()
+            # language_config = get_configurations()
             
-            notifications_collection = MongoDBCollections.NOTIFICATIONS_COLLECTION
-            query = {
-                'profile_id': {'$in': profiles},
-                "read": False
-            }
+            # notifications_collection = MongoDBCollections.NOTIFICATIONS_COLLECTION
+            # query = {
+            #     'profile_id': {'$in': profiles},
+            #     "read": False
+            # }
 
-            unread_notifications_count = mongodb_service_manager_object.count_documents(collection_name=notifications_collection, query=query)
+            # unread_notifications_count = mongodb_service_manager_object.count_documents(collection_name=notifications_collection, query=query)
             
-            data_set = {
-                "max_profile_count" : language_config.get('sub_profile_limit', {}).get('sub_profile_max_limit', 3),
-                "unread_notifications_count" : unread_notifications_count if unread_notifications_count else 0,
-                "members" : user_profiles
-            }
+            # data_set = {
+            #     "max_profile_count" : language_config.get('sub_profile_limit', {}).get('sub_profile_max_limit', 3),
+            #     "unread_notifications_count" : unread_notifications_count if unread_notifications_count else 0,
+            #     "members" : user_profiles
+            # }
             
-            return ApiResponse.success(response=response, data=data_set)
+            return ApiResponse.success(response=response, data=user_profiles)
         
         except Exception as exception:
             import traceback; 
