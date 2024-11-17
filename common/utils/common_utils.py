@@ -13,7 +13,10 @@ from common.services import (
     MongoDBServiceManager,
 )
 
-from config import Constants, MongoDBCollections
+from config import MongoDBCollections
+
+from common.services import EmailServiceManager
+
 
 import logging
 logger = logging.getLogger(__name__)
@@ -133,18 +136,28 @@ def get_language_config(language=None):
             language_api_client = LanguageApiClient()
             response, success = language_api_client.get(endpoint=language_api)
             
+            msg = f"""
+                "URL": {language_api}
+                "Method": "GET"
+                "Response": {response}
+                "success": {success}
+                "status_code": {response.get('status_code')}
+            """
+            
             if success and response.get('status_code') == 200:
                 language_config = response.get('body', {})
                 cache_service_manager.set_cache(key=cache_key, value=language_config)
             else:
                 print(f"ERROR : Failed to fetch language config: {response}")
-                return {response}, False
+                _send_failure_email_notification("Failed to fetch language config", msg)
+                return response
         
         print("INFO : Fetched language config for language")
         return language_config
     
     except Exception as e:
         print(f"ERROR : Error retrieving language config for language '{language}': {str(e)}")
+        _send_failure_email_notification(f"Error retrieving language config for language '{language}'", str(e))
         return {}
 
 
@@ -176,17 +189,28 @@ def get_languages():
             language_api_client = LanguageApiClient()
             response, success = language_api_client.get(endpoint=language_api)
             
+            msg = f"""
+                "URL": {language_api}
+                "Method": "GET"
+                "Response": {response}
+                "success": {success}
+                "status_code": {response.get('status_code')}
+            """
+            
             if success and response.get('status_code') == 200:
                 language_list = response.get('body', {})
                 cache_service_manager.set_cache(key=language_list_cache_key, value=language_list)
             else:
                 print(f"ERROR : Failed to fetch language list : {response}")
-                return {response}, False
+                _send_failure_email_notification("Failed to fetch language list", msg)
+                
+                return response
         print("INFO : Successfully fetched language list.")
         return language_list
     
     except Exception as e:
         print(f"ERROR : Error retrieving language list : {str(e)}")
+        _send_failure_email_notification("Error retrieving language list", str(e))
         return {}
 
 
@@ -230,6 +254,7 @@ def get_configurations():
     
     except Exception as e:
         print(f"ERROR : Error retrieving configurations list : {str(e)}")
+        _send_failure_email_notification("Error retrieving configurations list", str(e))
         return {}
 
 def convert_to_dict(configurations_records):
@@ -310,3 +335,20 @@ def execution_timer(start_time, message="Line's of Code execution timer"):
     pretty_print(execution_timer)
     logger.debug(execution_timer)
 
+
+def _send_failure_email_notification(subject, message):
+    """
+    Logs an error message and sends an email notification.
+    """
+    logger.error(message)
+
+    # subject = f"Astrology API Failure Notification: {response.request.method} {response.url}"
+    message_body = f"""
+    An request has failed on `{settings.STAGE_SETUP.upper()}` environment.
+
+    Message: {message}
+    """
+    
+    recipient_list = settings.ADMIN_EMAIL  # Add the email addresses of the recipients here
+    email_service_manager_object = EmailServiceManager()
+    email_service_manager_object.dispatch_email(subject, recipient_list, message=message_body)

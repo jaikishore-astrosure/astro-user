@@ -186,7 +186,7 @@ class ApiResponse:
         return response
 
     @staticmethod
-    def internal_server_error(response=None, data={}, debug_info={}, message="Internal server error"):
+    def internal_server_error(response=None, data={}, traceback_info='', exception_class='', exception_info='', debug_info={}, message="Internal server error"):
         """
         Generates an internal server error response.
 
@@ -204,6 +204,9 @@ class ApiResponse:
             "message": message,
             "body": data,
             "debug_info": debug_info,
+            'traceback_info': traceback_info, 
+            'exception_class': exception_class, 
+            'execption_info': exception_info,
         }
         response.status_code = HTTP_500_INTERNAL_SERVER_ERROR
         return response

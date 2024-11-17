@@ -127,10 +127,24 @@ class BUlkUpdateUserProfileView(APIView):
                 
             return Response({'message': 'User profiles updated successfully.', 'total_profiles': total_profiles, 'updated_profiles': updated_profiles}, status=status.HTTP_200_OK)
         
-        except Exception as e:
-            print('Exception user : ', user)
-            return Response({'error': str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
-
+        # except Exception as e:
+        #     print('Exception user : ', user)
+        #     return Response({'error': str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+        
+        except Exception as exception:
+            import traceback; 
+            # Get the full error string, including the traceback
+            traceback_info = traceback.format_exc()
+            exception_class, exception_info = f"{exception.__class__.__name__}", f"{exception}"
+            
+            return ApiResponse.internal_server_error(response=response, data={'error': 'Something went wrong.', 'exception': str(exception)}, traceback_info=traceback_info, exception_class=exception_class, exception_info=exception_info)
+        
+        finally:
+            try:
+                if mongodb_service_manager_object:
+                    mongodb_service_manager_object.disconnect()
+            except Exception:
+                pass
 
 class UserLoginView(APIView):
     authentication_classes = []
@@ -207,298 +221,239 @@ class UserLoginView(APIView):
     )
     @log_execution_time
     def post(self, request, **kwargs):
-        
-        response = Response()
-        
-        payload = request.data.copy()
-        
-        pretty_print(payload)
-        
-        login_type = payload.get("login_type")
-        default_language = payload.get('default_language', 'en')
-        
-        if login_type not in SUPPORTED_LOGIN_TYPES:
-            return ApiResponse.error(
-                response=response, 
-                data={'error': 'Please choose a valid login type.', 'message': 'Unsupported login type. please choose a valid login type.'},
-                message='Unsupported login type.'
-            )
-        
-        if not ValidationHelper.validate_language(default_language):
-            return ApiResponse.error(
-                response=response, 
-                data={'error': 'Please choose a valid language.', 'message': 'Unsupported language. please choose a valid language.'},
-                message='Unsupported language.'
-            )
-        
-        admin_flag = payload.get("user_type") == "admin"
-
-        if payload.get("login_type") == "mobile_number" and payload.get("mobile_number") and not ValidationHelper.validate_mobile_number(payload.get("mobile_number")):
-            return ApiResponse.error(
-                response=response, 
-                data={'error': 'Please enter a valid mobile number.', 'message': 'Invalid Mobile No. please enter a valid mobile number.'},
-                message='Invalid Mobile No.'
-            )
-    
-        if payload.get("login_type") == "email" and payload.get("email") and not ValidationHelper.validate_email(payload.get("email")):
-            return ApiResponse.error(
-                response=response, 
-                data={'error': 'Please enter a valid Email ID.', 'message': 'Invalid Email ID. please enter a valid Email ID.'},
-                message='Invalid Email ID.'
-            )
-
-        required_fields = self.fetch_required_fields(payload)
-        missing_fields = ValidationHelper.validate_required_fields(payload, required_fields)
-        
-        if missing_fields:
-            return ApiResponse.error(
-                response=response, 
-                data={'error': 'Please enter required field.', 'missing_fields': missing_fields}, 
-                message="Missing required fields"
-            )
-        
-        registration_required = True
-        target_cred = self.get_target_credentials(payload)
-        
-        user_email = payload.get("email")
-        user_email = user_email.lower() if user_email else None
-        
-        mobile_number = payload.get("mobile_number")
-        
-        if payload.get("is_social_login"):
-            token_expiry = get_expiry_timestamp(expire_in_days=30)
+        try:
+            response = Response()
             
-            start_time_verify_token = time.time()
-            provider = payload.get("login_type")
-            access_token = payload.get("access_token")
+            payload = request.data.copy()
             
-            social_login_result = SocialLoginServiceManager.verify_token(provider, access_token)
+            pretty_print(payload)
             
-            if not social_login_result.get("success"):
-                return ApiResponse.auth_failed(
+            login_type = payload.get("login_type")
+            default_language = payload.get('default_language', 'en')
+            
+            if login_type not in SUPPORTED_LOGIN_TYPES:
+                return ApiResponse.error(
                     response=response, 
-                    data={'error': 'Social login authentication failed.', 'exception': social_login_result.get('message')}
+                    data={'error': 'Please choose a valid login type.', 'message': 'Unsupported login type. please choose a valid login type.'},
+                    message='Unsupported login type.'
                 )
             
-            else:
-                social_login_data = social_login_result.get("data", {})
-                _id = social_login_data.get("id", None)
-                user_email = social_login_data.get("email", None)
-                mobile_number = social_login_data.get("mobile_number", None)
-                full_name = social_login_data.get("name", None)
-                first_name = social_login_data.get("name", None)
-                last_name = social_login_data.get("name", None)
-                
-                payload['social_user_id'] = _id
-                payload['email'] = user_email.lower() if user_email else None
-                payload['mobile_number'] = mobile_number
-                payload['full_name'] = full_name
-                payload['first_name'] = first_name
-                payload['last_name'] = last_name
-                
-                target_cred = user_email or mobile_number
+            if not ValidationHelper.validate_language(default_language):
+                return ApiResponse.error(
+                    response=response, 
+                    data={'error': 'Please choose a valid language.', 'message': 'Unsupported language. please choose a valid language.'},
+                    message='Unsupported language.'
+                )
             
-            execution_timer(start_time=start_time_verify_token, message="SocialLoginServiceManager verify_token")
-        else:
-            token_expiry = get_expiry_timestamp(expire_in_mins=10)
-            
-        start_time_check_user_exists = time.time()
-        record = check_user_exists(user_email, mobile_number, login_type=login_type)
-        
-        pretty_print(record)
-        
-        execution_timer(start_time=start_time_check_user_exists, message="MongoDB call check_user_exists")
+            admin_flag = payload.get("user_type") == "admin"
 
-        is_previous_login = False
+            if payload.get("login_type") == "mobile_number" and payload.get("mobile_number") and not ValidationHelper.validate_mobile_number(payload.get("mobile_number")):
+                return ApiResponse.error(
+                    response=response, 
+                    data={'error': 'Please enter a valid mobile number.', 'message': 'Invalid Mobile No. please enter a valid mobile number.'},
+                    message='Invalid Mobile No.'
+                )
         
-        if record:  
-            start_time_fetch_user_profile = time.time()    
-            user_id = str(record["_id"])
-            projection = {'default_language': 1, 'is_previous_login': 1}
-            query = {
-                "user_id": ObjectId(user_id),
-                'is_primary_profile': True,
-                'is_active': True
-            }
-            user_profile = fetch_user_profile(query=query, projection=projection)
-            
-            default_language = user_profile.get("default_language")
-            is_previous_login = user_profile.get('is_previous_login', False)
-            execution_timer(start_time=start_time_fetch_user_profile, message="MongoDB call fetch_user_profile")
-            
-        language_config = get_language_config(language=default_language)
-        
-        prepare_jwt_data = None
-        token_hash = None
-        user_blocked = False
-        
-        country_code = payload.get("country_code")
-        
-        extra_secret_data = {
-            'target_cred': target_cred,
-            'is_social_login': payload.get("is_social_login"),
-            'login_type': payload.get("login_type"),
-            'social_user_id': payload.get("social_user_id"),
-            'mobile_number': payload.get("mobile_number"),
-            'country_code': country_code,
-            'email': payload.get("email").lower() if payload.get("email") else None,
-            'is_verified': False,
-            'is_active': True
-        }
-        
-        user_payload = {
-            'user_device_token': payload.get("user_device_token"),
-            'platform_type': payload.get("platform_type"),
-            'device_type': payload.get("device_type"),
-            'access_token': payload.get("access_token"),
-            'is_welcome_message_sent': False
-        }
-        user_payload.update(extra_secret_data)
-        
-        if not record:
-            print(" ==> Processing for fresh user...")
-            
-            payload['current_location'] = {}
-            country_name = None
-            
-            geoip_service_manager_object = GeoIPServiceManager()
-            
-            ip_address = geoip_service_manager_object.get_client_ip(request)
-            
-            success, geolocation = geoip_service_manager_object.get_location(ip_address)
-            
-            # True {'country': 'India', 'country_code': 'IN', 'region': 'Karnataka', 'city': 'Bengaluru', 'latitude': 12.9634, 'longitude': 77.5855, 'postal_code': '560008'}
+            if payload.get("login_type") == "email" and payload.get("email") and not ValidationHelper.validate_email(payload.get("email")):
+                return ApiResponse.error(
+                    response=response, 
+                    data={'error': 'Please enter a valid Email ID.', 'message': 'Invalid Email ID. please enter a valid Email ID.'},
+                    message='Invalid Email ID.'
+                )
 
-            if success and geolocation:
-                payload['current_location'] = geolocation
-                country_name = geolocation.get("country", None)
-                
-            payload['ip_address'] = ip_address
+            required_fields = self.fetch_required_fields(payload)
+            missing_fields = ValidationHelper.validate_required_fields(payload, required_fields)
             
-            self.set_astrology(payload=payload, country=country_name)
+            if missing_fields:
+                return ApiResponse.error(
+                    response=response, 
+                    data={'error': 'Please enter required field.', 'missing_fields': missing_fields}, 
+                    message="Missing required fields"
+                )
             
-            start_time_init_vault = time.time()
-            vault_manager_object = VaultServiceManager()
-            execution_timer(start_time=start_time_init_vault, message="Init VaultServiceManager")
+            registration_required = True
+            target_cred = self.get_target_credentials(payload)
+            
+            user_email = payload.get("email")
+            user_email = user_email.lower() if user_email else None
+            
+            mobile_number = payload.get("mobile_number")
             
             if payload.get("is_social_login"):
-                user_payload['is_verified'] = extra_secret_data['is_verified'] = True
-                start_time_create_user = time.time()
-                new_user_id = str(create_user(user_payload))
-                execution_timer(start_time=start_time_create_user, message="MongoDB call create_user")
+                token_expiry = get_expiry_timestamp(expire_in_days=30)
                 
-                parsed_date = datetime.fromisoformat(str(timezone.now()))
-                date_of_join = parsed_date.strftime("%B %d, %Y")
+                start_time_verify_token = time.time()
+                provider = payload.get("login_type")
+                access_token = payload.get("access_token")
+                
+                social_login_result = SocialLoginServiceManager.verify_token(provider, access_token)
+                
+                if not social_login_result.get("success"):
+                    return ApiResponse.auth_failed(
+                        response=response, 
+                        data={'error': 'Social login authentication failed.', 'exception': social_login_result.get('message')}
+                    )
+                
+                else:
+                    social_login_data = social_login_result.get("data", {})
+                    _id = social_login_data.get("id", None)
+                    user_email = social_login_data.get("email", None)
+                    mobile_number = social_login_data.get("mobile_number", None)
+                    full_name = social_login_data.get("name", None)
+                    first_name = social_login_data.get("name", None)
+                    last_name = social_login_data.get("name", None)
+                    
+                    payload['social_user_id'] = _id
+                    payload['email'] = user_email.lower() if user_email else None
+                    payload['mobile_number'] = mobile_number
+                    payload['full_name'] = full_name
+                    payload['first_name'] = first_name
+                    payload['last_name'] = last_name
+                    
+                    target_cred = user_email or mobile_number
+                
+                execution_timer(start_time=start_time_verify_token, message="SocialLoginServiceManager verify_token")
+            else:
+                token_expiry = get_expiry_timestamp(expire_in_mins=10)
+                
+            start_time_check_user_exists = time.time()
+            record = check_user_exists(user_email, mobile_number, login_type=login_type)
+            
+            pretty_print(record)
+            
+            execution_timer(start_time=start_time_check_user_exists, message="MongoDB call check_user_exists")
 
-                user_profiles_payload = {
-                    'user_id': ObjectId(new_user_id),
-                    'full_name': payload.get('full_name'),
-                    'first_name': payload.get('first_name'),
-                    'last_name': payload.get('last_name'),
-                    'username': None,
-                    'gender': None,
-                    'date_of_birth': None,
-                    'birth_time': None,
-                    'place_of_birth': {},
-                    'current_location': payload.get("location", {}),
-                    'ip_address': payload.get("ip_address"),
-                    'mobile_number': payload.get("mobile_number"),
-                    'email': payload.get("email").lower() if payload.get("email") else None,
-                    'default_language': default_language,
-                    'default_astrology': payload.get("default_astrology"),
-                    'date_of_join': date_of_join,
+            is_previous_login = False
+            
+            if record:  
+                start_time_fetch_user_profile = time.time()    
+                user_id = str(record["_id"])
+                projection = {'default_language': 1, 'is_previous_login': 1}
+                query = {
+                    "user_id": ObjectId(user_id),
                     'is_primary_profile': True,
                     'is_active': True
                 }
-                start_time_create_user_profile = time.time()
-                new_user_profile_id = str(create_user_profile(user_profiles_payload))
-                execution_timer(start_time=start_time_create_user_profile, message="MongoDB call create_user_profile")
+                user_profile = fetch_user_profile(query=query, projection=projection)
                 
-                registration_required = False
-                target_cred = new_user_id
-                extra_secret_data['target_cred'] = target_cred
+                default_language = user_profile.get("default_language")
+                is_previous_login = user_profile.get('is_previous_login', False)
+                execution_timer(start_time=start_time_fetch_user_profile, message="MongoDB call fetch_user_profile")
                 
-                start_time_save_token_to_vault = time.time()
-                success, token_hash, token_secret_path, expiry = vault_manager_object.save_token_to_vault(pretoken=None, user_id=new_user_id, raw_password=None, admin=admin_flag, **extra_secret_data)
-                execution_timer(start_time=start_time_save_token_to_vault, message="Social login Save token to vault")
-                
-                start_time_prepare_2f_jwt_token = time.time()
-                jwt_type = "2f"
-                prepare_jwt_data = prepare_jwt_data_handler(
-                    token_hash=token_hash,
-                    token_secret_path=token_secret_path,
-                    expiry=expiry,
-                    jwt_type=jwt_type,
-                    registration_required=registration_required,
-                    idx=target_cred
-                )
-                execution_timer(start_time=start_time_prepare_2f_jwt_token, message="Call prepare_jwt_data_handler 2f token")
-            else:
-                user_id = target_cred
-                
-                start_time_save_token_to_vault = time.time()
-                success, token_hash, token_secret_path, expiry = vault_manager_object.save_token_to_vault(pretoken=None, user_id=user_id, raw_password=None, admin=admin_flag, **extra_secret_data)
-                execution_timer(start_time=start_time_save_token_to_vault, message="Normal login Save token to vault")
-                
-                start_time_prepare_1f_jwt_token = time.time()
-                jwt_type = "1f"
-                prepare_jwt_data = prepare_jwt_data_handler(
-                    token_hash=token_hash,
-                    token_secret_path=token_secret_path,
-                    expiry=token_expiry,
-                    jwt_type=jwt_type,
-                    registration_required=registration_required,
-                    idx=target_cred,
-                    payload=dict_to_base64(payload)
-                )
-                execution_timer(start_time=start_time_prepare_1f_jwt_token, message="Call prepare_jwt_data_handler 1f token")
-                
-                start_time_send_otp = time.time()
-                if login_type == "email":
-                    success, message = send_otp_over_mail(token_hash=token_hash, email_address=target_cred, language=default_language)
-                elif login_type == "mobile_number":
-                    mobile_number_with_country_code = [f"{country_code}{target_cred}"]
-                    success, message = send_otp_over_sms(token_hash=token_hash, mobile_number=mobile_number_with_country_code, language=default_language)
-                execution_timer(start_time=start_time_send_otp, message=f"Call send_otp_over_{login_type}")
-        else:
-            print(" ==> Processing for existing user...")
-            user_id = str(record["_id"])
+            language_config = get_language_config(language=default_language)
             
-            registration_required = False
-            start_time_authenticate_vault = time.time()
-            login_success, success, token_hash, token_secret_path, expiry, user_blocked, remaining_hour, remaining_minutes = authenticate(user_id=user_id, raw_password=None, admin=admin_flag)
-            execution_timer(start_time=start_time_authenticate_vault, message="call vault authenticate")
+            prepare_jwt_data = None
+            token_hash = None
+            user_blocked = False
             
-            if login_success and success and not user_blocked:
+            country_code = payload.get("country_code")
+            
+            extra_secret_data = {
+                'target_cred': target_cred,
+                'is_social_login': payload.get("is_social_login"),
+                'login_type': payload.get("login_type"),
+                'social_user_id': payload.get("social_user_id"),
+                'mobile_number': payload.get("mobile_number"),
+                'country_code': country_code,
+                'email': payload.get("email").lower() if payload.get("email") else None,
+                'is_verified': False,
+                'is_active': True
+            }
+            
+            user_payload = {
+                'user_device_token': payload.get("user_device_token"),
+                'platform_type': payload.get("platform_type"),
+                'device_type': payload.get("device_type"),
+                'access_token': payload.get("access_token"),
+                'is_welcome_message_sent': False
+            }
+            user_payload.update(extra_secret_data)
+            
+            if not record:
+                print(" ==> Processing for fresh user...")
                 
-                if not payload.get("is_social_login") and payload.get("login_type") == "email":
-                    start_time_send_otp = time.time()
-                    success, message = send_otp_over_mail(token_hash=token_hash, email_address=target_cred, language=default_language)
-                    execution_timer(start_time=start_time_send_otp, message="Call send_otp_over_mail")
+                payload['current_location'] = {}
+                country_name = None
                 
-                start_time_send_otp = time.time()
-                if not payload.get("is_social_login") and payload.get("login_type") == "mobile_number":
+                geoip_service_manager_object = GeoIPServiceManager()
+                
+                ip_address = geoip_service_manager_object.get_client_ip(request)
+                
+                success, geolocation = geoip_service_manager_object.get_location(ip_address)
+                
+                # True {'country': 'India', 'country_code': 'IN', 'region': 'Karnataka', 'city': 'Bengaluru', 'latitude': 12.9634, 'longitude': 77.5855, 'postal_code': '560008'}
+
+                if success and geolocation:
+                    payload['current_location'] = geolocation
+                    country_name = geolocation.get("country", None)
                     
-                    mobile_number_with_country_code = [f"{target_cred}"]
-                    print('mobile_number_with_country_code: ', mobile_number_with_country_code)
-                    success, message = send_otp_over_sms(token_hash=token_hash, mobile_number=mobile_number_with_country_code, language=default_language)
-                    
-                execution_timer(start_time=start_time_send_otp, message=f"Call send_otp_over_{login_type}")
+                payload['ip_address'] = ip_address
+                
+                self.set_astrology(payload=payload, country=country_name)
+                
+                start_time_init_vault = time.time()
+                vault_manager_object = VaultServiceManager()
+                execution_timer(start_time=start_time_init_vault, message="Init VaultServiceManager")
                 
                 if payload.get("is_social_login"):
+                    user_payload['is_verified'] = extra_secret_data['is_verified'] = True
+                    start_time_create_user = time.time()
+                    new_user_id = str(create_user(user_payload))
+                    execution_timer(start_time=start_time_create_user, message="MongoDB call create_user")
+                    
+                    parsed_date = datetime.fromisoformat(str(timezone.now()))
+                    date_of_join = parsed_date.strftime("%B %d, %Y")
+
+                    user_profiles_payload = {
+                        'user_id': ObjectId(new_user_id),
+                        'full_name': payload.get('full_name'),
+                        'first_name': payload.get('first_name'),
+                        'last_name': payload.get('last_name'),
+                        'username': None,
+                        'gender': None,
+                        'date_of_birth': None,
+                        'birth_time': None,
+                        'place_of_birth': {},
+                        'current_location': payload.get("location", {}),
+                        'ip_address': payload.get("ip_address"),
+                        'mobile_number': payload.get("mobile_number"),
+                        'email': payload.get("email").lower() if payload.get("email") else None,
+                        'default_language': default_language,
+                        'default_astrology': payload.get("default_astrology"),
+                        'date_of_join': date_of_join,
+                        'is_primary_profile': True,
+                        'is_active': True
+                    }
+                    start_time_create_user_profile = time.time()
+                    new_user_profile_id = str(create_user_profile(user_profiles_payload))
+                    execution_timer(start_time=start_time_create_user_profile, message="MongoDB call create_user_profile")
+                    
+                    registration_required = False
+                    target_cred = new_user_id
+                    extra_secret_data['target_cred'] = target_cred
+                    
+                    start_time_save_token_to_vault = time.time()
+                    success, token_hash, token_secret_path, expiry = vault_manager_object.save_token_to_vault(pretoken=None, user_id=new_user_id, raw_password=None, admin=admin_flag, **extra_secret_data)
+                    execution_timer(start_time=start_time_save_token_to_vault, message="Social login Save token to vault")
+                    
                     start_time_prepare_2f_jwt_token = time.time()
                     jwt_type = "2f"
-                    target_cred = user_id
                     prepare_jwt_data = prepare_jwt_data_handler(
                         token_hash=token_hash,
                         token_secret_path=token_secret_path,
-                        expiry=token_expiry,
+                        expiry=expiry,
                         jwt_type=jwt_type,
                         registration_required=registration_required,
                         idx=target_cred
                     )
                     execution_timer(start_time=start_time_prepare_2f_jwt_token, message="Call prepare_jwt_data_handler 2f token")
                 else:
+                    user_id = target_cred
+                    
+                    start_time_save_token_to_vault = time.time()
+                    success, token_hash, token_secret_path, expiry = vault_manager_object.save_token_to_vault(pretoken=None, user_id=user_id, raw_password=None, admin=admin_flag, **extra_secret_data)
+                    execution_timer(start_time=start_time_save_token_to_vault, message="Normal login Save token to vault")
+                    
                     start_time_prepare_1f_jwt_token = time.time()
                     jwt_type = "1f"
                     prepare_jwt_data = prepare_jwt_data_handler(
@@ -512,99 +467,172 @@ class UserLoginView(APIView):
                     )
                     execution_timer(start_time=start_time_prepare_1f_jwt_token, message="Call prepare_jwt_data_handler 1f token")
                     
-        if not user_blocked:
-            start_time_create_jwt_token = time.time()
-            final_jwt_token = create_jwt_token(prepare_jwt_data)
-            execution_timer(start_time=start_time_create_jwt_token, message="Call create_jwt_token")
-            
-            # set httpOnly session cookie.
-            response = CookieService.create_session_cookie(response=response, key="session-id", value=final_jwt_token, expiry=token_expiry)
-            
-            if payload.get("is_social_login"):
-                message = language_config.get('login_successful_message')
+                    start_time_send_otp = time.time()
+                    if login_type == "email":
+                        success, message = send_otp_over_mail(token_hash=token_hash, email_address=target_cred, language=default_language)
+                    elif login_type == "mobile_number":
+                        mobile_number_with_country_code = [f"{country_code}{target_cred}"]
+                        success, message = send_otp_over_sms(token_hash=token_hash, mobile_number=mobile_number_with_country_code, language=default_language)
+                    execution_timer(start_time=start_time_send_otp, message=f"Call send_otp_over_{login_type}")
             else:
-                message = language_config.get('otp_email_sent_success_message').format(mask_email(target_cred)) if payload.get("login_type") == "email" else language_config.get('otp_mobile_sent_success_message').format(mask_mobile(target_cred))
-            
-            response_data = {
-                'otp_block_status': user_blocked,
-                'otp_timer_duration_seconds': Constants.OTP_TIMER_DURATION_SECONDS,
-                'token': final_jwt_token,
-                'expiry': token_expiry,
-                'registration_required': registration_required,
-                'is_previous_login': is_previous_login
-            }
-            
-            if not record and payload.get("is_social_login"):
-                response_data['profile_id'] = new_user_profile_id
-            if record:
-                response_data['profile_id'] = str(user_profile.get('_id'))
+                print(" ==> Processing for existing user...")
+                user_id = str(record["_id"])
                 
-            response = ApiResponse.success(response=response, data=response_data, message=message)
-
-            required_to_sent_welcome_message = False if record and record.get('is_welcome_message_sent') else True
-            
-            if required_to_sent_welcome_message and payload.get("is_social_login") and payload.get("email"):
+                registration_required = False
+                start_time_authenticate_vault = time.time()
+                login_success, success, token_hash, token_secret_path, expiry, user_blocked, remaining_hour, remaining_minutes = authenticate(user_id=user_id, raw_password=None, admin=admin_flag)
+                execution_timer(start_time=start_time_authenticate_vault, message="call vault authenticate")
                 
-                if record:
-                    user_id = record.get('_id')
-                    recipient_email = record.get('email')
+                if login_success and success and not user_blocked:
+                    
+                    if not payload.get("is_social_login") and payload.get("login_type") == "email":
+                        start_time_send_otp = time.time()
+                        success, message = send_otp_over_mail(token_hash=token_hash, email_address=target_cred, language=default_language)
+                        execution_timer(start_time=start_time_send_otp, message="Call send_otp_over_mail")
+                    
+                    start_time_send_otp = time.time()
+                    if not payload.get("is_social_login") and payload.get("login_type") == "mobile_number":
+                        
+                        mobile_number_with_country_code = [f"{target_cred}"]
+                        print('mobile_number_with_country_code: ', mobile_number_with_country_code)
+                        success, message = send_otp_over_sms(token_hash=token_hash, mobile_number=mobile_number_with_country_code, language=default_language)
+                        
+                    execution_timer(start_time=start_time_send_otp, message=f"Call send_otp_over_{login_type}")
+                    
+                    if payload.get("is_social_login"):
+                        start_time_prepare_2f_jwt_token = time.time()
+                        jwt_type = "2f"
+                        target_cred = user_id
+                        prepare_jwt_data = prepare_jwt_data_handler(
+                            token_hash=token_hash,
+                            token_secret_path=token_secret_path,
+                            expiry=token_expiry,
+                            jwt_type=jwt_type,
+                            registration_required=registration_required,
+                            idx=target_cred
+                        )
+                        execution_timer(start_time=start_time_prepare_2f_jwt_token, message="Call prepare_jwt_data_handler 2f token")
+                    else:
+                        start_time_prepare_1f_jwt_token = time.time()
+                        jwt_type = "1f"
+                        prepare_jwt_data = prepare_jwt_data_handler(
+                            token_hash=token_hash,
+                            token_secret_path=token_secret_path,
+                            expiry=token_expiry,
+                            jwt_type=jwt_type,
+                            registration_required=registration_required,
+                            idx=target_cred,
+                            payload=dict_to_base64(payload)
+                        )
+                        execution_timer(start_time=start_time_prepare_1f_jwt_token, message="Call prepare_jwt_data_handler 1f token")
+                        
+            if not user_blocked:
+                start_time_create_jwt_token = time.time()
+                final_jwt_token = create_jwt_token(prepare_jwt_data)
+                execution_timer(start_time=start_time_create_jwt_token, message="Call create_jwt_token")
+                
+                # set httpOnly session cookie.
+                response = CookieService.create_session_cookie(response=response, key="session-id", value=final_jwt_token, expiry=token_expiry)
+                
+                if payload.get("is_social_login"):
+                    message = language_config.get('login_successful_message')
                 else:
-                    user_id = target_cred
-                    recipient_email = payload.get("email")
+                    message = language_config.get('otp_email_sent_success_message').format(mask_email(target_cred)) if payload.get("login_type") == "email" else language_config.get('otp_mobile_sent_success_message').format(mask_mobile(target_cred))
                 
-                start_time_send_welcome_mail = time.time()
-                is_success, message = send_welcome_mail(recipient_email=recipient_email, username='user', language=default_language)
-                execution_timer(start_time=start_time_send_welcome_mail, message="Call send_welcome_mail")
-
-                if is_success:
-                    start_time_update_user = time.time()
-                    _ = update_user(user_id, payload={'is_welcome_message_sent': True})
-                    execution_timer(start_time=start_time_update_user, message="MongoDB call update_user")
-
-            # Save device token to send notification
-            if payload.get("is_social_login") and payload.get("user_device_token"):
-                user_type = payload.get("user_type", "customer")
-                
-                start_time_save_or_get_user_device_token = time.time()
-                save_or_get_user_device_token(payload.get("user_device_token"), target_cred, user_type, payload.get("platform_type"),  payload.get("device_type"))
-                execution_timer(start_time=start_time_save_or_get_user_device_token, message="MongoDB call 2 times read/(create/update) save_or_get_user_device_token")
-                
-                start_time_whitelisted_tokens = time.time()
-                whitelisted_tokens_collection = MongoDBCollections.WHITELISTED_TOKENS_COLLECTION
-                mongodb_service_manager_object = MongoDBServiceManager()
-                
-                document = {
-                    "user_id": ObjectId(user_id),
-                    "token": str(final_jwt_token),
-                    "expiry": token_expiry,
-                    "platform_type": payload.get("platform_type"),
-                    "device_type": payload.get("device_type")
+                response_data = {
+                    'otp_block_status': user_blocked,
+                    'otp_timer_duration_seconds': Constants.OTP_TIMER_DURATION_SECONDS,
+                    'token': final_jwt_token,
+                    'expiry': token_expiry,
+                    'registration_required': registration_required,
+                    'is_previous_login': is_previous_login
                 }
                 
-                pretty_print(document)
-                
-                # Create whitelisted tokens
-                mongodb_service_manager_object.create_document(
-                    collection_name=whitelisted_tokens_collection,
-                    document=document
-                )
-                
-                execution_timer(start_time=start_time_whitelisted_tokens, message="MongoDB call create whitelisted_tokens")
-                
-        if not success and user_blocked and (remaining_hour > 0 or remaining_minutes > 0):
+                if not record and payload.get("is_social_login"):
+                    response_data['profile_id'] = new_user_profile_id
+                if record:
+                    response_data['profile_id'] = str(user_profile.get('_id'))
+                    
+                response = ApiResponse.success(response=response, data=response_data, message=message)
 
-            print('otp_block_status: ', user_blocked)
-            print('remaining_hour, remaining_minutes: ', remaining_hour, remaining_minutes)
-            print('language_config: ', language_config)
-            response_data = {
-                'otp_block_status': user_blocked,
-                'error': language_config.get('otp_block_error_message').format(remaining_hour, remaining_minutes)
-            }
+                required_to_sent_welcome_message = False if record and record.get('is_welcome_message_sent') else True
+                
+                if required_to_sent_welcome_message and payload.get("is_social_login") and payload.get("email"):
+                    
+                    if record:
+                        user_id = record.get('_id')
+                        recipient_email = record.get('email')
+                    else:
+                        user_id = target_cred
+                        recipient_email = payload.get("email")
+                    
+                    start_time_send_welcome_mail = time.time()
+                    is_success, message = send_welcome_mail(recipient_email=recipient_email, username='user', language=default_language)
+                    execution_timer(start_time=start_time_send_welcome_mail, message="Call send_welcome_mail")
+
+                    if is_success:
+                        start_time_update_user = time.time()
+                        _ = update_user(user_id, payload={'is_welcome_message_sent': True})
+                        execution_timer(start_time=start_time_update_user, message="MongoDB call update_user")
+
+                # Save device token to send notification
+                if payload.get("is_social_login") and payload.get("user_device_token"):
+                    user_type = payload.get("user_type", "customer")
+                    
+                    start_time_save_or_get_user_device_token = time.time()
+                    save_or_get_user_device_token(payload.get("user_device_token"), target_cred, user_type, payload.get("platform_type"),  payload.get("device_type"))
+                    execution_timer(start_time=start_time_save_or_get_user_device_token, message="MongoDB call 2 times read/(create/update) save_or_get_user_device_token")
+                    
+                    start_time_whitelisted_tokens = time.time()
+                    whitelisted_tokens_collection = MongoDBCollections.WHITELISTED_TOKENS_COLLECTION
+                    mongodb_service_manager_object = MongoDBServiceManager()
+                    
+                    document = {
+                        "user_id": ObjectId(user_id),
+                        "token": str(final_jwt_token),
+                        "expiry": token_expiry,
+                        "platform_type": payload.get("platform_type"),
+                        "device_type": payload.get("device_type")
+                    }
+                    
+                    pretty_print(document)
+                    
+                    # Create whitelisted tokens
+                    mongodb_service_manager_object.create_document(
+                        collection_name=whitelisted_tokens_collection,
+                        document=document
+                    )
+                    
+                    execution_timer(start_time=start_time_whitelisted_tokens, message="MongoDB call create whitelisted_tokens")
+                    
+            if not success and user_blocked and (remaining_hour > 0 or remaining_minutes > 0):
+
+                print('otp_block_status: ', user_blocked)
+                print('remaining_hour, remaining_minutes: ', remaining_hour, remaining_minutes)
+                print('language_config: ', language_config)
+                response_data = {
+                    'otp_block_status': user_blocked,
+                    'error': language_config.get('otp_block_error_message').format(remaining_hour, remaining_minutes)
+                }
+                
+                response = ApiResponse.user_blocked(response=response, data=response_data, message=language_config.get('user_blocked_message'))
+            print("END of the function")
+            return response
+        
+        except Exception as exception:
+            import traceback; 
+            # Get the full error string, including the traceback
+            traceback_info = traceback.format_exc()
+            exception_class, exception_info = f"{exception.__class__.__name__}", f"{exception}"
             
-            response = ApiResponse.user_blocked(response=response, data=response_data, message=language_config.get('user_blocked_message'))
-        print("END of the function")
-        return response
-    
+            return ApiResponse.internal_server_error(response=response, data={'error': 'Something went wrong.', 'exception': str(exception)}, traceback_info=traceback_info, exception_class=exception_class, exception_info=exception_info)
+        
+        finally:
+            try:
+                if mongodb_service_manager_object:
+                    mongodb_service_manager_object.disconnect()
+            except Exception:
+                pass
     
 class ResendOTPView(APIView):
     authentication_classes = [OneFactorAuthentication]
@@ -617,100 +645,108 @@ class ResendOTPView(APIView):
         summary="Resend OTP API",
     )
     def post(self, request, **kwargs):
-        response = Response()
+        try:
+            response = Response()
 
-        token = extract_token(request)
-        prepare_jwt_data = extract_jwt_payload(token)
-        pretty_print('prepare_jwt_data: ', prepare_jwt_data)
-        
-        extracted_payload = prepare_jwt_data["payload"]
-        extracted_payload = base64_to_dict(extracted_payload)
-        default_language = extracted_payload.get('default_language', 'en')
-        
-        pretty_print(extracted_payload)
-        extracted_payload_email = extracted_payload.get("email").lower() if extracted_payload.get("email") else None
-        record = check_user_exists(extracted_payload_email, extracted_payload.get("mobile_number"), login_type=extracted_payload.get("login_type"))
-        pretty_print('record: ', record)
+            token = extract_token(request)
+            prepare_jwt_data = extract_jwt_payload(token)
+            pretty_print('prepare_jwt_data: ', prepare_jwt_data)
+            
+            extracted_payload = prepare_jwt_data["payload"]
+            extracted_payload = base64_to_dict(extracted_payload)
+            default_language = extracted_payload.get('default_language', 'en')
+            
+            pretty_print(extracted_payload)
+            extracted_payload_email = extracted_payload.get("email").lower() if extracted_payload.get("email") else None
+            record = check_user_exists(extracted_payload_email, extracted_payload.get("mobile_number"), login_type=extracted_payload.get("login_type"))
+            pretty_print('record: ', record)
 
-        is_previous_login = False
-        if not record:
-            user_id = extracted_payload_email or extracted_payload.get("mobile_number") 
-        else:
-            user_id = str(record["_id"])
-            
-            projection = {"default_language": 1}
-            query = {
-                'user_id': ObjectId(user_id),
-                'is_primary_profile': True
-            }
-            user_profile = fetch_user_profile(query=query, projection=projection)
-            print('user_profile: ', user_profile)
-            
-            default_language = user_profile.get("default_language")
-            
-            is_previous_login = record.get('is_previous_login', False)
-        
-        language_config = get_language_config(language=default_language)
-            
-        pretty_print('xxxxxxxxxxxxxxxxxxxxx user_id: ', user_id)
-        login_success, success, token_hash, token_secret_path, expiry, user_blocked, remaining_hour, remaining_minutes = authenticate(user_id=user_id, raw_password=None, admin=False)
-        pretty_print('qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq login_success, success, token_hash, token_secret_path, expiry, user_blocked, remaining_hour, remaining_minutes: ', login_success, success, token_hash, token_secret_path, expiry, user_blocked, remaining_hour, remaining_minutes)
-
-        if login_success and success and not user_blocked:
-            
-            token_expiry = get_expiry_timestamp(expire_in_mins=10)
-            pretty_print('pppppppppppppppppppppppppppppppppppppp')
-            
-            if extracted_payload.get("login_type") == "email":
-                pretty_print('Sending email notification')
-                send_otp_over_mail(token_hash, extracted_payload.get("email"), language=default_language)
+            is_previous_login = False
+            if not record:
+                user_id = extracted_payload_email or extracted_payload.get("mobile_number") 
+            else:
+                user_id = str(record["_id"])
                 
-            elif extracted_payload.get("login_type") == "mobile_number":
-                pretty_print('Sending sms mobile notification')
-                send_otp_over_sms(token_hash, extracted_payload.get("mobile_number"), language=default_language)
+                projection = {"default_language": 1}
+                query = {
+                    'user_id': ObjectId(user_id),
+                    'is_primary_profile': True
+                }
+                user_profile = fetch_user_profile(query=query, projection=projection)
+                print('user_profile: ', user_profile)
                 
-            pretty_print("Asddddwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww")
+                default_language = user_profile.get("default_language")
+                
+                is_previous_login = record.get('is_previous_login', False)
             
-            prepare_new_jwt_data = prepare_jwt_data_handler(
-                token_hash=prepare_jwt_data["token_key"],
-                token_secret_path=prepare_jwt_data["path"],
-                expiry= token_expiry, #prepare_jwt_data["expiry"] + (60 * 10),
-                jwt_type=prepare_jwt_data["type"],
-                registration_required=prepare_jwt_data["registration_required"],
-                idx=prepare_jwt_data["id"],
-                payload=dict_to_base64(extracted_payload)
-            )
-            
-            final_jwt_token = create_jwt_token(prepare_new_jwt_data)
-            
-            message = language_config.get('otp_email_sent_success_message').format(mask_email(extracted_payload.get("email"))) if extracted_payload.get("login_type") == "email" else language_config.get('otp_mobile_sent_success_message').format(mask_mobile(extracted_payload.get("mobile")))
+            language_config = get_language_config(language=default_language)
+                
+            pretty_print('xxxxxxxxxxxxxxxxxxxxx user_id: ', user_id)
+            login_success, success, token_hash, token_secret_path, expiry, user_blocked, remaining_hour, remaining_minutes = authenticate(user_id=user_id, raw_password=None, admin=False)
+            pretty_print('qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq login_success, success, token_hash, token_secret_path, expiry, user_blocked, remaining_hour, remaining_minutes: ', login_success, success, token_hash, token_secret_path, expiry, user_blocked, remaining_hour, remaining_minutes)
 
-            response = CookieService.create_session_cookie(response=response, key="session-id", value=final_jwt_token, expiry=token_expiry)
-            
-            pretty_print("sadddddddddddddddddddddddddddddddddddd")
-            
-            response_data = {
-                'otp_block_status': user_blocked,
-                'otp_timer_duration_seconds': Constants.OTP_TIMER_DURATION_SECONDS,
-                'token': final_jwt_token,
-                'expiry': token_expiry,
-                'registration_required': prepare_jwt_data["registration_required"],
-                'is_previous_login': is_previous_login
-            }
-            
-            response = ApiResponse.success(response=response, data=response_data, message=message)
-        
-        if not success and user_blocked and (remaining_hour > 0 or remaining_minutes > 0):
+            if login_success and success and not user_blocked:
+                
+                token_expiry = get_expiry_timestamp(expire_in_mins=10)
+                pretty_print('pppppppppppppppppppppppppppppppppppppp')
+                
+                if extracted_payload.get("login_type") == "email":
+                    pretty_print('Sending email notification')
+                    send_otp_over_mail(token_hash, extracted_payload.get("email"), language=default_language)
+                    
+                elif extracted_payload.get("login_type") == "mobile_number":
+                    pretty_print('Sending sms mobile notification')
+                    send_otp_over_sms(token_hash, extracted_payload.get("mobile_number"), language=default_language)
+                    
+                pretty_print("Asddddwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww")
+                
+                prepare_new_jwt_data = prepare_jwt_data_handler(
+                    token_hash=prepare_jwt_data["token_key"],
+                    token_secret_path=prepare_jwt_data["path"],
+                    expiry= token_expiry, #prepare_jwt_data["expiry"] + (60 * 10),
+                    jwt_type=prepare_jwt_data["type"],
+                    registration_required=prepare_jwt_data["registration_required"],
+                    idx=prepare_jwt_data["id"],
+                    payload=dict_to_base64(extracted_payload)
+                )
+                
+                final_jwt_token = create_jwt_token(prepare_new_jwt_data)
+                
+                message = language_config.get('otp_email_sent_success_message').format(mask_email(extracted_payload.get("email"))) if extracted_payload.get("login_type") == "email" else language_config.get('otp_mobile_sent_success_message').format(mask_mobile(extracted_payload.get("mobile")))
 
-            response_data = {
-                'otp_block_status': user_blocked,
-                'error': language_config.get('otp_block_error_message').format(remaining_hour, remaining_minutes)
-            }
+                response = CookieService.create_session_cookie(response=response, key="session-id", value=final_jwt_token, expiry=token_expiry)
+                
+                pretty_print("sadddddddddddddddddddddddddddddddddddd")
+                
+                response_data = {
+                    'otp_block_status': user_blocked,
+                    'otp_timer_duration_seconds': Constants.OTP_TIMER_DURATION_SECONDS,
+                    'token': final_jwt_token,
+                    'expiry': token_expiry,
+                    'registration_required': prepare_jwt_data["registration_required"],
+                    'is_previous_login': is_previous_login
+                }
+                
+                response = ApiResponse.success(response=response, data=response_data, message=message)
             
-            response = ApiResponse.user_blocked(response=response, data=response_data)
+            if not success and user_blocked and (remaining_hour > 0 or remaining_minutes > 0):
 
-        return response
-    
+                response_data = {
+                    'otp_block_status': user_blocked,
+                    'error': language_config.get('otp_block_error_message').format(remaining_hour, remaining_minutes)
+                }
+                
+                response = ApiResponse.user_blocked(response=response, data=response_data)
+
+            return response
+        except Exception as exception:
+            import traceback; 
+            # Get the full error string, including the traceback
+            traceback_info = traceback.format_exc()
+            exception_class, exception_info = f"{exception.__class__.__name__}", f"{exception}"
+            
+            return ApiResponse.internal_server_error(response=response, data={'error': 'Something went wrong.', 'exception': str(exception)}, traceback_info=traceback_info, exception_class=exception_class, exception_info=exception_info)
+
     
 class VerifyOTPView(APIView):
     authentication_classes = [OneFactorAuthentication]
@@ -1007,13 +1043,20 @@ class VerifyOTPView(APIView):
                 
             return response
         
-        except Exception as e:
-            # Exception for invalid login and with error message
-            return ApiResponse.internal_server_error(response=response, data={'error': 'An exception occurred', 'exception': str(e)})
+        except Exception as exception:
+            import traceback; 
+            # Get the full error string, including the traceback
+            traceback_info = traceback.format_exc()
+            exception_class, exception_info = f"{exception.__class__.__name__}", f"{exception}"
+            
+            return ApiResponse.internal_server_error(response=response, data={'error': 'Something went wrong.', 'exception': str(exception)}, traceback_info=traceback_info, exception_class=exception_class, exception_info=exception_info)
         
         finally:
-            if mongodb_service_manager_object:
-                mongodb_service_manager_object.disconnect()
+            try:
+                if mongodb_service_manager_object:
+                    mongodb_service_manager_object.disconnect()
+            except Exception:
+                pass
     
 
 class LogoutView(APIView):
@@ -1078,11 +1121,20 @@ class LogoutView(APIView):
             
             return ApiResponse.success(response=response, data=response_data)
         
-        except Exception as e:
-            return ApiResponse.internal_server_error(response=response, data={'error': 'An exception occured.', 'exception': str(e)} )
+        except Exception as exception:
+            import traceback; 
+            # Get the full error string, including the traceback
+            traceback_info = traceback.format_exc()
+            exception_class, exception_info = f"{exception.__class__.__name__}", f"{exception}"
+            
+            return ApiResponse.internal_server_error(response=response, data={'error': 'Something went wrong.', 'exception': str(exception)}, traceback_info=traceback_info, exception_class=exception_class, exception_info=exception_info)
+        
         finally:
-            if mongodb_service_manager_object:
-                mongodb_service_manager_object.disconnect()
+            try:
+                if mongodb_service_manager_object:
+                    mongodb_service_manager_object.disconnect()
+            except Exception:
+                pass
 
 
 class UserProfileCreateRetrieveUpdateDeleteView(APIView):
@@ -1730,96 +1782,110 @@ class ListUserProfilesView(APIView):
         summary="List User Profile",
     )
     def get(self, request):
-        response = Response()
-        user_id = request.user.get('id')  # Assuming user ID is stored in the request object
+        try:
+            response = Response()
+            user_id = request.user.get('id')  # Assuming user ID is stored in the request object
 
-        # Validate input parameters.
-        if not ValidationHelper.validate_object_id(object_id=user_id):
-            return ApiResponse.auth_failed(
-                response=response,
-                data={
-                    "error_code": "INVALID_USER_ID",
-                    "error": "You do not have permission to perform this action.",
-                    "user_id": user_id
-                },
-                debug_info={
-                    "exception": "InvalidUserIDException",
-                    "detail": "The provided user ID '{}' is invalid or unauthorized.".format(user_id)
-                },
-                message="Permission denied. Please check your credentials or contact support."
+            # Validate input parameters.
+            if not ValidationHelper.validate_object_id(object_id=user_id):
+                return ApiResponse.auth_failed(
+                    response=response,
+                    data={
+                        "error_code": "INVALID_USER_ID",
+                        "error": "You do not have permission to perform this action.",
+                        "user_id": user_id
+                    },
+                    debug_info={
+                        "exception": "InvalidUserIDException",
+                        "detail": "The provided user ID '{}' is invalid or unauthorized.".format(user_id)
+                    },
+                    message="Permission denied. Please check your credentials or contact support."
+                )
+            start_time = time.time()
+            
+            user_profile_collection = MongoDBCollections.USER_PROFILE_COLLECTION
+            
+            projection = {
+                "username": 1,
+                "first_name": 1,
+                "last_name":1,
+                "full_name": 1,
+                "gender": 1,
+                "date_of_birth": 1,
+                "birth_time": 1,
+                "place_of_birth": 1,
+                'country_code': 1,
+                "mobile_number": 1,
+                "email": 1,
+                "default_language": 1,
+                "default_astrology": 1,
+                "is_default": 1,
+                "is_primary_profile": 1,
+                "profile_image_url": 1,
+                "panchang_preferred_location": 1,
+                "planetary_positions_location": 1
+            }
+            query = {
+                "user_id": ObjectId(user_id), 
+                'is_active': True
+            }
+
+            mongodb_service_manager_object = MongoDBServiceManager()
+            user_profiles = mongodb_service_manager_object.list_documents(
+                collection_name=user_profile_collection, 
+                filters=query, 
+                projection=projection,
+                order_by='created_at',
+                order_type='ASC'
             )
-        start_time = time.time()
-        
-        user_profile_collection = MongoDBCollections.USER_PROFILE_COLLECTION
-        
-        projection = {
-            "username": 1,
-            "first_name": 1,
-            "last_name":1,
-            "full_name": 1,
-            "gender": 1,
-            "date_of_birth": 1,
-            "birth_time": 1,
-            "place_of_birth": 1,
-            'country_code': 1,
-            "mobile_number": 1,
-            "email": 1,
-            "default_language": 1,
-            "default_astrology": 1,
-            "is_default": 1,
-            "is_primary_profile": 1,
-            "profile_image_url": 1,
-            "panchang_preferred_location": 1,
-            "planetary_positions_location": 1
-        }
-        query = {
-            "user_id": ObjectId(user_id), 
-            'is_active': True
-        }
+            execution_timer(start_time=start_time, message="MongoDBServiceManager list_documents mongodb")
+            
+            profiles = []
+            start_time = time.time()
+            for profile in user_profiles:
+                profile['profile_id'] = str(profile.pop('_id'))
+                
+                if 'panchang_preferred_location' not in profile:
+                    profile['panchang_preferred_location'] = profile.get('place_of_birth', {})
+                
+                if 'planetary_positions_location' not in profile:
+                    profile['planetary_positions_location'] = profile.get('place_of_birth', {})
+                
+                profiles.append(profile['profile_id'])
+                
+            execution_timer(start_time=start_time, message="ListUserProfilesView For Loop")
+            
+            language_config = get_configurations()
+            
+            notifications_collection = MongoDBCollections.NOTIFICATIONS_COLLECTION
+            query = {
+                'profile_id': {'$in': profiles},
+                "read": False
+            }
 
-        mongodb_service_manager_object = MongoDBServiceManager()
-        user_profiles = mongodb_service_manager_object.list_documents(
-            collection_name=user_profile_collection, 
-            filters=query, 
-            projection=projection,
-            order_by='created_at',
-            order_type='ASC'
-        )
-        execution_timer(start_time=start_time, message="MongoDBServiceManager list_documents mongodb")
-        
-        profiles = []
-        start_time = time.time()
-        for profile in user_profiles:
-            profile['profile_id'] = str(profile.pop('_id'))
+            unread_notifications_count = mongodb_service_manager_object.count_documents(collection_name=notifications_collection, query=query)
             
-            if 'panchang_preferred_location' not in profile:
-                profile['panchang_preferred_location'] = profile.get('place_of_birth', {})
+            data_set = {
+                "max_profile_count" : language_config.get('sub_profile_limit', {}).get('sub_profile_max_limit', 3),
+                "unread_notifications_count" : unread_notifications_count if unread_notifications_count else 0,
+                "members" : user_profiles
+            }
             
-            if 'planetary_positions_location' not in profile:
-                profile['planetary_positions_location'] = profile.get('place_of_birth', {})
+            return ApiResponse.success(response=response, data=data_set)
+        
+        except Exception as exception:
+            import traceback; 
+            # Get the full error string, including the traceback
+            traceback_info = traceback.format_exc()
+            exception_class, exception_info = f"{exception.__class__.__name__}", f"{exception}"
             
-            profiles.append(profile['profile_id'])
-            
-        execution_timer(start_time=start_time, message="ListUserProfilesView For Loop")
-        
-        language_config = get_configurations()
-        
-        notifications_collection = MongoDBCollections.NOTIFICATIONS_COLLECTION
-        query = {
-            'profile_id': {'$in': profiles},
-            "read": False
-        }
-
-        unread_notifications_count = mongodb_service_manager_object.count_documents(collection_name=notifications_collection, query=query)
-        
-        data_set = {
-            "max_profile_count" : language_config.get('sub_profile_limit', {}).get('sub_profile_max_limit', 3),
-            "unread_notifications_count" : unread_notifications_count if unread_notifications_count else 0,
-            "members" : user_profiles
-        }
-        
-        return ApiResponse.success(response=response, data=data_set)
-
+            return ApiResponse.internal_server_error(response=response, data={'error': 'Something went wrong.', 'exception': str(exception)}, traceback_info=traceback_info, exception_class=exception_class, exception_info=exception_info)
+        finally:
+            try:
+                if mongodb_service_manager_object:
+                    mongodb_service_manager_object.disconnect()
+            except Exception:
+                pass
 
 class SetDefaultProfileView(APIView):
     authentication_classes = [CustomTokenAuthentication]
@@ -2749,9 +2815,20 @@ class SearchAPI(APIView):
             
             return ApiResponse.success(response=response, data=results)
         
-        except Exception as e:
-            return ApiResponse.internal_server_error(response=response, data={"error": str(e)})
-
+        except Exception as exception:
+            import traceback; 
+            # Get the full error string, including the traceback
+            traceback_info = traceback.format_exc()
+            exception_class, exception_info = f"{exception.__class__.__name__}", f"{exception}"
+            
+            return ApiResponse.internal_server_error(response=response, data={'error': 'Something went wrong.', 'exception': str(exception)}, traceback_info=traceback_info, exception_class=exception_class, exception_info=exception_info)
+        
+        finally:
+            try:
+                if mongodb_service_manager_object:
+                    mongodb_service_manager_object.disconnect()
+            except Exception:
+                pass
 
     def prepare_search_pipeline(self, search_string, page_number):
         
@@ -2883,10 +2960,20 @@ class ProfileImageUploadView(APIView):
                 return ApiResponse.success(response=response, data=response_data, message="Image uploaded successfully")
             else:
                 return ApiResponse.error(response=response, data={'error': 'Failed to upload image'}, message="Failed to upload image")
-        except Exception as e:
-            print('An exception occurred')
-            return ApiResponse.internal_server_error(response=response, data={'error': 'An exception occurred', 'exception': str(e)}, message="An exception occurred exception")
-
+        except Exception as exception:
+            import traceback; 
+            # Get the full error string, including the traceback
+            traceback_info = traceback.format_exc()
+            exception_class, exception_info = f"{exception.__class__.__name__}", f"{exception}"
+            
+            return ApiResponse.internal_server_error(response=response, data={'error': 'Something went wrong.', 'exception': str(exception)}, traceback_info=traceback_info, exception_class=exception_class, exception_info=exception_info)
+        
+        finally:
+            try:
+                if mongodb_service_manager_object:
+                    mongodb_service_manager_object.disconnect()
+            except Exception:
+                pass
 
 class SearchGeolocationAPIView(APIView):                                                                                                              
     authentication_classes = [CustomTokenAuthentication]                                                                                              
@@ -2956,11 +3043,15 @@ class SearchGeolocationAPIView(APIView):
             self._clean_response(location_response)
             return ApiResponse.success(response=response, data=location_response)
 
-        except Exception as e:
-            print('An exception occurred')
+        except Exception as exception:
+            import traceback; 
             get_traceback_str(e)
-            return ApiResponse.internal_server_error(response=response, data={'error': 'An exception occurred', 'exception': str(e)})
-
+            # Get the full error string, including the traceback
+            traceback_info = traceback.format_exc()
+            exception_class, exception_info = f"{exception.__class__.__name__}", f"{exception}"
+            
+            return ApiResponse.internal_server_error(response=response, data={'error': 'Something went wrong.', 'exception': str(exception)}, traceback_info=traceback_info, exception_class=exception_class, exception_info=exception_info)
+        
     def _get_location_response(self, search_query, validation_data):
         world_cities_result = WorldCitiesModel.get_location(query=search_query)
         
