@@ -6,7 +6,7 @@ from . import views
 
 urlpatterns = [
     
-    path('subscription/current', views.CurrentSubscriptionView.as_view(), name='current-subscription')
+    path('subscription/details/', views.SubscriptionDetailsView.as_view(), name='subscription-details')
     
     
 ]

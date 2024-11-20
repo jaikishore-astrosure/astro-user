@@ -25,7 +25,7 @@ class SubscriptionCommonResponseSerializer(serializers.Serializer):
     body = serializers.JSONField(default=dict, help_text="The detailed body of the response")
 
 
-# ---- Start Current Subscription Serializer ----+
+# ---- Start Subscription Details Serializer ----+
 
 class SubProfileSerializer(serializers.Serializer):
     max_count = serializers.IntegerField(help_text="Maximum number of profiles the user can add.")
@@ -52,7 +52,7 @@ class PackageSerializer(serializers.Serializer):
     compatibility_report = ReportSerializer(help_text="Details about the compatibility report feature.")
 
 
-class CurrentSubscriptionSerializer(SubscriptionCommonResponseSerializer):
+class DetailsSubscriptionSerializer(SubscriptionCommonResponseSerializer):
     body = PackageSerializer()
 
-# ---- End Current Subscription Serializer ----
+# ---- End Subscription Details Serializer ----

@@ -17,13 +17,13 @@ class ApiResponse:
     """
 
     @staticmethod
-    def success(response=None, data={}, message="Request was successful"):
+    def success(response=None, data={}, message="Request was successfully processed."):
         """
         Generates a success response.
 
         Args:
             data (dict, optional): The data to include in the response body. Defaults to an empty dictionary.
-            message (str, optional): The success message. Defaults to "Request was successful".
+            message (str, optional): The success message. Defaults to ""Request was successfully processed."".
 
         Returns:
             Response: A Response object with HTTP status 200.
@@ -206,7 +206,7 @@ class ApiResponse:
             "debug_info": debug_info,
             'traceback_info': traceback_info, 
             'exception_class': exception_class, 
-            'execption_info': exception_info,
+            'exception_info': exception_info,
         }
         response.status_code = HTTP_500_INTERNAL_SERVER_ERROR
         return response
