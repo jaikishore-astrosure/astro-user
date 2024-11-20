@@ -62,8 +62,7 @@ class SubscriptionDetailsView(APIView):
         description="Retrieve the user's current subscription details, including package validity, package name, and feature availability.",
         summary="Get User Current Subscription",
         parameters=[
-            serializers.UserLanguageInputSerializer,  # Language input (optional)
-            serializers.ProfileIdInputSerializer,  # Profile ID input (if applicable)
+            serializers.UserLanguageInputSerializer  # Language input (optional)
         ],
         responses={
             200: serializers.DetailsSubscriptionSerializer,  # Successful response with package details
@@ -87,7 +86,6 @@ class SubscriptionDetailsView(APIView):
 
         try:
             user_id = request.user.get('id', None)
-            profile_id = request.query_params.get('profile_id', None)
 
             # Validate user ID
             if not ValidationHelper.validate_object_id(user_id):
@@ -98,19 +96,10 @@ class SubscriptionDetailsView(APIView):
                     debug_detail=f"The provided user ID '{user_id}' is invalid or unauthorized."
                 )
 
-            # Validate profile ID
-            if not ValidationHelper.validate_object_id(profile_id):
-                return self._invalid_input_response(
-                    response=response,
-                    error_code="INVALID_PROFILE_ID",
-                    error_message="The profile you are trying to access is unavailable.",
-                    debug_detail=f"Profile ID '{profile_id}' is invalid or does not exist."
-                )
-
             # Query user profile
             query = {
-                "_id": ObjectId(profile_id),
                 "user_id": ObjectId(user_id),
+                "is_primary_profile": True,
                 'is_active': True
             }
             
