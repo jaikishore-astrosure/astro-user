@@ -580,6 +580,7 @@ class UserLoginView(APIView):
                     user_type = payload.get("user_type", "customer")
                     
                     start_time_save_or_get_user_device_token = time.time()
+                    print('target_cred: ', target_cred)
                     save_or_get_user_device_token(payload.get("user_device_token"), target_cred, user_type, payload.get("platform_type"),  payload.get("device_type"))
                     execution_timer(start_time=start_time_save_or_get_user_device_token, message="MongoDB call 2 times read/(create/update) save_or_get_user_device_token")
                     
@@ -963,9 +964,10 @@ class VerifyOTPView(APIView):
                     user_type = payload.get("user_type", "customer")
                     
                     start_time_save_or_get_user_device_token = time.time()
+                    print('target_cred: ', target_cred)
                     save_or_get_user_device_token(payload.get("user_device_token"), target_cred, user_type, extracted_payload.get("platform_type"),  extracted_payload.get("device_type"))
                     execution_timer(start_time=start_time_save_or_get_user_device_token, message="MongoDB call 2 times read/(create/update) save_or_get_user_device_token")
-
+                
                 required_to_sent_welcome_message = False if record and record.get('is_welcome_message_sent') else True
                 
                 user_id = str(record.get('_id')) if record else target_cred
