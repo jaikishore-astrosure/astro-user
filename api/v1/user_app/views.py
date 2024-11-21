@@ -959,7 +959,7 @@ class VerifyOTPView(APIView):
                 response = CookieService.create_session_cookie(response=response, key="session-id", value=final_jwt_token, expiry=expiry)
 
                 # Save device token to send notification
-                if not record and payload.get("user_device_token"):
+                if payload.get("user_device_token"):
                     user_type = payload.get("user_type", "customer")
                     
                     start_time_save_or_get_user_device_token = time.time()
