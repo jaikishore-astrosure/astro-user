@@ -1658,7 +1658,21 @@ class UserProfileCreateRetrieveUpdateDeleteView(APIView):
             if date_of_birth:
                 zodiac_sign = get_zodiac_sign(dob=date_of_birth)
                 payload['birth_zodiac_sign'] = zodiac_sign
-                
+        
+        geoip_service_manager_object = GeoIPServiceManager()
+        
+        ip_address = geoip_service_manager_object.get_client_ip(request)
+        
+        success, geolocation = geoip_service_manager_object.get_location(ip_address)
+        
+        # True {'country': 'India', 'country_code': 'IN', 'region': 'Karnataka', 'city': 'Bengaluru', 'latitude': 12.9634, 'longitude': 77.5855, 'postal_code': '560008'}
+
+        if success and geolocation:
+            payload['current_location'] = geolocation
+            # country_name = geolocation.get("country", None)
+            
+        payload['ip_address'] = ip_address
+        
         updated_document.update({
             **payload,
             'date_of_join': date_of_join,
