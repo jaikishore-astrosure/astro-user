@@ -22,5 +22,8 @@ urlpatterns = [
     
     path('location/search/', views.SearchGeolocationAPIView.as_view(), name='location-search'),
     
+    path('update-user-location/', views.UpdateUserLocationAPIView.as_view(), name='user-location-update'),
+    
+    
 ]
 

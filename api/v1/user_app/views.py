@@ -1,12 +1,14 @@
 from django.utils.translation import gettext as _
 from datetime import datetime
 from django.utils import timezone
+import pytz
 from rest_framework.views import APIView
 from drf_spectacular.utils import extend_schema
 from rest_framework.response import Response
 import requests
 import random
 from pymongo import UpdateOne, UpdateMany
+import threading
 
 from django.conf import settings
 
@@ -45,7 +47,8 @@ from config import Constants, MongoDBCollections
 from common.utils import (get_traceback_str, get_expiry_timestamp, mask_email, mask_mobile, 
                           ApiResponse, CookieService, get_language_config, get_configurations,
                           VEDIC_ASTROLOGY_COUNTRIES, SUPPORTED_LOGIN_TYPES, execution_timer, 
-                          extract_date_components, extract_hours_minutes_24_hour, get_zodiac_sign)
+                          extract_date_components, extract_hours_minutes_24_hour, get_zodiac_sign, 
+                          can_update_location)
 
 from common.decorators import log_execution_time
 
@@ -1666,7 +1669,7 @@ class UserProfileCreateRetrieveUpdateDeleteView(APIView):
         success, geolocation = geoip_service_manager_object.get_location(ip_address)
         
         # True {'country': 'India', 'country_code': 'IN', 'region': 'Karnataka', 'city': 'Bengaluru', 'latitude': 12.9634, 'longitude': 77.5855, 'postal_code': '560008'}
-
+        
         if success and geolocation:
             payload['current_location'] = geolocation
             # country_name = geolocation.get("country", None)
@@ -3117,3 +3120,137 @@ class SearchGeolocationAPIView(APIView):
         unique_id = str(first_digit) + ''.join(map(str, remaining_digits))
         
         return unique_id
+
+
+class UpdateUserLocationAPIView(APIView):
+    
+    authentication_classes = [CustomTokenAuthentication]
+    permission_classes = [UserPermission]
+    serializer_class = serializers.ResponseCitySearchSerializer
+    
+    # @log_execution_time
+    @extend_schema(
+        tags=["User Profile"],
+        description="User location update",
+        summary="Update the user location API",
+    )
+    def get(self, request, format=None):
+        try:
+            response = Response()
+            user_id = request.user.get('id')
+            
+            if not ValidationHelper.validate_object_id(object_id=user_id):
+                return ApiResponse.auth_failed(response, data={"error": "You do not have to permission to perform this action"})
+
+            # Start the background task
+            thread = threading.Thread(target=self.update_user_location, args=(request, user_id,))
+            thread.start()
+            
+            return ApiResponse.success(response=response, data={"message": "Location update in progress"})
+        
+        except Exception as exception:
+            import traceback; 
+            # Get the full error string, including the traceback
+            traceback_info = traceback.format_exc()
+            exception_class, exception_info = f"{exception.__class__.__name__}", f"{exception}"
+            
+            return ApiResponse.internal_server_error(response=response, data={'error': 'Something went wrong.', 'exception': str(exception)}, traceback_info=traceback_info, exception_class=exception_class, exception_info=exception_info)
+        
+    def update_user_location(self, request, user_id):
+        """
+        Function to update user location in the database
+        """
+        try:
+            
+            user_profile_collection = MongoDBCollections.USER_PROFILE_COLLECTION
+            mongodb_service_manager_object = MongoDBServiceManager()
+            
+            member_profiles = mongodb_service_manager_object.list_documents(
+                collection_name=user_profile_collection, 
+                filters={"user_id": ObjectId(user_id)}, 
+                projection={'_id': 1, 'current_location': 1}
+            )
+            
+            for member in member_profiles:
+                member_id = member.get('_id')
+                current_location = member.get('current_location', {})
+                last_updated = current_location.get('last_updated')
+                timezone = current_location.get('timezone')
+                
+                if timezone and last_updated:
+                    can_update_loc = can_update_location(timezone, last_updated)
+                
+                    if can_update_loc:
+                        current_location_payload = self.get_current_location_data(request)
+                    
+                else:
+                    current_location_payload = self.get_current_location_data(request)
+
+                    query = {
+                        "_id": ObjectId(member_id),
+                        "user_id": ObjectId(user_id)
+                    }
+                    
+                    # Update user location
+                    update_data = {
+                        "current_location": current_location_payload.get('current_location', {}),
+                        "ip_address": current_location_payload.get('ip_address', ''),
+                    }
+                    
+                    updated_document = mongodb_service_manager_object.update_document(
+                        collection_name=user_profile_collection,
+                        query=query,
+                        update_data=update_data
+                    )
+                    
+                    print('updated_document: ', updated_document)
+                    print("User location updated successfully")
+            
+        except Exception as exception:
+            print(f"Error updating user location: {exception}")
+            import traceback; 
+            # Get the full error string, including the traceback
+            traceback_info = traceback.format_exc()
+            print('traceback_info: ', traceback_info)
+            exception_class, exception_info = f"{exception.__class__.__name__}", f"{exception}"
+            print('exception_class, exception_info: ', exception_class, exception_info)
+            
+
+        finally:
+            try:
+                if mongodb_service_manager_object:
+                    mongodb_service_manager_object.disconnect()
+            except Exception:
+                pass
+
+    def get_current_location_data(self, request):
+        try:
+            payload = {}
+            
+            geoip_service_manager_object = GeoIPServiceManager()
+            
+            ip_address = "150.107.241.63" #geoip_service_manager_object.get_client_ip(request)
+            
+            success, geolocation = geoip_service_manager_object.get_location(ip_address)
+            
+            # True {'country': 'India', 'country_code': 'IN', 'region': 'Karnataka', 'city': 'Bengaluru', 'latitude': 12.9634, 'longitude': 77.5855, 'postal_code': '560008'}
+            
+            if success and geolocation:
+                payload['current_location'] = geolocation
+                tz = pytz.timezone(geolocation.get('timezone', settings.TIME_ZONE))
+                payload['current_location']["last_updated"] = datetime.now(tz=tz)  
+                payload['ip_address'] = ip_address
+            else:
+                raise Exception(f"Unable to get current location for ip : {ip_address}")
+            
+            return payload
+        except Exception as exception:
+            print('exception: ', exception)
+            import traceback; 
+            # Get the full error string, including the traceback
+            traceback_info = traceback.format_exc()
+            print('traceback_info: ', traceback_info)
+            exception_class, exception_info = f"{exception.__class__.__name__}", f"{exception}"
+            print('exception_class, exception_info: ', exception_class, exception_info)
+            raise exception
+        

@@ -1,6 +1,7 @@
 import sys
 import os
 import time
+import pytz
 from datetime import datetime, timezone, timedelta
 from django.conf import settings
 
@@ -334,6 +335,18 @@ def execution_timer(start_time, message="Line's of Code execution timer"):
     
     pretty_print(execution_timer)
     logger.debug(execution_timer)
+
+
+def can_update_location(timezone_name, last_update_time):        
+    
+    tz = pytz.timezone(timezone_name)
+    print('tz: ', tz)
+    current_time = datetime.now(tz=tz)
+    print('current_time: ', current_time)
+    allowed_interval = datetime.timedelta(minutes=60)  # 5-minute interval
+    if current_time - last_update_time > allowed_interval:
+        return True
+    return False
 
 
 def _send_failure_email_notification(subject, message):
