@@ -716,7 +716,7 @@ class ResendOTPView(APIView):
                 
                 final_jwt_token = create_jwt_token(prepare_new_jwt_data)
                 
-                message = language_config.get('otp_email_sent_success_message', '').format(mask_email(extracted_payload.get("email", ''))) if extracted_payload.get("login_type") == "email" else language_config.get('otp_mobile_sent_success_message').format(mask_mobile(extracted_payload.get("mobile", '')))
+                message = language_config.get('otp_email_sent_success_message', '').format(mask_email(extracted_payload.get("email", ''))) if extracted_payload.get("login_type") == "email" else language_config.get('otp_mobile_sent_success_message').format(mask_mobile(extracted_payload.get("mobile_number", '')))
 
                 response = CookieService.create_session_cookie(response=response, key="session-id", value=final_jwt_token, expiry=token_expiry)
                 
