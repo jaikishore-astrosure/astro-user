@@ -540,7 +540,7 @@ class UserLoginView(APIView):
                 if payload.get("is_social_login"):
                     message = language_config.get('login_successful_message')
                 else:
-                    message = language_config.get('otp_email_sent_success_message').format(mask_email(target_cred)) if payload.get("login_type") == "email" else language_config.get('otp_mobile_sent_success_message').format(mask_mobile(target_cred))
+                    message = language_config.get('otp_email_sent_success_message').format(mask_email(payload.get("email"))) if payload.get("login_type") == "email" else language_config.get('otp_mobile_sent_success_message').format(mask_mobile(payload.get("mobile_number")))
                 
                 response_data = {
                     'otp_block_status': user_blocked,
