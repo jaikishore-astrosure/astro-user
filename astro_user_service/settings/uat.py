@@ -47,6 +47,7 @@ LANGUAGE_LIST_ENDPOINT_URL = env.get_value('LANGUAGE_LIST_ENDPOINT_URL')
 
 LANGUAGE_TRANSLATION_CACHE_KEY=env.get_value('LANGUAGE_TRANSLATION_CACHE_KEY', default='language_config')
 LANGUAGE_LIST_CACHE_KEY=env.get_value('LANGUAGE_LIST_CACHE_KEY', default='language_list')
+CONFIGURATIONS_LIST_CACHE_KEY=env.get_value('CONFIGURATIONS_LIST_CACHE_KEY', default='configurations_list')
 
 # ================================#
 # Additional development settings #
@@ -106,10 +107,6 @@ DEFAULT_FROM_EMAIL=env.get_value('DEFAULT_FROM_EMAIL')
 AWS_SES_AUTO_THROTTLE = 0.5  # (default; safety factor applied to rate limit)
 ADMIN_EMAIL=env.list('ADMIN_EMAIL')
 
-KARIX_ACCOUNT_SID=env.get_value('KARIX_ACCOUNT_SID')
-KARIX_AUTH_TOKEN=env.get_value('KARIX_AUTH_TOKEN')
-KARIX_SMS_SENDER_ID=env.get_value('KARIX_SMS_SENDER_ID')
-
 FACEBOOK_APP_SECRET_KEY=env.get_value('FACEBOOK_APP_SECRET_KEY')
 
 MAXMIND_ACCOUNT_ID=env.get_value('GEOIP2_MAXMIND_ACCOUNT_ID')
@@ -122,9 +119,10 @@ ASTRO_USER_ID = env.get_value('ASTRO_USER_ID')
 
 GEOLOCATION_MAP_API_KEY = env.get_value('GEOLOCATION_MAP_API_KEY')
 
-SMS_API_AUTH_TOKEN_KEY = env.get_value('SMS_API_AUTH_TOKEN_KEY')
-DLT_ENTITY_ID = env.get_value('DLT_ENTITY_ID')
-DLT_TEMPLATE_ID = env.get_value('DLT_TEMPLATE_ID')
+SMS_OTP_API_URL = env.get_value('SMS_OTP_API_URL')
+IND_SMS_OTP_API_AUTH_TOKEN_KEY = env.get_value('IND_SMS_OTP_API_AUTH_TOKEN_KEY')
+IND_SMS_OTP_DLT_ENTITY_ID = env.get_value('IND_SMS_OTP_DLT_ENTITY_ID')
+IND_SMS_OTP_DLT_TEMPLATE_ID = env.get_value('IND_SMS_OTP_DLT_TEMPLATE_ID')
 
 if not DEBUG:
     # Security settings

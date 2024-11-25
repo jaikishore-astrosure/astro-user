@@ -50,6 +50,7 @@ INSTALLED_APPS = [
     'apps.version',
     'apps.user_app',
     'apps.legal_pages_app',
+    'apps.subscriptions_app',
     
 ]
 

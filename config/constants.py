@@ -26,21 +26,25 @@ class Constants:
     OTP_FAILED_FOUR = OTP_FAILED_TWO_THREE + ". This will be the last attempt for an OTP. Make it count!"
     OTP_FAILED_BLOCKED = OTP_FAILED_TWO_THREE + ". You are now blocked for {2} hours."
     
-    EMAIL_SUBJECT_TEXT = "OTP for AstroKure Account Verification"
+    EMAIL_SUBJECT_TEXT = "OTP for AstroSure Account Verification"
     
-    SMS_SUBJECT_TEXT = "AstroKure Login OTP"
-    SMS_BODY_TEXT = "Your AstroKure login OTP is: {otp_code}. Do not share this OTP with anyone. Thank you for choosing AstroKure."
-        
-    WELCOME_MESSAGE_SUBJECT_TEXT = "Welcome to AstronKure"
+    # SMS_SUBJECT_TEXT = "AstroKure Login OTP"
+    # SMS_BODY_TEXT = "Your AstroKure login OTP is: {otp_code}. Do not share this OTP with anyone. Thank you for choosing AstroKure."
+    
+    LOGIN_OTP_VALID_FOR_MINUTES = 10
+    LOGIN_OTP_SENDER = "ASTSUR"
+    LOGIN_OTP_SMS_BODY_TEXT = "{otp_code} is the OTP to login to AstroSure. Valid for next {valid_till} minutes."
+    
+    WELCOME_MESSAGE_SUBJECT_TEXT = "Welcome to AstronSure"
     SMS_WELCOME_MESSAGE_BODY_TEXT = f"""
         Dear {0},
         
-        We are delighted to welcome you to AstroKure.
+        We are delighted to welcome you to AstroSure.
         
         Thank you for signing up and becoming a part of our community. We're excited to have you on board and look forward to providing you with an exceptional experience.
         
         Best Regards,
-        The AstroKure Team
+        The AstroSure Team
     """
     
     USER_SUB_PROFILES_MAX_LIMIT = 5
@@ -75,4 +79,6 @@ class MongoDBCollections:
     
     PLANETARY_POSITIONS_BIRTH_COLLECTION = "planetary_positions_birth"
     PLANETARY_POSITIONS_CURRENT_COLLECTION = "planetary_positions_current"
+    
+    NOTIFICATIONS_COLLECTION = 'notifications'
     

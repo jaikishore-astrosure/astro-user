@@ -132,6 +132,11 @@ class AppVersionAPIView(APIView):
 
             return ApiResponse.success(data=response_data)
 
-        except Exception as e:
-            print(f'An error occurred: {e}')
-            return ApiResponse.internal_server_error(data={'error': 'An internal server error occurred.', 'exception': str(e)})
+        except Exception as exception:
+            import traceback; 
+            # Get the full error string, including the traceback
+            traceback_info = traceback.format_exc()
+            exception_class, exception_info = f"{exception.__class__.__name__}", f"{exception}"
+            
+            return ApiResponse.internal_server_error(data={'error': 'Something went wrong.', 'exception': str(exception)}, traceback_info=traceback_info, exception_class=exception_class, exception_info=exception_info)
+        

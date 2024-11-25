@@ -9,8 +9,6 @@ https://docs.djangoproject.com/en/5.0/howto/deployment/wsgi/
 
 import os
 import subprocess
-import logging
-
 from django.core.wsgi import get_wsgi_application
 
 os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'astro_user_service.settings.uat')
@@ -20,6 +18,6 @@ application = get_wsgi_application()
 # Call the custom management command
 try:
     subprocess.call(['python', 'manage.py', 'call_api_on_restart'])
-    print("INFO : Successfully called the API on restart")
+    print("INFO : Successfully called services on restart")
 except Exception as e:
-    print(f"ERROR : Error calling the API on restart: {e}")
+    print(f"ERROR : Failed to call services on restart: {e}")

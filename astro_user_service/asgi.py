@@ -9,7 +9,6 @@ https://docs.djangoproject.com/en/5.0/howto/deployment/asgi/
 
 import os
 import subprocess
-import logging
 
 from django.core.asgi import get_asgi_application
 
@@ -20,8 +19,7 @@ application = get_asgi_application()
 # Call the custom management command
 try:
     subprocess.call(['python', 'manage.py', 'call_api_on_restart'])
-    print("INFO : Successfully called the API on restart")
+    print("INFO : Successfully called services on restart")
 except Exception as e:
-    print(f"ERROR : Error calling the API on restart: {e}")
-    
+    print(f"ERROR : Failed to call services on restart: {e}")
     

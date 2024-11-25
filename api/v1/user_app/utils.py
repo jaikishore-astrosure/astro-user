@@ -131,7 +131,6 @@ def send_otp_over_sms(token_hash, mobile_number, language='en'):
     
     if read_user_secret_result:
         vault_otp_code = read_user_secret_result['data']['otp']
-        
         success, message = send_otp_sms(mobile_number, vault_otp_code, language)
         return success, message
 
@@ -173,13 +172,17 @@ def send_otp_sms(mobile_number, vault_otp_code, language='en'):
 
     # subject = Constants.SMS_SUBJECT_TEXT
     # print('subject: ', subject)
-    message_body = f"{vault_otp_code} is the OTP to login to AstroSure. Valid for next 8 minutes."
+    # message_body = f"{vault_otp_code} is the OTP to login to AstroSure. Valid for next 8 minutes."
     #Constants.SMS_BODY_TEXT.format(otp_code=vault_otp_code)
-    print('message_body: ', message_body)
+    # print('message_body: ', message_body)
+    
+    message_body = Constants.LOGIN_OTP_SMS_BODY_TEXT.format(otp_code=vault_otp_code, valid_till=Constants.LOGIN_OTP_VALID_FOR_MINUTES)
+    sender = Constants.LOGIN_OTP_SENDER
     
     sms_service_manager_object = SMSServiceManager()
     print('sms_service_manager_object: ', sms_service_manager_object)
     success, message = sms_service_manager_object.send_sms(
+        sender=sender,
         recipient_number=mobile_number,
         message_body=message_body
     )

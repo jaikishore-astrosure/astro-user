@@ -10,24 +10,24 @@ def save_or_get_user_device_token(token, user_id=None, user_type="customer", pla
 
     mongodb_manager = MongoDBServiceManager(db_name=db_name)
     device_data = {
+        "device_token": token,
         "user_id": ObjectId(user_id),
         "platform_type": platform_type,
         "device_type": device_type,
         "user_type": user_type
     }
     
-    document = mongodb_manager.read_document(collection_name=user_device_token_collection, query={"_id": token, "platform_type": platform_type, "device_type": device_type}, projection=None)
+    # document = mongodb_manager.read_document(collection_name=user_device_token_collection, query={"platform_type": platform_type, "device_type": device_type}, projection=None)
     
-    if document:
-        mongodb_manager.update_document(collection_name=user_device_token_collection, query={"_id": token}, update_data={
-            **device_data
-        })
-        return document
+    # if document:
+    #     mongodb_manager.update_document(collection_name=user_device_token_collection, query={"_id": token}, update_data={
+    #         **device_data
+    #     })
+    #     return document
     
     document = mongodb_manager.create_document(collection_name=user_device_token_collection, document={
-        "_id": token,
         **device_data
-    }, extra_indexing=["user_id", "platform_type", "device_type", "user_type"])
+    }, extra_indexing=["user_id"])
     
     return document
 
