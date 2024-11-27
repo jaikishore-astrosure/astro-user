@@ -474,7 +474,7 @@ class UserLoginView(APIView):
                     if login_type == "email":
                         success, message = send_otp_over_mail(token_hash=token_hash, email_address=target_cred, language=default_language)
                     elif login_type == "mobile_number":
-                        mobile_number_with_country_code = [f"{country_code}{target_cred}"]
+                        mobile_number_with_country_code = [target_cred]
                         success, message = send_otp_over_sms(token_hash=token_hash, mobile_number=mobile_number_with_country_code, language=default_language)
                     execution_timer(start_time=start_time_send_otp, message=f"Call send_otp_over_{login_type}")
             else:
