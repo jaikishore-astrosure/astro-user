@@ -420,6 +420,7 @@ class UserLoginView(APIView):
                         'current_location': payload.get("location", {}),
                         'ip_address': payload.get("ip_address"),
                         'mobile_number': payload.get("mobile_number"),
+                        'country_code': country_code,
                         'email': payload.get("email").lower() if payload.get("email") else None,
                         'default_language': default_language,
                         'default_astrology': payload.get("default_astrology"),
@@ -2856,7 +2857,7 @@ class SearchAPI(APIView):
             
             PAGE_SIZE = 20
             skip = (page_number - 1) * PAGE_SIZE
-              
+        
             pipeline = [
                 {
                     '$search': {
