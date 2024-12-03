@@ -337,11 +337,27 @@ def execution_timer(start_time, message="Line's of Code execution timer"):
     logger.debug(execution_timer)
 
 
-def can_update_location(timezone_name, last_update_time):        
+# def can_update_location(timezone_name, last_update_time):        
+#     import datetime
+#     tz = pytz.timezone(timezone_name)
+#     current_time = datetime.datetime.now(tz=tz)
+#     allowed_interval = datetime.timedelta(minutes=60)  # 5-minute interval
+#     if current_time - last_update_time > allowed_interval:
+#         return True
+#     return False
+
+def can_update_location(timezone_name, last_update_time):
     import datetime
+    import pytz
+
     tz = pytz.timezone(timezone_name)
     current_time = datetime.datetime.now(tz=tz)
-    allowed_interval = datetime.timedelta(minutes=60)  # 5-minute interval
+
+    # Convert last_update_time to the same timezone if it is naive
+    if last_update_time.tzinfo is None:
+        last_update_time = tz.localize(last_update_time)
+
+    allowed_interval = datetime.timedelta(minutes=60)  # 60-minute interval
     if current_time - last_update_time > allowed_interval:
         return True
     return False

@@ -3179,15 +3179,15 @@ class UpdateUserLocationAPIView(APIView):
                 last_updated = current_location.get('last_updated')
                 timezone = current_location.get('timezone')
                 
-                # if timezone and last_updated:
-                #     # can_update_loc = can_update_location(timezone, last_updated)
+                if timezone and last_updated:
+                    can_update_loc = can_update_location(timezone, last_updated)
                 
-                #     # if can_update_loc:
-                #     current_location_payload = self.get_current_location_data(request)
+                    if can_update_loc:
+                        current_location_payload = self.get_current_location_data(request)
                     
-                # else:
+                else:
                 
-                current_location_payload = self.get_current_location_data(request)
+                    current_location_payload = self.get_current_location_data(request)
 
                 query = {
                     "_id": ObjectId(member_id),
