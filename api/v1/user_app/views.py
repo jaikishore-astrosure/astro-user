@@ -3186,27 +3186,28 @@ class UpdateUserLocationAPIView(APIView):
                         current_location_payload = self.get_current_location_data(request)
                     
                 else:
+                
                     current_location_payload = self.get_current_location_data(request)
 
-                    query = {
-                        "_id": ObjectId(member_id),
-                        "user_id": ObjectId(user_id)
-                    }
-                    
-                    # Update user location
-                    update_data = {
-                        "current_location": current_location_payload.get('current_location', {}),
-                        "ip_address": current_location_payload.get('ip_address', ''),
-                    }
-                    
-                    updated_document = mongodb_service_manager_object.update_document(
-                        collection_name=user_profile_collection,
-                        query=query,
-                        update_data=update_data
-                    )
-                    
-                    print('updated_document: ', updated_document)
-                    print("User location updated successfully")
+                query = {
+                    "_id": ObjectId(member_id),
+                    "user_id": ObjectId(user_id)
+                }
+                
+                # Update user location
+                update_data = {
+                    "current_location": current_location_payload.get('current_location', {}),
+                    "ip_address": current_location_payload.get('ip_address', ''),
+                }
+                
+                updated_document = mongodb_service_manager_object.update_document(
+                    collection_name=user_profile_collection,
+                    query=query,
+                    update_data=update_data
+                )
+                
+                print('updated_document: ', updated_document)
+                print("User location updated successfully")
             
         except Exception as exception:
             print(f"Error updating user location: {exception}")
