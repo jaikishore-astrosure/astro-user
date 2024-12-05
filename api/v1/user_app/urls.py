@@ -19,6 +19,7 @@ urlpatterns = [
 
     # Search city details
     path('city/search/', views.SearchAPI.as_view(), name='city-search'),
+    path('search/place/details/', views.SearchPlaceDetailsAPI.as_view(), name='search-place-search'),
     
     path('location/search/', views.SearchGeolocationAPIView.as_view(), name='location-search'),
     

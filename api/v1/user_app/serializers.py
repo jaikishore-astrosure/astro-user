@@ -8,7 +8,10 @@ class UserLanguageInputSerializer(serializers.Serializer):
     
 class SearchInputSerializer(serializers.Serializer):
     q = serializers.CharField(help_text="The search query to be processed.")
-
+    
+    
+class PlaceIdInputSerializer(serializers.Serializer):
+    place_id = serializers.CharField(required=True, help_text="The place ID to be processed.")
 
 class PageNumberSerializer(serializers.Serializer):
     page = serializers.CharField(required=False, help_text="The page number.")

@@ -64,11 +64,12 @@ class SubscriptionDetailsView(APIView):
         parameters=[
             serializers.UserLanguageInputSerializer  # Language input (optional)
         ],
-        responses={
-            200: serializers.DetailsSubscriptionSerializer,  # Successful response with package details
-            400: "Bad Request - Invalid inputs provided",
-            404: "Not Found - User subscription details not found",
-        },
+        responses=serializers.DetailsSubscriptionSerializer
+        # responses={
+        #     200: serializers.DetailsSubscriptionSerializer,  # Successful response with package details
+        #     400: "Bad Request - Invalid inputs provided",
+        #     404: "Not Found - User subscription details not found",
+        # },
     )
     def get(self, request, *arg, **kwargs):
         """
