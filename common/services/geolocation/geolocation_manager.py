@@ -131,33 +131,46 @@ class GeolocationServiceManager:
             print('exception_info: ', exception_info)
             return False, {"error": "Failed to fetch geolocation data", 'exception': str(exception)}
     
+    # def find_offset(self, utc_offset):
+    #     suffix = "+" if utc_offset >= 0 else "-"
+
+    #     int_utc_offset = int(f'{utc_offset}'[1:]) if suffix == "-" else utc_offset
+
+    #     if int_utc_offset == 0:
+    #         offset = int_utc_offset
+            
+    #     elif int_utc_offset <= 59:
+    #         offset = f"{suffix}{0:02d}:{int_utc_offset:02d}"
+
+    #     elif int_utc_offset == 60:
+    #         offset = f"{suffix}{1:02d}:{0:02d}"
+    #     else:
+    #         count = 0
+    #         remain_value = 0
+    #         while True:
+    #             int_utc_offset = int_utc_offset - 60
+    #             count += 1
+                
+    #             if int_utc_offset <= 59:
+    #                 remain_value = int_utc_offset
+    #                 break
+    #         offset = f"{suffix}{count:02d}:{remain_value:02d}"
+            
+    #     return offset
+
     def find_offset(self, utc_offset):
         suffix = "+" if utc_offset >= 0 else "-"
+        int_utc_offset = abs(utc_offset)
 
-        int_utc_offset = int(f'{utc_offset}'[1:]) if suffix == "-" else utc_offset
+        hours = int_utc_offset // 60
+        minutes = int_utc_offset % 60
 
-        if int_utc_offset == 0:
-            offset = int_utc_offset
-            
-        elif int_utc_offset <= 59:
-            offset = f"{suffix}{0:02d}:{int_utc_offset:02d}"
+        # Special case for zero offset
+        if hours == 0 and minutes == 0:
+            return "00:00"
 
-        elif int_utc_offset == 60:
-            offset = f"{suffix}{1:02d}:{0:02d}"
-        else:
-            count = 0
-            remain_value = 0
-            while True:
-                int_utc_offset = int_utc_offset - 60
-                count += 1
-                
-                if int_utc_offset <= 59:
-                    remain_value = int_utc_offset
-                    break
-            offset = f"{suffix}{count:02d}:{remain_value:02d}"
-            
-        return offset
-            
+        return f"{suffix}{hours:02d}:{minutes:02d}"
+
     def get_geolocation(self, city, state, country, pincode):
         """
         Fetch geolocation (latitude and longitude) from Google Geolocation API.
