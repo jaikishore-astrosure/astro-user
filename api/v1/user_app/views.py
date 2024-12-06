@@ -2789,13 +2789,13 @@ class VerifyMobileOTPView(APIView):
                 message="The OTP you entered is invalid. Please verify the OTP and try again."
             )
 
-        
+
 class SearchAPI(APIView):
-    
     authentication_classes = [CustomTokenAuthentication]
     permission_classes = [UserPermission]
     serializer_class = serializers.ResponseCitySearchSerializer
     
+    @log_execution_time
     @extend_schema(
         tags=["Search API"],
         description="Search city name and information",
@@ -2806,7 +2806,6 @@ class SearchAPI(APIView):
             serializers.PageNumberSerializer
         ],
     )
-    @log_execution_time
     def get(self, request, format=None):
         try:
             response = Response()
@@ -2913,6 +2912,168 @@ class SearchAPI(APIView):
             logger.error(f"FETCH SEARCH RESULT ERROR : {error}")
             get_traceback_str(error)
             return None
+
+
+class GeoLocationSearchAPI(APIView):
+    
+    authentication_classes = [CustomTokenAuthentication]
+    permission_classes = [UserPermission]
+    serializer_class = serializers.ResponseCitySearchSerializer
+    
+    timeout = 300
+    
+    @log_execution_time
+    @extend_schema(
+        tags=["Search API"],
+        description="Search city name and information",
+        summary="City search API",
+        parameters=[
+            serializers.UserLanguageInputSerializer,
+            serializers.SearchInputSerializer,
+            serializers.PageNumberSerializer
+        ],
+    )
+    def get(self, request, format=None):
+        try:
+            response = Response()
+            user_id = request.user.get('id')
+            
+            if not ValidationHelper.validate_object_id(object_id=user_id):
+                return ApiResponse.auth_failed(response, data={"error": "You do not have to permission to perform this action"})
+
+            query = request.query_params.get('q', '')
+            language = request.query_params.get('language', '')
+            page_number = int(request.query_params.get('page', 1))
+            
+            geo_location_service_manager_object = GeolocationServiceManager()
+            success, result = geo_location_service_manager_object.get_autocomplete_location(query=query, language=language)  
+            
+            if not result:
+                return ApiResponse.success(response=response, data=[], message="No result found")
+            
+            if not success and result:
+                return ApiResponse.error(response=response, data=result, message="No result found")
+            
+            return ApiResponse.success(response=response, data=result)
+        
+        except Exception as exception:
+            import traceback; 
+            # Get the full error string, including the traceback
+            traceback_info = traceback.format_exc()
+            exception_class, exception_info = f"{exception.__class__.__name__}", f"{exception}"
+            
+            return ApiResponse.internal_server_error(response=response, data={'error': 'Something went wrong.', 'exception': str(exception)}, traceback_info=traceback_info, exception_class=exception_class, exception_info=exception_info)
+
+
+class SearchPlaceDetailsAPI(APIView):
+    
+    authentication_classes = [CustomTokenAuthentication]
+    permission_classes = [UserPermission]
+    serializer_class = serializers.ResponseCitySearchSerializer
+    
+    timeout = 300
+    
+    @log_execution_time
+    @extend_schema(
+        tags=["Search API"],
+        description="Search city name and information",
+        summary="Search place details API",
+        parameters=[
+            serializers.PlaceIdInputSerializer,
+        ],
+    )
+    def get(self, request, format=None):
+        try:
+            response = Response()
+            user_id = request.user.get('id')
+            
+            if not ValidationHelper.validate_object_id(object_id=user_id):
+                return ApiResponse.auth_failed(response, data={"error": "You do not have to permission to perform this action"})
+
+            place_id = request.query_params.get('place_id', '')
+            
+            geo_location_service_manager_object = GeolocationServiceManager()
+            success, result = geo_location_service_manager_object.get_place_details_location(place_id=place_id)  
+            
+            if not result:
+                return ApiResponse.success(response=response, data=[], message="No result found")
+            
+            if not success and result:
+                return ApiResponse.error(response=response, data=result, message="No result found")
+            
+            return ApiResponse.success(response=response, data=result)
+        
+        except Exception as exception:
+            import traceback; 
+            # Get the full error string, including the traceback
+            traceback_info = traceback.format_exc()
+            exception_class, exception_info = f"{exception.__class__.__name__}", f"{exception}"
+            
+            return ApiResponse.internal_server_error(response=response, data={'error': 'Something went wrong.', 'exception': str(exception)}, traceback_info=traceback_info, exception_class=exception_class, exception_info=exception_info)
+
+
+    # def prepare_search_pipeline(self, search_string, page_number):
+        
+    #     try:
+            
+    #         PAGE_SIZE = 20
+    #         skip = (page_number - 1) * PAGE_SIZE
+        
+    #         pipeline = [
+    #             {
+    #                 '$search': {
+    #                     'index': 'city_display_name_index', 
+    #                     'compound': {
+    #                         'should': [
+    #                             {
+    #                                 'autocomplete': {
+    #                                     'path': 'display_name', 
+    #                                     'query': f'{search_string}', 
+    #                                     'fuzzy': {
+    #                                         'maxEdits': 2, 
+    #                                         'prefixLength': 7, 
+    #                                         'maxExpansions': 256
+    #                                     }
+    #                                 }
+    #                             }, {
+    #                                 'text': {
+    #                                     'query': f'{search_string}', 
+    #                                     'path': {
+    #                                         'wildcard': 'display_name.*'
+    #                                     }
+    #                                 }
+    #                             }
+    #                         ]
+    #                     }
+    #                 }
+    #             }, {
+    #                 '$project': {
+    #                     "_id": 0,
+    #                     "id": 1,
+    #                     "display_name": 1,
+    #                     "city_name": 1,
+    #                     "state_name": 1,
+    #                     "country_name": 1,
+    #                     "latitude": 1,
+    #                     "longitude": 1,
+    #                     "iso2": 1,
+    #                     # "iso3": 0,
+    #                     "timezone": 1,
+    #                     "utc_offset": 1,
+    #                 }
+    #             }, {
+    #                 '$skip': skip
+    #             }, {
+    #                 '$limit': PAGE_SIZE
+    #             }
+    #         ]
+            
+    #         return pipeline
+    #     except Exception as e:
+    #         error = str(e)
+    #         logger.error(f"FETCH SEARCH RESULT ERROR : {error}")
+    #         get_traceback_str(error)
+    #         return None
 
 
 class ProfileImageUploadView(APIView):

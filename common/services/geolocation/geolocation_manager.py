@@ -22,6 +22,155 @@ class GeolocationServiceManager:
         formatted_offset = f"{sign}{hours:02d}:{minutes:02d}"
         return formatted_offset
 
+    def get_autocomplete_location(self, query, language="en"):
+        """
+        Fetch autocomplete location suggestions from Google Places API.
+        
+        This method sends a request to the Google Places API to get location
+        suggestions based on the input query. The suggestions include display names
+        and place IDs of locations.
+
+        Args:
+        - query (str): The input string to search for location suggestions.
+        - language (str, optional): The language code for the results. Defaults to "en".
+
+        Returns:
+        - tuple: A tuple containing a boolean indicating success status and a list of
+        location data or an error message. The list contains dictionaries with 'display_name'
+        and 'place_id' if successful. If no results are found, an empty list is returned.
+        In case of an error, an error message with exception details is returned.
+        """
+        url = f'https://maps.googleapis.com/maps/api/place/autocomplete/json?input={query}&types=geocode&key={self.api_key}'
+        headers = {
+            'Accept': 'application/json',
+            'Accept-Language': f'{language}'
+        }
+        try:
+            response = requests.get(url, headers=headers)   
+            data = response.json()
+            
+            location_data = []
+            if data['status'] == 'OK':
+                location_predictions_data = data.get('predictions', [])
+                for location_prediction in location_predictions_data:
+                    description = location_prediction.get('description', '')
+                    place_id = location_prediction.get('place_id', '')
+                    
+                    location_data.append({
+                        'display_name': description, 
+                        'place_id': place_id
+                    })
+                    
+                return True, location_data
+            elif data['status'] == 'ZERO_RESULTS':
+                return True, []
+            else:
+                return False, []
+        except Exception as exception:
+            print(f"Error fetching geolocation: {exception}")
+            import traceback; 
+            # Get the full error string, including the traceback
+            traceback_info = traceback.format_exc()
+            print('traceback_info: ', traceback_info)
+            exception_class, exception_info = f"{exception.__class__.__name__}", f"{exception}"
+            print('exception_class: ', exception_class)
+            print('exception_info: ', exception_info)
+            return False, {"error": "Failed to fetch geolocation data", 'exception': str(exception)}
+        
+    def get_place_details_location(self, place_id):
+        """
+        Fetch autocomplete location suggestions from Google Places API.
+        
+        This method sends a request to the Google Places API to get location
+        suggestions based on the input query. The suggestions include display names
+        and place IDs of locations.
+
+        Args:
+        - query (str): The input string to search for location suggestions.
+        - language (str, optional): The language code for the results. Defaults to "en".
+
+        Returns:
+        - tuple: A tuple containing a boolean indicating success status and a list of
+        location data or an error message. The list contains dictionaries with 'display_name'
+        and 'place_id' if successful. If no results are found, an empty list is returned.
+        In case of an error, an error message with exception details is returned.
+        """
+        url = f'https://maps.googleapis.com/maps/api/place/details/json?place_id={place_id}&key={self.api_key}'
+        
+        try:
+            response = requests.get(url)
+            data = response.json()
+            
+            location_data = {}
+            if data['status'] == 'OK':
+                place_details_data = data.get('result', {})
+                geometry_location_obj = place_details_data.get('geometry', {}).get('location', {})
+                
+                utc_offset = place_details_data.get('utc_offset', 0)
+                                
+                location_data = {
+                    'latitude': geometry_location_obj.get('lat'), 
+                    'longitude': geometry_location_obj.get('lng'),
+                    'offset': self.find_offset(utc_offset),
+                    'utc_offset': utc_offset / 60
+                }
+                
+                return True, location_data
+            elif data['status'] == 'ZERO_RESULTS':
+                return True, []
+            else:
+                return False, []
+        except Exception as exception:
+            print(f"Error fetching geolocation: {exception}")
+            import traceback; 
+            # Get the full error string, including the traceback
+            traceback_info = traceback.format_exc()
+            print('traceback_info: ', traceback_info)
+            exception_class, exception_info = f"{exception.__class__.__name__}", f"{exception}"
+            print('exception_class: ', exception_class)
+            print('exception_info: ', exception_info)
+            return False, {"error": "Failed to fetch geolocation data", 'exception': str(exception)}
+    
+    # def find_offset(self, utc_offset):
+    #     suffix = "+" if utc_offset >= 0 else "-"
+
+    #     int_utc_offset = int(f'{utc_offset}'[1:]) if suffix == "-" else utc_offset
+
+    #     if int_utc_offset == 0:
+    #         offset = int_utc_offset
+            
+    #     elif int_utc_offset <= 59:
+    #         offset = f"{suffix}{0:02d}:{int_utc_offset:02d}"
+
+    #     elif int_utc_offset == 60:
+    #         offset = f"{suffix}{1:02d}:{0:02d}"
+    #     else:
+    #         count = 0
+    #         remain_value = 0
+    #         while True:
+    #             int_utc_offset = int_utc_offset - 60
+    #             count += 1
+                
+    #             if int_utc_offset <= 59:
+    #                 remain_value = int_utc_offset
+    #                 break
+    #         offset = f"{suffix}{count:02d}:{remain_value:02d}"
+            
+    #     return offset
+
+    def find_offset(self, utc_offset):
+        suffix = "+" if utc_offset >= 0 else "-"
+        int_utc_offset = abs(utc_offset)
+
+        hours = int_utc_offset // 60
+        minutes = int_utc_offset % 60
+
+        # Special case for zero offset
+        if hours == 0 and minutes == 0:
+            return "00:00"
+
+        return f"{suffix}{hours:02d}:{minutes:02d}"
+
     def get_geolocation(self, city, state, country, pincode):
         """
         Fetch geolocation (latitude and longitude) from Google Geolocation API.
@@ -48,7 +197,7 @@ class GeolocationServiceManager:
                 lat = location_data['lat']
                 lng = location_data['lng']
                 
-                location_from_coordinates = self.get_location_from_coordinates(lat, lng)
+                # location_from_coordinates = self.get_location_from_coordinates(lat, lng)
                 timezone_info = self.get_timezone(lat, lng)
                 
                 return {'display_name': display_name, 'latitude': lat, 'longitude': lng, 'offset': timezone_info.get('offset'), 'utc_offset': timezone_info.get('utc_offset'), 'timezone': timezone_info.get('timezone')}
