@@ -143,7 +143,7 @@ class AstrologyApiClient:
         if response is not None:
             subject = f"Astrology API Failure Notification: {response.request.method} {response.url}"
             message = f"""
-            An Astrology API request has failed on `{settings.STAGE_SETUP.upper()}` environment.
+            An Astrology API request has failed on `{settings.STAGE_SERVICE.upper()}` service, `{settings.STAGE_SETUP.upper()}` environment.
 
             URL: {response.url}
             Method: {response.request.method}
@@ -157,7 +157,7 @@ class AstrologyApiClient:
         else:
             subject = f"Astrology API Failure Notification: {method} {url}"
             message = f"""
-            An Astrology API request has failed on `{settings.STAGE_SETUP.upper()}` environment.
+            An Astrology API request has failed on `{settings.STAGE_SERVICE.upper()}` service, `{settings.STAGE_SETUP.upper()}` environment.
 
             URL: {url}
             Method: {method}

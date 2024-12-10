@@ -258,8 +258,8 @@ class LoggingMiddleware:
             }
             print("11 " * 10)
             
-            # if log_data.get('status_code') != 200:
-            #     _send_failure_email_notification("API failed in User service", json.dumps(log_data))
+            if log_data.get('status_code') != 200:
+                _send_failure_email_notification("API failed in User service", json.dumps(log_data))
             
             # Log data to the logger
             log_data = json.dumps(log_data)
@@ -325,9 +325,9 @@ class LoggingMiddleware:
             'exception_info': {exception_info}  # Exception info.
             'traceback_info': {traceback_info}  # Traceback info.
         """
-        # print("22 " * 10)
-        # _send_failure_email_notification("API failed in User service", error_data_str)
-        # print("23 " * 10)
+        print("22 " * 10)
+        _send_failure_email_notification("API failed in User service", error_data_str)
+        print("23 " * 10)
         
         return JsonResponse({'error': 'An error occurred'}, status=500)
 
@@ -340,7 +340,7 @@ def _send_failure_email_notification(subject, message):
 
     # subject = f"Astrology API Failure Notification: {response.request.method} {response.url}"
     message_body = f"""
-    An request has failed on `{settings.STAGE_SETUP.upper()}` environment.
+    An request has failed on `{settings.STAGE_SERVICE.upper()}` service, `{settings.STAGE_SETUP.upper()}` environment.
 
     Message: {message}
     """

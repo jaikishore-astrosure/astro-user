@@ -371,7 +371,7 @@ def _send_failure_email_notification(subject, message):
 
     # subject = f"Astrology API Failure Notification: {response.request.method} {response.url}"
     message_body = f"""
-    An request has failed on `{settings.STAGE_SETUP.upper()}` environment.
+    An request has failed on `{settings.STAGE_SERVICE.upper()}` service, `{settings.STAGE_SETUP.upper()}` environment.
 
     Message: {message}
     """
