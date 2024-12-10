@@ -74,8 +74,8 @@ class S3ServiceManager:
     
     def fetch_file(self, file_name):
         try:
-            # file_url = f"https://{settings.AWS_S3_CUSTOM_DOMAIN}/{file_name}"
-            file_url = settings.AWS_S3_CUSTOM_DOMAIN.format(bucket_name=self.bucket_name, file_name=file_name)
+            file_url = f"{settings.AWS_S3_CUSTOM_DOMAIN}/{file_name}"
+            # file_url = settings.AWS_S3_CUSTOM_DOMAIN.format(bucket_name=self.bucket_name, file_name=file_name)
             return file_url
         except Exception as e:
             print(f"Error fetching file: {str(e)}")
