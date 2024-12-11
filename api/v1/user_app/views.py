@@ -3393,7 +3393,7 @@ class UpdateUserLocationAPIView(APIView):
             
             geoip_service_manager_object = GeoIPServiceManager()
             
-            ip_address = "150.107.241.63" #geoip_service_manager_object.get_client_ip(request)
+            ip_address = geoip_service_manager_object.get_client_ip(request)
             
             success, geolocation = geoip_service_manager_object.get_location(ip_address)
             
