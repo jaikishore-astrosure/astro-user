@@ -378,19 +378,20 @@ class UserLoginView(APIView):
                 payload['current_location'] = {}
                 country_name = None
                 
-                geoip_service_manager_object = GeoIPServiceManager()
+                # geoip_service_manager_object = GeoIPServiceManager()
                 
-                ip_address = geoip_service_manager_object.get_client_ip(request)
+                # ip_address = geoip_service_manager_object.get_client_ip(request)
+                # print('ip_address: ', ip_address)
                 
-                success, geolocation = geoip_service_manager_object.get_location(ip_address)
+                # success, geolocation = geoip_service_manager_object.get_location(ip_address)
                 
                 # True {'country': 'India', 'country_code': 'IN', 'region': 'Karnataka', 'city': 'Bengaluru', 'latitude': 12.9634, 'longitude': 77.5855, 'postal_code': '560008'}
 
-                if success and geolocation:
-                    payload['current_location'] = geolocation
-                    country_name = geolocation.get("country", None)
+                # if success and geolocation:
+                #     payload['current_location'] = geolocation
+                #     country_name = geolocation.get("country", None)
                     
-                payload['ip_address'] = ip_address
+                # payload['ip_address'] = ip_address
                 
                 self.set_astrology(payload=payload, country=country_name)
                 
@@ -1433,7 +1434,8 @@ class UserProfileCreateRetrieveUpdateDeleteView(APIView):
             if date_of_birth:
                 zodiac_sign = get_zodiac_sign(dob=date_of_birth)
                 payload['birth_zodiac_sign'] = zodiac_sign
-            
+        
+        payload['current_location'] = payload.get('place_of_birth', {})
         user_profile_result = mongodb_service_manager_object.update_document(
             collection_name=user_profiles_collection, 
             query=query, 
@@ -1664,20 +1666,21 @@ class UserProfileCreateRetrieveUpdateDeleteView(APIView):
                 zodiac_sign = get_zodiac_sign(dob=date_of_birth)
                 payload['birth_zodiac_sign'] = zodiac_sign
         
-        geoip_service_manager_object = GeoIPServiceManager()
+        # geoip_service_manager_object = GeoIPServiceManager()
         
-        ip_address = geoip_service_manager_object.get_client_ip(request)
+        # ip_address = geoip_service_manager_object.get_client_ip(request)
         
-        success, geolocation = geoip_service_manager_object.get_location(ip_address)
+        # success, geolocation = geoip_service_manager_object.get_location(ip_address)
         
         # True {'country': 'India', 'country_code': 'IN', 'region': 'Karnataka', 'city': 'Bengaluru', 'latitude': 12.9634, 'longitude': 77.5855, 'postal_code': '560008'}
         
-        if success and geolocation:
-            payload['current_location'] = geolocation
-            # country_name = geolocation.get("country", None)
+        # if success and geolocation:
+        #     payload['current_location'] = geolocation
+        #     # country_name = geolocation.get("country", None)
             
-        payload['ip_address'] = ip_address
+        # payload['ip_address'] = ip_address
         
+        payload['current_location'] = payload.get('place_of_birth', {})
         updated_document.update({
             **payload,
             'date_of_join': date_of_join,
