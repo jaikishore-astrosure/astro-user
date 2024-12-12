@@ -22,3 +22,11 @@ class CommonVersionResponseSerializer(serializers.Serializer):
     success = serializers.BooleanField(read_only=True, help_text="Indicates if the request was successful")
     message = serializers.CharField(read_only=True, help_text="A message providing additional information about the response")
     body = VersionResponseSerializer()
+
+
+class FrontendMiddleWareProxySerializer(serializers.Serializer):
+    data = serializers.JSONField(required=True)
+
+
+class FrontendMiddleWareProxyQPSerializer(serializers.Serializer):
+    error_level = serializers.ChoiceField(choices=["info", "error"], required=True)
