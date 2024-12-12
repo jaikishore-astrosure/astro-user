@@ -11,7 +11,7 @@ RUN pip install --upgrade cython
 
 RUN pip install --upgrade pip
 
-RUN export DJANGO_SETTINGS_MODULE='astro_user_service.settings.dev'
+ENV DJANGO_SETTINGS_MODULE=astro_user_service.settings.dev
 
 COPY requirements.txt .
 
@@ -23,13 +23,6 @@ COPY . .
 
 EXPOSE 8000
 
-CMD ["python", "manage.py", "runserver", "0.0.0.0:8000"]
+#CMD ["python", "manage.py", "runserver", "0.0.0.0:8000"]
 
-#RUN ls -al /app
-
-# removing `python manage.py migrate && ` from below command to ensure no automated accidental migrations at server.
-#CMD ["sh", "-c", "gunicorn --workers=2 --threads=2 --bind 0.0.0.0:8000 --max-requests 350 --max-requests-jitter 70 kuremeds.wsgi:application"]
-
-#CMD ["/app/run_server.sh"]
-
-#CMD ["gunicorn", "--workers=5", "--threads=15", "--bind", "0.0.0.0:8000", "--max-requests", "350", "--max-requests-jitter", "70", "kuremeds.wsgi:application"]
+CMD ["gunicorn", "--workers=5", "--threads=15", "--bind", "0.0.0.0:8000", "--max-requests", "350", "--max-requests-jitter", "70", "astro_user_service.wsgi:application"]
