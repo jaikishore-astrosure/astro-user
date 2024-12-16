@@ -163,6 +163,7 @@ class LoggingMiddleware:
             bool: Whether to ignore the request.
         """
         if request.path == "/" \
+                or request.path == "/api/v1/user/" \
                 or request.path.startswith("/admin") \
                 or "/swagger" in request.path \
                 or request.path == "/api/v1/system/tools/frontend/logging/middleware/" in request.path:
@@ -208,37 +209,25 @@ class LoggingMiddleware:
             HttpResponse: The processed HTTP response.
         """
         try:
-            print("1 " * 10)
             ip_address = self._get_client_ip(request)  # Get client IP address.
-            print("2 " * 10)
             request_id = self._get_request_id(request)  # Get or generate request ID.
-            print("3 " * 10)
             request_body = self._decode_request_body(request.body, json_format=True, omit_request=omit_request)  # Decode request body.
-            print("4 " * 10)
 
             start_time = time.time()  # Record start time.
             response = self.get_response(request)  # Process the request.
-            print('response: ', response)
             end_time = time.time()  # Record end time.
-            print("5 " * 10)
 
             duration = end_time - start_time  # Calculate duration.
             milliseconds = int(duration * 1000)  # Convert duration to milliseconds.
 
             response_body = self._decode_response_body(response, json_format=True, omit_base64=omit_base64)  # Decode response body.
-            print("6 " * 10)
             qparams = self._qparams_to_str(request.GET.dict(), json_format=True)  # Convert query parameters to string.
-            print("7 " * 10)
             filtered_headers_dict = self._filter_headers(request.headers)  # Filter request headers.
-            print("8 " * 10)
 
             try:
-                print('request.user: ', request.user)
                 user_data = json.dumps(request.user)  # Serialize user data to JSON.
-                print("9 " * 10)
             except Exception:
                 user_data = str(request.user) if request.user else ""  # Fallback to string representation.
-            print("10 " * 10)
 
             log_data = {
                 'timestamp': int(time.time()),  # Current timestamp.
@@ -256,20 +245,16 @@ class LoggingMiddleware:
                 'duration_milliseconds': milliseconds,  # Duration in milliseconds.
                 **filtered_headers_dict,  # Filtered headers.
             }
-            print("11 " * 10)
             
             # if log_data.get('status_code') != 200:
             #     _send_failure_email_notification("API failed in User service", json.dumps(log_data))
             
             # Log data to the logger
             log_data = json.dumps(log_data)
-            print('log_data : ', log_data)
             logger.info(log_data)
-            print("12 " * 10)
             
             return response
         except Exception as e:
-            print("13 " * 10)
             return self.process_exception(request, e)
 
     def process_exception(self, request, exception):
@@ -283,18 +268,12 @@ class LoggingMiddleware:
         Returns:
             JsonResponse: The error response.
         """
-        print("14 " * 10)
         ip_address = self._get_client_ip(request)  # Get client IP address.
-        print("15 " * 10)
         request_id = self._get_request_id(request)  # Get or generate request ID.
-        print("16 " * 10)
 
         # Get the full error string, including the traceback
         traceback_info = traceback.format_exc()
-        print("17 " * 10)
-        print('traceback_info: ', traceback_info)
         exception_class, exception_info = f"{exception.__class__.__name__}", f"{exception}"
-        print("18 " * 10)
 
         # error_data = {
         #     'request_id': request_id,  # Request ID.
@@ -331,8 +310,7 @@ class LoggingMiddleware:
         
         # return JsonResponse({'error': 'An error occurred'}, status=500)
 
-        omit_request = "customer/prescription/attachment/upload/" in request.path
-        request_body = self._decode_request_body(request.body, json_format=True, omit_request=omit_request)
+        request_body = self._decode_request_body(request.body, json_format=True)
 
         try:
             user_data = json.dumps(request.user)
