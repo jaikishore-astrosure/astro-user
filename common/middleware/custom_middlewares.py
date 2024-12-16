@@ -162,6 +162,7 @@ class LoggingMiddleware:
         Returns:
             bool: Whether to ignore the request.
         """
+        print('request.path: ', request.path)
         if request.path == "/" \
                 or request.path == "/api/v1/user/" \
                 or request.path.startswith("/admin") \
