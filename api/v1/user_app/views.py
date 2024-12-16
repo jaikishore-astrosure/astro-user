@@ -191,14 +191,14 @@ class UserLoginView(APIView):
     def get_target_credentials(self, payload):
         
         if payload.get("login_type") == "email":
-            return payload.get("email")
+            return payload.get("email").lower()
         
         elif payload.get("login_type") == "mobile_number":
             return payload.get("country_code") + payload.get("mobile_number")
         
         else:
             if payload.get("email"):
-                return payload.get("email")
+                return payload.get("email").lower()
             
             if payload.get("mobile_number"):
                 return payload.get("country_code") + payload.get("mobile_number")
@@ -216,13 +216,13 @@ class UserLoginView(APIView):
         else:    
             payload['default_astrology'] = vedic_north
 
+    @log_execution_time
     @extend_schema(
         tags=["Authentication APIs"],
         description='User Login API',
         summary="User Login API",
         responses=serializers.ResponseAuthLoginSerializer
     )
-    @log_execution_time
     def post(self, request, **kwargs):
         try:
             response = Response()
@@ -276,9 +276,12 @@ class UserLoginView(APIView):
             
             registration_required = True
             target_cred = self.get_target_credentials(payload)
+            print('---target_cred: ', target_cred)
             
             user_email = payload.get("email")
+            print('---user_email: ', user_email)
             user_email = user_email.lower() if user_email else None
+            print('---user_email lower: ', user_email)
             
             mobile_number = payload.get("mobile_number")
             
@@ -645,6 +648,7 @@ class ResendOTPView(APIView):
     permission_classes = [UserPermission]
     serializer_class = None
 
+    @log_execution_time
     @extend_schema(
         tags=["Authentication APIs"],
         description='Resend OTP API',
@@ -687,25 +691,20 @@ class ResendOTPView(APIView):
             
             language_config = get_language_config(language=default_language)
                 
-            pretty_print('xxxxxxxxxxxxxxxxxxxxx user_id: ', user_id)
             login_success, success, token_hash, token_secret_path, expiry, user_blocked, remaining_hour, remaining_minutes = authenticate(user_id=user_id, raw_password=None, admin=False)
-            pretty_print('qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq login_success, success, token_hash, token_secret_path, expiry, user_blocked, remaining_hour, remaining_minutes: ', login_success, success, token_hash, token_secret_path, expiry, user_blocked, remaining_hour, remaining_minutes)
 
             if login_success and success and not user_blocked:
                 
                 token_expiry = get_expiry_timestamp(expire_in_mins=10)
-                pretty_print('pppppppppppppppppppppppppppppppppppppp')
                 
                 if extracted_payload.get("login_type") == "email":
                     pretty_print('Sending email notification')
-                    send_otp_over_mail(token_hash, extracted_payload.get("email"), language=default_language)
+                    send_otp_over_mail(token_hash, extracted_payload.get("email").lower(), language=default_language)
                     
                 elif extracted_payload.get("login_type") == "mobile_number":
                     pretty_print('Sending sms mobile notification')
                     send_otp_over_sms(token_hash, extracted_payload.get("mobile_number"), language=default_language)
                     
-                pretty_print("Asddddwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww")
-                
                 prepare_new_jwt_data = prepare_jwt_data_handler(
                     token_hash=prepare_jwt_data["token_key"],
                     token_secret_path=prepare_jwt_data["path"],
@@ -718,11 +717,9 @@ class ResendOTPView(APIView):
                 
                 final_jwt_token = create_jwt_token(prepare_new_jwt_data)
                 
-                message = language_config.get('otp_email_sent_success_message', '').format(mask_email(extracted_payload.get("email", ''))) if extracted_payload.get("login_type") == "email" else language_config.get('otp_mobile_sent_success_message').format(mask_mobile(extracted_payload.get("mobile_number", '')))
+                message = language_config.get('otp_email_sent_success_message', '').format(mask_email(extracted_payload.get("email", '').lower())) if extracted_payload.get("login_type") == "email" else language_config.get('otp_mobile_sent_success_message').format(mask_mobile(extracted_payload.get("mobile_number", '')))
 
                 response = CookieService.create_session_cookie(response=response, key="session-id", value=final_jwt_token, expiry=token_expiry)
-                
-                pretty_print("sadddddddddddddddddddddddddddddddddddd")
                 
                 response_data = {
                     'otp_block_status': user_blocked,
@@ -791,14 +788,14 @@ class VerifyOTPView(APIView):
 
     def get_target_credentials(self, payload):
         if payload.get("login_type") == "email":
-            return payload.get("email")
+            return payload.get("email").lower()
         
         elif payload.get("login_type") == "mobile_number":
             return payload.get("country_code") + payload.get("mobile_number")
         
         else:
             if payload.get("email"):
-                return payload.get("email")
+                return payload.get("email").lower()
             
             if payload.get("mobile_number"):
                 return payload.get("country_code") + payload.get("mobile_number")
@@ -806,15 +803,15 @@ class VerifyOTPView(APIView):
             if payload.get("username"):
                 return payload.get("username")
 
+    @log_execution_time
     @extend_schema(
         tags=["Authentication APIs"],
         description='Verify OTP API',
         summary="Verify OTP API",
         responses=serializers.ResponseOtpVerifySerializer
     )
-    @log_execution_time
     def post(self, request, **kwargs):
-       
+        
         try:
         
             response = Response()
@@ -2089,16 +2086,16 @@ class EmailUpdateView(APIView):
                 message="Profile not found."
             )
 
-        # if "email" in user_profile and user_email == user_profile.get('email'):
-        #     return ApiResponse.error(
-        #         response=response,
-        #         data={
-        #             "error_code": "EMAIL_ALREADY_EXISTS",
-        #             "error": "The email address you provided is already associated with another account.",
-        #             "email": user_email
-        #         },
-        #         message="The email address already exists in the system. Please provide a different email address."
-        #     )
+        if "email" in user_profile and user_email == user_profile.get('email').lower():
+            return ApiResponse.error(
+                response=response,
+                data={
+                    "error_code": "EMAIL_ALREADY_EXISTS",
+                    "error": "The email address you provided is already associated with another account.",
+                    "email": user_email
+                },
+                message="The email address already exists in the system. Please provide a different email address."
+            )
             
         default_language = user_profile.get("default_language")
         language_config = get_language_config(language=default_language)

@@ -32,3 +32,10 @@ class CookieService:
         #     expires=datetime.datetime.fromtimestamp(token_expiry), path='/', domain='localhost',
         #     secure=False, httponly=True, samesite='lax'
         # )
+        
+        # # Cookie settings based on environment
+        # SECURE_COOKIE_SETTINGS = {
+        #     "secure": not DEBUG,
+        #     "domain": 'example.com' if not DEBUG else 'localhost',
+        #     "samesite": 'Lax' if not DEBUG else 'None',
+        # }
