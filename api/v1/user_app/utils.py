@@ -115,14 +115,14 @@ def authenticate(user_id, raw_password=None, admin=False):
 
     return (login_success, success, token_hash, token_secret_path, expiry, user_blocked, remaining_hour, remaining_minutes)
 
-def send_otp_over_mail(token_hash, email_address, language='en'):
+def send_otp_over_mail(token_hash, email_address, language='en', username=None):
     vault_manager_object = VaultServiceManager()
     _, read_user_secret_result = vault_manager_object.fetch_vault_token(token_hash)
     
     if read_user_secret_result:
         vault_otp_code = read_user_secret_result['data']['otp']
         
-        success, message = send_otp_mail(email_address, vault_otp_code, language)
+        success, message = send_otp_mail(email_address, vault_otp_code, language, username=username)
         return success, message
 
 def send_otp_over_sms(token_hash, mobile_number, language='en'):
@@ -134,21 +134,23 @@ def send_otp_over_sms(token_hash, mobile_number, language='en'):
         success, message = send_otp_sms(mobile_number, vault_otp_code, language)
         return success, message
 
-def send_otp_mail(recipient_email, vault_otp_code, language='en'):
+def send_otp_mail(recipient_email, vault_otp_code, language='en', username=None):
     
     language_config = get_language_config(language=language)
     
-    subject = language_config.get('email_subject_text')
+    subject = language_config.get('email_subject_text').format(vault_otp_code)
     template_path = "email/otp-email-template.html"
     # Render email content
     context = {
+        'otp_verification_top_image_url': language_config.get('otp_verification_top_image_url'),
         'otp_verification_message': language_config.get('otp_verification_message'),
-        'hello_message': language_config.get('hello_message'),
-        'user': language_config.get('user_message'),
+        'namaste_greeting_message': f"{language_config.get('namaste_greeting_message')}," if not username else language_config.get('namaste_greeting_message'),
+        'username': f"{username}," if username else '',
         'otp_email_first_message': language_config.get('otp_email_first_message'),
         'otp_code': vault_otp_code,
         'otp_email_second_message': language_config.get('otp_email_second_message'),
-        'thank_you_message': language_config.get('thank_you_message')
+        'thank_you_message': language_config.get('thank_you_message'),
+        'copy_rights_year': datetime.now().year
     }
     message = render_to_string(template_path, context)
     recipient = recipient_email
@@ -193,7 +195,7 @@ def send_otp_sms(mobile_number, vault_otp_code, language='en'):
     
     return success, message,
 
-def send_welcome_mail(recipient_email, username, language='en'):
+def send_welcome_mail(recipient_email, language='en'):
     
     language_config = get_language_config(language=language)
     
@@ -203,8 +205,9 @@ def send_welcome_mail(recipient_email, username, language='en'):
     # Render email content
     
     context = {
+        'otp_verification_top_image_url': language_config.get('otp_verification_top_image_url'),
         'successfully_signed_up_message': language_config.get('successfully_signed_up_message'),
-        'dear_message': language_config.get('dear_message'),
+        'namaste_greeting_message': f"{language_config.get('namaste_greeting_message')},",
         'user': language_config.get('user_message'),
         'welcome_email_first_message': language_config.get('welcome_email_first_message'),
         'welcome_email_second_message': language_config.get('welcome_email_second_message'),

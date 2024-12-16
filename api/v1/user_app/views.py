@@ -276,12 +276,12 @@ class UserLoginView(APIView):
             
             registration_required = True
             target_cred = self.get_target_credentials(payload)
-            print('---target_cred: ', target_cred)
             
             user_email = payload.get("email")
-            print('---user_email: ', user_email)
             user_email = user_email.lower() if user_email else None
-            print('---user_email lower: ', user_email)
+            payload.update({
+                'email': user_email
+            })
             
             mobile_number = payload.get("mobile_number")
             
@@ -334,7 +334,7 @@ class UserLoginView(APIView):
             if record:  
                 start_time_fetch_user_profile = time.time()    
                 user_id = str(record["_id"])
-                projection = {'default_language': 1, 'is_previous_login': 1}
+                projection = {'default_language': 1, 'is_previous_login': 1, 'first_name': 1}
                 query = {
                     "user_id": ObjectId(user_id),
                     'is_primary_profile': True,
@@ -495,7 +495,7 @@ class UserLoginView(APIView):
                     
                     if not payload.get("is_social_login") and payload.get("login_type") == "email":
                         start_time_send_otp = time.time()
-                        success, message = send_otp_over_mail(token_hash=token_hash, email_address=target_cred, language=default_language)
+                        success, message = send_otp_over_mail(token_hash=token_hash, email_address=target_cred, language=default_language, username=user_profile.get('first_name'))
                         execution_timer(start_time=start_time_send_otp, message="Call send_otp_over_mail")
                     
                     start_time_send_otp = time.time()
@@ -503,7 +503,7 @@ class UserLoginView(APIView):
                         
                         mobile_number_with_country_code = [f"{target_cred}"]
                         print('mobile_number_with_country_code: ', mobile_number_with_country_code)
-                        success, message = send_otp_over_sms(token_hash=token_hash, mobile_number=mobile_number_with_country_code, language=default_language)
+                        success, message = send_otp_over_sms(token_hash=token_hash, mobile_number=mobile_number_with_country_code, language=default_language, username=user_profile.get('first_name'))
                         
                     execution_timer(start_time=start_time_send_otp, message=f"Call send_otp_over_{login_type}")
                     
@@ -575,7 +575,7 @@ class UserLoginView(APIView):
                         recipient_email = payload.get("email")
                     
                     start_time_send_welcome_mail = time.time()
-                    is_success, message = send_welcome_mail(recipient_email=recipient_email, username='user', language=default_language)
+                    is_success, message = send_welcome_mail(recipient_email=recipient_email, language=default_language)
                     execution_timer(start_time=start_time_send_welcome_mail, message="Call send_welcome_mail")
 
                     if is_success:
@@ -898,6 +898,7 @@ class VerifyOTPView(APIView):
                     user_payload['is_verified'] = extracted_payload['is_verified'] = True
                     start_time_create_user = time.time()
                     new_user_id = str(create_user(user_payload))
+                    print('user_payload: ', user_payload)
                     execution_timer(start_time=start_time_create_user, message="MongoDB call create_user")
                     
                     parsed_date = datetime.fromisoformat(str(timezone.now()))
@@ -984,7 +985,7 @@ class VerifyOTPView(APIView):
                         recipient_email = recipient_email.lower() if recipient_email else None
                     
                     start_time_send_welcome_mail = time.time()
-                    is_success, _ = send_welcome_mail(recipient_email=recipient_email, username='user', language=default_language)
+                    is_success, _ = send_welcome_mail(recipient_email=recipient_email, language=default_language)
                     execution_timer(start_time=start_time_send_welcome_mail, message="Call send_welcome_mail")                    
 
                     if is_success:
