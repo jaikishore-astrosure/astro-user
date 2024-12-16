@@ -342,6 +342,7 @@ class LoggingMiddleware:
         #? otherwise, duplicate logging will happen.
 
         return JsonResponse(data={
+                "error": "Something went wrong.",
                 "detail": "Something went wrong! Check the logs & Please try again in sometime.",
                 **log_data
             },
