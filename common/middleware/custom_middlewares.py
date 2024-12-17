@@ -1,3 +1,4 @@
+from datetime import datetime
 import uuid
 import time
 from django.conf import settings
@@ -214,6 +215,19 @@ class LoggingMiddleware:
             request_id = self._get_request_id(request)  # Get or generate request ID.
             request_body = self._decode_request_body(request.body, json_format=True, omit_request=omit_request)  # Decode request body.
 
+            # Log incoming request data
+            incoming_request_log_data = f" ---> Incoming request : Date & Time {str(datetime.now())} | " \
+                                        f"IP={ip_address} | " \
+                                        f"ID={request_id} | " \
+                                        f"Method={request.method} | " \
+                                        f"PATH={request.path} | " \
+                                        f"QPARAMS={request.GET.dict()} | " \
+                                        f"HEADERS={request.headers} | " \
+                                        f"BODY={request_body}"
+            # pretty_print(incoming_request_log_data)
+            print('incoming_request_log_data: ', incoming_request_log_data)
+            # logger.debug(incoming_request_log_data)
+            
             start_time = time.time()  # Record start time.
             response = self.get_response(request)  # Process the request.
             end_time = time.time()  # Record end time.
@@ -230,6 +244,18 @@ class LoggingMiddleware:
             except Exception:
                 user_data = str(request.user) if request.user else ""  # Fallback to string representation.
 
+            microseconds = int(duration * 1000000)
+            
+            total_execution_time = f" ===> TOTAL EXECUTION TIME :: API: {request.path} | " \
+                        f"Method: {request.method} | " \
+                        f"Start Time: {start_time} | " \
+                        f"End Time: {end_time} | " \
+                        f"Duration: {duration:4f} seconds, {milliseconds} milliseconds, {microseconds} microseconds"
+            
+            # pretty_print(total_execution_time)
+            # logger.debug(total_execution_time)
+            print('total_execution_time: ', total_execution_time)
+            
             log_data = {
                 'timestamp': int(time.time()),  # Current timestamp.
                 'request_id': request_id,  # Request ID.
@@ -252,7 +278,8 @@ class LoggingMiddleware:
             
             # Log data to the logger
             log_data = json.dumps(log_data)
-            logger.info(log_data)
+            # logger.info(log_data)
+            print('--- Success log_data: ', log_data)
             
             return response
         except Exception as e:
@@ -337,6 +364,7 @@ class LoggingMiddleware:
             "execption_info": exception_info
         }
 
+        print('--- Error log_data: ', log_data)
         #? we dont have to seperately trigger logging.
         #? automatically the error will be logged to the logger, based on the JSONResponse below.
         #? otherwise, duplicate logging will happen.
