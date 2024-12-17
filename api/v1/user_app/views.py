@@ -503,7 +503,7 @@ class UserLoginView(APIView):
                         
                         mobile_number_with_country_code = [f"{target_cred}"]
                         print('mobile_number_with_country_code: ', mobile_number_with_country_code)
-                        success, message = send_otp_over_sms(token_hash=token_hash, mobile_number=mobile_number_with_country_code, language=default_language, username=user_profile.get('first_name'))
+                        success, message = send_otp_over_sms(token_hash=token_hash, mobile_number=mobile_number_with_country_code, language=default_language)
                         
                     execution_timer(start_time=start_time_send_otp, message=f"Call send_otp_over_{login_type}")
                     
