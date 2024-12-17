@@ -1,3 +1,4 @@
+from datetime import datetime
 import uuid
 import time
 from django.conf import settings
@@ -6,7 +7,7 @@ from django.conf import settings
 
 import traceback
 from django.http import JsonResponse
-# from rest_framework import status
+from rest_framework import status
 import uuid
 import time
 import json
@@ -162,10 +163,12 @@ class LoggingMiddleware:
         Returns:
             bool: Whether to ignore the request.
         """
+        print('request.path: ', request.path)
         if request.path == "/" \
+                or request.path == "/api/v1/user/" \
                 or request.path.startswith("/admin") \
                 or "/swagger" in request.path \
-                or request.path == "/api/v1/sytem/tools/frontend/logging/middleware/" in request.path:
+                or request.path == "/api/v1/system/tools/frontend/logging/middleware/" in request.path:
             return True
         return False
 
@@ -208,38 +211,51 @@ class LoggingMiddleware:
             HttpResponse: The processed HTTP response.
         """
         try:
-            print("1 " * 10)
             ip_address = self._get_client_ip(request)  # Get client IP address.
-            print("2 " * 10)
             request_id = self._get_request_id(request)  # Get or generate request ID.
-            print("3 " * 10)
             request_body = self._decode_request_body(request.body, json_format=True, omit_request=omit_request)  # Decode request body.
-            print("4 " * 10)
 
+            # Log incoming request data
+            incoming_request_log_data = f" ---> Incoming request : Date & Time {str(datetime.now())} | " \
+                                        f"IP={ip_address} | " \
+                                        f"ID={request_id} | " \
+                                        f"Method={request.method} | " \
+                                        f"PATH={request.path} | " \
+                                        f"QPARAMS={request.GET.dict()} | " \
+                                        f"HEADERS={request.headers} | " \
+                                        f"BODY={request_body}"
+            # pretty_print(incoming_request_log_data)
+            print('incoming_request_log_data: ', incoming_request_log_data)
+            # logger.debug(incoming_request_log_data)
+            
             start_time = time.time()  # Record start time.
             response = self.get_response(request)  # Process the request.
-            print('response: ', response)
             end_time = time.time()  # Record end time.
-            print("5 " * 10)
 
             duration = end_time - start_time  # Calculate duration.
             milliseconds = int(duration * 1000)  # Convert duration to milliseconds.
 
             response_body = self._decode_response_body(response, json_format=True, omit_base64=omit_base64)  # Decode response body.
-            print("6 " * 10)
             qparams = self._qparams_to_str(request.GET.dict(), json_format=True)  # Convert query parameters to string.
-            print("7 " * 10)
             filtered_headers_dict = self._filter_headers(request.headers)  # Filter request headers.
-            print("8 " * 10)
 
             try:
-                print('request.user: ', request.user)
                 user_data = json.dumps(request.user)  # Serialize user data to JSON.
-                print("9 " * 10)
             except Exception:
                 user_data = str(request.user) if request.user else ""  # Fallback to string representation.
-            print("10 " * 10)
 
+            microseconds = int(duration * 1000000)
+            
+            total_execution_time = f" ===> TOTAL EXECUTION TIME :: API: {request.path} | " \
+                        f"Method: {request.method} | " \
+                        f"Start Time: {start_time} | " \
+                        f"End Time: {end_time} | " \
+                        f"Duration: {duration:4f} seconds, {milliseconds} milliseconds, {microseconds} microseconds"
+            
+            # pretty_print(total_execution_time)
+            # logger.debug(total_execution_time)
+            print('total_execution_time: ', total_execution_time)
+            
             log_data = {
                 'timestamp': int(time.time()),  # Current timestamp.
                 'request_id': request_id,  # Request ID.
@@ -256,20 +272,17 @@ class LoggingMiddleware:
                 'duration_milliseconds': milliseconds,  # Duration in milliseconds.
                 **filtered_headers_dict,  # Filtered headers.
             }
-            print("11 " * 10)
             
             # if log_data.get('status_code') != 200:
             #     _send_failure_email_notification("API failed in User service", json.dumps(log_data))
             
             # Log data to the logger
             log_data = json.dumps(log_data)
-            print('log_data : ', log_data)
-            logger.info(log_data)
-            print("12 " * 10)
+            # logger.info(log_data)
+            print('--- Success log_data: ', log_data)
             
             return response
         except Exception as e:
-            print("13 " * 10)
             return self.process_exception(request, e)
 
     def process_exception(self, request, exception):
@@ -283,54 +296,87 @@ class LoggingMiddleware:
         Returns:
             JsonResponse: The error response.
         """
-        print("14 " * 10)
         ip_address = self._get_client_ip(request)  # Get client IP address.
-        print("15 " * 10)
         request_id = self._get_request_id(request)  # Get or generate request ID.
-        print("16 " * 10)
 
         # Get the full error string, including the traceback
         traceback_info = traceback.format_exc()
-        print("17 " * 10)
-        print('traceback_info: ', traceback_info)
         exception_class, exception_info = f"{exception.__class__.__name__}", f"{exception}"
-        print("18 " * 10)
 
-        error_data = {
-            'request_id': request_id,  # Request ID.
+        # error_data = {
+        #     'request_id': request_id,  # Request ID.
+        #     'ip_address': ip_address,  # Client IP address.
+        #     'method': request.method,  # HTTP method.
+        #     'path': request.path,  # Request path.
+        #     'exception_class': exception_class,  # Exception class.
+        #     'exception_info': exception_info,  # Exception info.
+        #     'traceback_info': traceback_info,  # Traceback info.
+        # }
+
+        # print("19 " * 10)
+        # # Log error data to the logger
+        # error_log_data = json.dumps(error_data)
+        # print("20 " * 10)
+        # # logger.error(error_log_data)
+        # print('error_log_data : ', error_log_data)
+
+        # print("21 " * 10)
+        # # Return an error response
+        
+        # error_data_str = f"""
+        #     'request_id': {request_id}  # Request ID.
+        #     'ip_address': {ip_address}  # Client IP address.
+        #     'method': {request.method}  # HTTP method.
+        #     'path': {request.path}  # Request path.
+        #     'exception_class': {exception_class}  # Exception class.
+        #     'exception_info': {exception_info}  # Exception info.
+        #     'traceback_info': {traceback_info}  # Traceback info.
+        # """
+        # # print("22 " * 10)
+        # # _send_failure_email_notification("API failed in User service", error_data_str)
+        # # print("23 " * 10)
+        
+        # return JsonResponse({'error': 'An error occurred'}, status=500)
+
+        request_body = self._decode_request_body(request.body, json_format=True)
+
+        try:
+            user_data = json.dumps(request.user)
+        except Exception:
+            user_data = str(request.user) if request.user else ""
+
+        qparams = self._qparams_to_str(request.GET.dict(), json_format=True)
+        filtered_headers_dict = self._filter_headers(request.headers)
+        
+        log_data = {
+            'timestamp': int(time.time()),
+            'request_id': request_id,
             'ip_address': ip_address,  # Client IP address.
-            'method': request.method,  # HTTP method.
-            'path': request.path,  # Request path.
-            'exception_class': exception_class,  # Exception class.
-            'exception_info': exception_info,  # Exception info.
-            'traceback_info': traceback_info,  # Traceback info.
+            'user_data': user_data,
+            'method': request.method,
+            'path': request.path,
+            'query_params': f"---- {qparams} ----",
+            'request_body': f"---- {request_body} ----",
+            'status_code': "500",
+            **filtered_headers_dict,
+            "traceback_info": traceback_info,
+            "exception_class": exception_class,
+            "execption_info": exception_info
         }
 
-        print("19 " * 10)
-        # Log error data to the logger
-        error_log_data = json.dumps(error_data)
-        print("20 " * 10)
-        # logger.error(error_log_data)
-        print('error_log_data : ', error_log_data)
+        print('--- Error log_data: ', log_data)
+        #? we dont have to seperately trigger logging.
+        #? automatically the error will be logged to the logger, based on the JSONResponse below.
+        #? otherwise, duplicate logging will happen.
 
-        print("21 " * 10)
-        # Return an error response
-        
-        error_data_str = f"""
-            'request_id': {request_id}  # Request ID.
-            'ip_address': {ip_address}  # Client IP address.
-            'method': {request.method}  # HTTP method.
-            'path': {request.path}  # Request path.
-            'exception_class': {exception_class}  # Exception class.
-            'exception_info': {exception_info}  # Exception info.
-            'traceback_info': {traceback_info}  # Traceback info.
-        """
-        # print("22 " * 10)
-        # _send_failure_email_notification("API failed in User service", error_data_str)
-        # print("23 " * 10)
-        
-        return JsonResponse({'error': 'An error occurred'}, status=500)
-
+        return JsonResponse(data={
+                "error": "Something went wrong.",
+                "detail": "Something went wrong! Check the logs & Please try again in sometime.",
+                **log_data
+            },
+            safe=False,
+            status=status.HTTP_500_INTERNAL_SERVER_ERROR
+        )
 
 def _send_failure_email_notification(subject, message):
     """

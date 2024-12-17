@@ -5,16 +5,17 @@ from drf_spectacular.utils import extend_schema
 from common.services import MongoDBServiceManager
 from config import MongoDBCollections
 from common.utils import (ApiResponse)
+from common.middleware.frontend_middleware_proxy import trigger_logging
 
 import re
 
-from .serializers import (VersionCheckSerializer, CommonVersionResponseSerializer)
+from .serializers import (VersionCheckSerializer, CommonVersionResponseSerializer, FrontendMiddleWareProxySerializer, FrontendMiddleWareProxyQPSerializer)
 # Create your views here.
 
 class HeartBeatView(APIView):
-    permission_classes = []
-    authentication_classes = []
-    serializer_class = None
+    permission_classes: list = []
+    authentication_classes: list = []
+    serializer_class: None = None
 
     @extend_schema(
         tags=["Version & System API"],
@@ -33,13 +34,12 @@ class HeartBeatView(APIView):
         Returns:
         - An HttpResponse object with a status code of 200 and the message "🟢 Server is up and running."
         """
-        return HttpResponse("🟢 Server is up and running.")
-
+        return ApiResponse.success(data={"message": "🟢 Server is up and running."})
 
 
 class AppVersionAPIView(APIView):
-    authentication_classes = []
-    permission_classes = []
+    authentication_classes: list = []
+    permission_classes: list = []
     serializer_class = VersionCheckSerializer
     
     VERSION_PATTERN = r'^\d+\.\d+\.\d+$'
@@ -139,4 +139,21 @@ class AppVersionAPIView(APIView):
             exception_class, exception_info = f"{exception.__class__.__name__}", f"{exception}"
             
             return ApiResponse.internal_server_error(data={'error': 'Something went wrong.', 'exception': str(exception)}, traceback_info=traceback_info, exception_class=exception_class, exception_info=exception_info)
-        
+
+
+class FrontendMiddleWareProxy(APIView):
+    permission_classes: list = []
+    authentication_classes: list = []
+    serializer_class = FrontendMiddleWareProxySerializer
+
+    @extend_schema(
+        tags=["Version & System API"],
+        description='Frontend Logging',
+        summary="Frontend Logging",
+        request=FrontendMiddleWareProxySerializer,
+        parameters=[FrontendMiddleWareProxyQPSerializer]
+    )
+    def post(self, request, **kwargs):
+        trigger_logging(request)
+        return ApiResponse.success(data={"success": True})
+        # return Response({"success": True}, status=HTTP_200_OK)

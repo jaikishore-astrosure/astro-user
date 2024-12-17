@@ -4,6 +4,19 @@ from django.conf import settings
 from bson import ObjectId
 
 def save_or_get_user_device_token(token, user_id=None, user_type="customer", platform_type='android', device_type='mobile'):
+    """
+    Save a user's device token to the database, or return the existing one.
+    
+    Args:
+        token (str): The device token to save.
+        user_id (str): The user's ID. Defaults to None.
+        user_type (str): The type of user. Defaults to "customer".
+        platform_type (str): The platform (android, ios, etc.). Defaults to 'android'.
+        device_type (str): The type of device (mobile, desktop, etc.). Defaults to 'mobile'.
+    
+    Returns:
+        A dict containing the saved document.
+    """
     user_device_token_collection = MongoDBCollections.USER_DEVICE_TOKENS_COLLECTION
     
     db_name = settings.MONGODB_PRIMARY_DB_NAME
@@ -33,28 +46,51 @@ def save_or_get_user_device_token(token, user_id=None, user_type="customer", pla
 
 
 def check_user_exists(email, mobile_number, username=None, login_type=None, is_social_login=False):
+    """
+    Checks if a user with the given email and/or mobile number exists in the database.
+
+    Args:
+        email (str): The email address of the user.
+        mobile_number (str): The mobile number of the user.
+        username (str): The username of the user. Defaults to None.
+        login_type (str): The type of login (mobile_number, email, etc.). Defaults to None.
+        is_social_login (bool): Whether the login is via social media. Defaults to False.
+
+    Returns:
+        The user document if the user exists, or None if not.
+    """
+    
     user_collection = MongoDBCollections.USER_COLLECTION
     db_name = settings.MONGODB_PRIMARY_DB_NAME
     mongodb_manager = MongoDBServiceManager(db_name=db_name)
 
-    queries = [{"email": email}]
-
+    # query = {"email": email}
+    query = {"email": {"$regex": f"^{email}$", "$options": "i"}}
+    
     if is_social_login:
         queries = [{"username": username}, {"login_type": login_type}]
+        query = {"$or": queries}  
     
     if login_type == "mobile_number":
-        queries = [{"mobile_number": mobile_number}]
-
-    query={"$or": queries}
-    print('query: ', query)
+        # query = {"mobile_number": mobile_number}
+        query = {"$or": [{"mobile_number": int(mobile_number)}, {"mobile_number": str(mobile_number)}]}
 
     document = mongodb_manager.read_document(collection_name=user_collection, query=query, projection=None)        
-    print('document: ', document)
 
     # return document if document and document.get("username") not in ["", None] else None
     return document if document else None
 
 def fetch_user_profile(query, projection={}):
+    """
+    Fetches a user profile based on the given query.
+
+    Args:
+        query (dict): The query to filter the user profile.
+        projection (dict, optional): The projection to apply to the query. Defaults to {}.
+
+    Returns:
+        The user profile document if found, or None if not.
+    """
     mongodb_service_manager_object = MongoDBServiceManager()
     user_profiles_collection = MongoDBCollections.USER_PROFILE_COLLECTION
     
@@ -63,24 +99,52 @@ def fetch_user_profile(query, projection={}):
     return document
 
 def create_user(payload):
+    """
+    Creates a new user document in the database.
+
+    Args:
+        payload (dict): The user document to be created.
+
+    Returns:
+        The created user document.
+    """
     user_collection = MongoDBCollections.USER_COLLECTION
     
     db_name = settings.MONGODB_PRIMARY_DB_NAME
     mongodb_manager = MongoDBServiceManager(db_name=db_name)
-    extra_indexing = ['mobile_number', 'email', 'is_active', 'login_type']
-    document = mongodb_manager.create_document(collection_name=user_collection, document=payload, extra_indexing=extra_indexing)
+    # extra_indexing = ['mobile_number', 'email', 'is_active', 'login_type']
+    document = mongodb_manager.create_document(collection_name=user_collection, document=payload)
     return document
 
 def create_user_profile(payload):
+    """
+    Creates a new user profile document in the database.
+
+    Args:
+        payload (dict): The user profile document to be created.
+
+    Returns:
+        The created user profile document.
+    """
     user_profiles_collection = MongoDBCollections.USER_PROFILE_COLLECTION
     
     db_name = settings.MONGODB_PRIMARY_DB_NAME
     mongodb_manager = MongoDBServiceManager(db_name=db_name)
-    extra_indexing = ['user_id', 'email', 'is_active', 'default_language', 'date_of_birth', 'birth_time', 'latitude', 'longitude', 'birth_timezone', 'default_astrology', 'is_primary_profile']
+    extra_indexing = ['user_id']
     document = mongodb_manager.create_document(collection_name=user_profiles_collection, document=payload, extra_indexing=extra_indexing)
     return document
 
 def update_user(user_id, payload):
+    """
+    Updates an existing user document in the database.
+
+    Args:
+        user_id (str): The ID of the user to be updated.
+        payload (dict): The user document to be updated.
+
+    Returns:
+        The updated user document.
+    """
     user_collection = MongoDBCollections.USER_COLLECTION
     
     db_name = settings.MONGODB_PRIMARY_DB_NAME
@@ -90,6 +154,15 @@ def update_user(user_id, payload):
 
 
 def deactivate_user(user_id):
+    """
+    Deactivates a user with the given user ID.
+
+    Args:
+        user_id (str): The ID of the user to be deactivated.
+
+    Returns:
+        tuple: A tuple containing a boolean indicating whether the operation was successful and an appropriate error message.
+    """
     try:
         user_collection = MongoDBCollections.USER_COLLECTION
         user_profile_collection = MongoDBCollections.USER_PROFILE_COLLECTION

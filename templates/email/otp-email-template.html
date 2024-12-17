@@ -11,7 +11,7 @@
             href="https://fonts.googleapis.com/css2?family=Philosopher:ital,wght@0,400;0,700;1,400;1,700&display=swap"
             rel="stylesheet"
             />
-        <title>AstroEmail-otp</title>
+        <title>OTP for Astrosure</title>
     </head>
     <body style="margin: 0; padding: 0">
         <table
@@ -35,7 +35,7 @@
                                     <tr>
                                         <td width="600" valign="top" align="center">
                                             <img
-                                                src="https://astrokure.s3.ap-south-1.amazonaws.com/OTP+Verification+top+image.png"
+                                                src="{{otp_verification_top_image_url}}"
                                                 width="600"
                                                 style="display: block"
                                                 />
@@ -86,7 +86,7 @@
                                                                     padding-top: 29px;
                                                                     "
                                                                     >
-                                                                    {{hello_message}} {{user}}
+                                                                    {{namaste_greeting_message}}
                                                                 </td>
                                                             </tr>
                                                             <tr>
@@ -155,7 +155,7 @@
                                                                     text-align: center;
                                                                     "
                                                                     >
-                                                                    www.astrokure.com </br> Unsubscribe | © 2024 ASTROKURE. All rights
+                                                                    <a href="https://astrosure.ai">astrosure.ai</a> | © {{copy_rights_year}} ASTROSURE. All rights
                                                                     reserved.
                                                                 </td>
                                                             </tr>

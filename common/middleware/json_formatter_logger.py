@@ -4,9 +4,11 @@ import json
 class CustomJsonFormatterFluentdLogging(json_log_formatter.JSONFormatter):
     def determine_logging_type(self, record, extra):
         extra["@target_index"] = "astrokure_backend_server"
+        print('record.name: ', record.name)
         if record.name == "frontend_logging_middleware":
             extra["@target_index"] = "astrokure_frontend_server"
 
+        print('extra: ', extra)
         return extra
 
     def json_record(self, message, extra, record):
@@ -34,6 +36,7 @@ class CustomJsonFormatterFluentdLogging(json_log_formatter.JSONFormatter):
         extra['message'] = xdata
 
         extra = self.determine_logging_type(record, extra)
+        print('extra: ', extra)
         
         return extra
     
