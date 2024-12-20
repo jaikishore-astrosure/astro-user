@@ -916,6 +916,7 @@ class VerifyOTPView(APIView):
                         'place_of_birth': {},
                         'current_location': extracted_payload.get('current_location', {}),
                         'mobile_number': extracted_payload.get("mobile_number", None),
+                        'country_code': extracted_payload.get("country_code", None),
                         'email': extracted_payload.get("email").lower() if extracted_payload.get("email") else None,
                         'default_language': default_language,
                         'default_astrology': extracted_payload.get("default_astrology", 'Vedic north'),
