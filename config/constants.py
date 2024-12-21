@@ -82,3 +82,5 @@ class MongoDBCollections:
     
     NOTIFICATIONS_COLLECTION = 'notifications'
     
+    CHATBOT_RESPONSE_REPORTS_AS_INAPPROPRIATE_COLLECTION = 'chatbot_response_reports_as_inappropriate'
+    
