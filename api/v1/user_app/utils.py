@@ -313,14 +313,19 @@ async def update_insight_related_information(user_id, profile_id, token):
     headers = {
         'Authorization': f'Token {token}'
     }
+    
+    # current date only
+    current_date = datetime.now().strftime('%Y-%m-%d')
+    
 
-    predictions_urls = []
-    topical_urls = []
+    insights_urls = []
     for insight_for in ['today']: # , 'previous', 'next'
-        predictions_urls.append(f"{BACKEND_DOMAIN_URL}/api/v1/horoscope/insights/predictions/?insight_for={insight_for}&profile_id={profile_id}&X_user_id={user_id}")
-        topical_urls.append(f"{BACKEND_DOMAIN_URL}/api/v1/horoscope/insights/topical-predictions/?insight_for={insight_for}&profile_id={profile_id}&X_user_id={user_id}")
-        
-    tasks = [fetch_data(url, headers) for url in predictions_urls + topical_urls]
+        insights_urls.append(f"{BACKEND_DOMAIN_URL}/api/v1/horoscope/insights/predictions/?insight_for={insight_for}&profile_id={profile_id}")
+        insights_urls.append(f"{BACKEND_DOMAIN_URL}/api/v1/horoscope/insights/topical-predictions/?insight_for={insight_for}&profile_id={profile_id}")
+    
+    insights_urls.append(f"{BACKEND_DOMAIN_URL}/api/v1/horoscope/insights/overview/?insight_date={current_date}&profile_id={profile_id}")
+
+    tasks = [fetch_data(url, headers) for url in insights_urls]
     await asyncio.gather(*tasks)
     # print('\n\n --- results: ', results)
     
