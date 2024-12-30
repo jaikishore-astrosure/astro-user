@@ -8,7 +8,9 @@ from rest_framework.response import Response
 import requests
 import random
 from pymongo import UpdateOne, UpdateMany
+
 import threading
+from concurrent.futures import ThreadPoolExecutor
 
 from django.conf import settings
 
@@ -1158,7 +1160,7 @@ class UserProfileCreateRetrieveUpdateDeleteView(APIView):
         ],
         responses=serializers.ResponseUserProfileSerializer
     )
-    def get(self, request, *arg, **kwargs):
+    def     get(self, request, *arg, **kwargs):
         response = Response()
         
         user_id = request.user.get('id', None)
@@ -1484,9 +1486,19 @@ class UserProfileCreateRetrieveUpdateDeleteView(APIView):
 
         # Update profile related informations for user to show
         token = extract_token(request=request)
-        
-        update_user_profile_related_information(user_id=user_id, profile_id=profile_id, token=token)
 
+        # with ThreadPoolExecutor(max_workers=2) as executor:
+        #     print("Calling background tasks")
+        #     executor.submit(update_user_profile_related_information, **{
+        #         'user_id': user_id,
+        #         'profile_id': profile_id,
+        #         'token': token
+        #     })
+        thread = threading.Thread(target=update_user_profile_related_information, args=(user_id, profile_id, token,))
+        thread.start()
+
+        # update_user_profile_related_information(user_id=user_id, profile_id=profile_id, token=token)
+        print("Profile updated successfully")
         return ApiResponse.success(response=response, data=profile, message="Profile updated successfully")
     
     def fetch_geolocation(self, lat, lng):                                                                                             
@@ -1712,7 +1724,17 @@ class UserProfileCreateRetrieveUpdateDeleteView(APIView):
         # Update profile related informations for user to show
         token = extract_token(request=request)
         
-        update_user_profile_related_information(user_id=user_id, profile_id=updated_document.get("profile_id"), token=token)
+        # with ThreadPoolExecutor(max_workers=2) as executor:
+        #     print("Calling background tasks")
+        #     executor.submit(update_user_profile_related_information, **{
+        #         'user_id': user_id,
+        #         'profile_id': profile_id,
+        #         'token': token
+        #     })
+        thread = threading.Thread(target=update_user_profile_related_information, args=(user_id, updated_document.get("profile_id"), token,))
+        thread.start()
+        
+        # update_user_profile_related_information(user_id=user_id, profile_id=updated_document.get("profile_id"), token=token)
         
         return ApiResponse.success(response=response, data=updated_document, message="Profile added successfully")
 

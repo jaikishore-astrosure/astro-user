@@ -327,7 +327,7 @@ def update_insight_related_information(user_id, profile_id, token):
     
     for insight_for in ['today', 'previous', 'next']:
         
-        api_url = f"{BACKEND_DOMAIN_URL}/api/v1/horoscope/insights/sub-topical-predictions/?insight_for={insight_for}&profile_id={profile_id}&X_user_id={user_id}"
+        api_url = f"{BACKEND_DOMAIN_URL}/api/v1/horoscope/insights/topical-predictions/?insight_for={insight_for}&profile_id={profile_id}&X_user_id={user_id}"
 
         print('api_url: ', api_url)
         
