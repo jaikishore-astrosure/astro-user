@@ -22,8 +22,7 @@ from api.v1.user_app.utils import (prepare_jwt_data_handler, create_jwt_token,
                                dict_to_base64, base64_to_dict,
                                authenticate, send_otp_over_mail, send_otp_over_sms, 
                                send_welcome_mail, send_verification_otp_mail, send_verification_otp_sms, 
-                               update_user_profile_related_information_async,
-                               update_user_profile_related_information_thread)
+                               update_user_profile_related_information_async)
 
 from api.v1.user_app.horoscope_utils import (get_advanced_panchang, get_basic_panchang)
 
@@ -1502,8 +1501,8 @@ class UserProfileCreateRetrieveUpdateDeleteView(APIView):
         # thread = threading.Thread(target=update_user_profile_related_information, args=(user_id, profile_id, token,))
         # thread.start()
 
-        thread = threading.Thread(target=update_user_profile_related_information_thread, args=(user_id, profile_id, token,))
-        thread.start()
+        # thread = threading.Thread(target=update_user_profile_related_information_thread, args=(user_id, profile_id, token,))
+        # thread.start()
         
         await update_user_profile_related_information_async(user_id=user_id, profile_id=profile_id, token=token)
         # update_user_profile_related_information_thread(user_id=user_id, profile_id=profile_id, token=token)
@@ -1745,8 +1744,8 @@ class UserProfileCreateRetrieveUpdateDeleteView(APIView):
         #         'profile_id': profile_id,
         #         'token': token
         #     })
-        thread = threading.Thread(target=update_user_profile_related_information_thread, args=(user_id, updated_document.get("profile_id"), token,))
-        thread.start()
+        # thread = threading.Thread(target=update_user_profile_related_information_thread, args=(user_id, updated_document.get("profile_id"), token,))
+        # thread.start()
         
         await update_user_profile_related_information_async(user_id=user_id, profile_id=updated_document.get("profile_id"), token=token)
         
