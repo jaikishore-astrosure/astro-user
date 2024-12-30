@@ -1,3 +1,4 @@
+import threading
 from django.utils import timezone
 from django.conf import settings
 from rest_framework import exceptions
@@ -13,6 +14,8 @@ from django.utils import timezone
 from common.services import (VaultServiceManager, EmailServiceManager, SMSServiceManager, MongoDBServiceManager)
 from config import Constants, MongoDBCollections
 from bson import ObjectId
+import asyncio
+import httpx
 
 from common.utils import get_language_config
 
@@ -256,17 +259,22 @@ def send_verification_otp_sms(mobile_number, token_hash, language='en'):
     
     return True  #status and success
 
-def update_user_profile_related_information(user_id, profile_id, token):
-    print('11 STARTED ---------------------------')
-    delete_insight_related_information(user_id, profile_id)
-    update_insight_related_information(user_id, profile_id, token)
+async def update_user_profile_related_information_async(user_id, profile_id, token):
+    # print('11 STARTED ---------------------------')
+    await delete_insight_related_information(user_id, profile_id)
+    await update_insight_related_information(user_id, profile_id, token)
+    # print('11 END ---------------------------')
+    
+def update_user_profile_related_information_thread(user_id, profile_id, token):
+    # print('33 STARTED ---------------------------')
+    thread_delete_planets = threading.Thread(target=delete_planets_related_information, args=(profile_id,))
+    thread_delete_planets.start()
+    thread_update_planets = threading.Thread(target=update_planets_related_information, args=(user_id, profile_id, token,))
+    thread_update_planets.start()
+    # print('33 END ---------------------------')
+    
 
-    delete_planets_related_information(profile_id)
-    update_planets_related_information(user_id, profile_id, token)
-
-    print('22 END ---------------------------')
-
-def delete_insight_related_information(user_id, profile_id):
+async def delete_insight_related_information(user_id, profile_id):
     
     today_date = datetime.today()
     # Subtract one day to get the previous day
@@ -281,10 +289,10 @@ def delete_insight_related_information(user_id, profile_id):
     next_date_key = next_date.strftime("%Y%m%d")
     
     insight_keys = [f"{profile_id}-{today_date_key}", f"{profile_id}-{previous_date_key}", f"{profile_id}-{next_date_key}"]
-    print('insight_keys: ', insight_keys)
     
     # Connect to the DynamoDB client
     horoscope_nakshatra_prediction_collection = MongoDBCollections.HOROSCOPE_NAKSHATRA_PREDICTION_COLLECTION
+    horoscope_sub_topical_prediction_collection = MongoDBCollections.HOROSCOPE_SUB_TOPICAL_PREDICTION_COLLECTION
     mongodb_service_manager_object = MongoDBServiceManager()
     
     for key in insight_keys:
@@ -293,53 +301,33 @@ def delete_insight_related_information(user_id, profile_id):
             'user_id': ObjectId(user_id)
         }
         
-        deleted_documents = mongodb_service_manager_object.delete_document(collection_name=horoscope_nakshatra_prediction_collection, query=query)
-        print('deleted_documents: ', deleted_documents)
-    
-    # Connect to the DynamoDB client
-    horoscope_sub_topical_prediction_collection = MongoDBCollections.HOROSCOPE_SUB_TOPICAL_PREDICTION_COLLECTION
-    
-    for key in insight_keys:
-        query = {
-            '_id': key,
-            'user_id': ObjectId(user_id)
-        }
+        await mongodb_service_manager_object.delete_document_async(collection_name=horoscope_nakshatra_prediction_collection, query=query)
+        await mongodb_service_manager_object.delete_document_async(collection_name=horoscope_sub_topical_prediction_collection, query=query)
         
-        deleted_documents = mongodb_service_manager_object.delete_document(collection_name=horoscope_sub_topical_prediction_collection, query=query)
-        print('deleted_documents: ', deleted_documents)
+        # print('deleted_documents: ', deleted_documents)
     
 
-def update_insight_related_information(user_id, profile_id, token):
+async def update_insight_related_information(user_id, profile_id, token):
     BACKEND_DOMAIN_URL = settings.BACKEND_DOMAIN_URL
     
-    for insight_for in ['today', 'previous', 'next']:
-        
-        api_url = f"{BACKEND_DOMAIN_URL}/api/v1/horoscope/insights/predictions/?insight_for={insight_for}&profile_id={profile_id}&X_user_id={user_id}"
+    headers = {
+        'Authorization': f'Token {token}'
+    }
 
-        print('api_url: ', api_url)
+    predictions_urls = []
+    topical_urls = []
+    for insight_for in ['today']: # , 'previous', 'next'
+        predictions_urls.append(f"{BACKEND_DOMAIN_URL}/api/v1/horoscope/insights/predictions/?insight_for={insight_for}&profile_id={profile_id}&X_user_id={user_id}")
+        topical_urls.append(f"{BACKEND_DOMAIN_URL}/api/v1/horoscope/insights/topical-predictions/?insight_for={insight_for}&profile_id={profile_id}&X_user_id={user_id}")
         
-        headers = {
-            'Authorization': f'Token {token}'
-        }
-        
-        response = requests.get(url=api_url, headers=headers)
-        print('response: ', response)
+    tasks = [fetch_data(url, headers) for url in predictions_urls + topical_urls]
+    await asyncio.gather(*tasks)
+    # print('\n\n --- results: ', results)
     
-    for insight_for in ['today', 'previous', 'next']:
-        
-        api_url = f"{BACKEND_DOMAIN_URL}/api/v1/horoscope/insights/topical-predictions/?insight_for={insight_for}&profile_id={profile_id}&X_user_id={user_id}"
+    # await asyncio.sleep(0.5)
 
-        print('api_url: ', api_url)
-        
-        headers = {
-            'Authorization': f'Token {token}'
-        }
-        
-        response = requests.get(url=api_url, headers=headers)
-        print('response: ', response)
     
-
-def delete_planets_related_information(profile_id):
+async def delete_planets_related_information(profile_id):
     
     # Connect to the DynamoDB client
     planetary_positions_birth_collection = MongoDBCollections.PLANETARY_POSITIONS_BIRTH_COLLECTION
@@ -351,8 +339,8 @@ def delete_planets_related_information(profile_id):
     }
     
     for collection in [planetary_positions_birth_collection, planetary_positions_current_collection]:
-        deleted_documents = mongodb_service_manager_object.delete_document(collection_name=collection, query=query)
-        print('deleted_documents: ', deleted_documents)
+        mongodb_service_manager_object.delete_document(collection_name=collection, query=query)
+        # print('deleted_documents: ', deleted_documents)
     
     
 def update_planets_related_information(user_id, profile_id, token):
@@ -363,13 +351,22 @@ def update_planets_related_information(user_id, profile_id, token):
         
     api_url = f"{BACKEND_DOMAIN_URL}/api/v1/horoscope/planetary-positions/birth/?profile_id={profile_id}&X_user_id={user_id}"
 
-    print('api_url: ', api_url)
-    
     headers = {
         'Authorization': f'Token {token}'
     }
     
-    response = requests.get(url=api_url, headers=headers)
-    print('response: ', response)
-    print('response: ', response.text)
+    requests.get(url=api_url, headers=headers)
+    
+async def fetch_data(url, headers):
+    try:
+        async with httpx.AsyncClient() as client:
+            response = await client.get(url, headers=headers, timeout=60)
+            # print('response: ', dir(response))
+            print(f"Fetched {url}: {response.status_code}")
+            # response.raise_for_status()
+            return response.json()
+    except httpx.RequestError as e:
+        print(f"Request error: {e}")
+    except httpx.HTTPStatusError as e:
+        print(f"HTTP error: {e.response.status_code}")
         

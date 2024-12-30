@@ -1,3 +1,4 @@
+import asyncio
 from django.utils.translation import gettext as _
 from datetime import datetime
 from django.utils import timezone
@@ -11,6 +12,7 @@ from pymongo import UpdateOne, UpdateMany
 
 import threading
 from concurrent.futures import ThreadPoolExecutor
+from asgiref.sync import async_to_sync, iscoroutinefunction, sync_to_async
 
 from django.conf import settings
 
@@ -19,7 +21,9 @@ from api.v1.user_app.utils import (prepare_jwt_data_handler, create_jwt_token,
                                extract_token, extract_jwt_payload,
                                dict_to_base64, base64_to_dict,
                                authenticate, send_otp_over_mail, send_otp_over_sms, 
-                               send_welcome_mail, send_verification_otp_mail, send_verification_otp_sms, update_user_profile_related_information)
+                               send_welcome_mail, send_verification_otp_mail, send_verification_otp_sms, 
+                               update_user_profile_related_information_async,
+                               update_user_profile_related_information_thread)
 
 from api.v1.user_app.horoscope_utils import (get_advanced_panchang, get_basic_panchang)
 
@@ -1160,7 +1164,7 @@ class UserProfileCreateRetrieveUpdateDeleteView(APIView):
         ],
         responses=serializers.ResponseUserProfileSerializer
     )
-    def     get(self, request, *arg, **kwargs):
+    def get(self, request, *arg, **kwargs):
         response = Response()
         
         user_id = request.user.get('id', None)
@@ -1236,7 +1240,7 @@ class UserProfileCreateRetrieveUpdateDeleteView(APIView):
                 },
                 message="User profile not found. Please verify the profile ID and try again."
             )
-     
+        
         if 'panchang_preferred_location' not in profile:
             profile['panchang_preferred_location'] = profile.get('place_of_birth', {})
         
@@ -1245,6 +1249,7 @@ class UserProfileCreateRetrieveUpdateDeleteView(APIView):
         
         return ApiResponse.success(response=response, data=profile)
 
+    @async_to_sync
     @extend_schema(
         tags=["User Profile"],
         description='Update user profile information.',
@@ -1254,7 +1259,7 @@ class UserProfileCreateRetrieveUpdateDeleteView(APIView):
         ],
         responses=serializers.ResponseUserProfileSerializer
     )
-    def patch(self, request):
+    async def patch(self, request):
         response = Response()
         user_id = request.query_params.get('X_user_id')
         if user_id is None:
@@ -1415,7 +1420,7 @@ class UserProfileCreateRetrieveUpdateDeleteView(APIView):
                     '_id': nakshatra_sequence_id
                 }
                 
-                nakshatra_sequence = mongodb_service_manager_object.read_document(collection_name=configurations_collection, query=config_query)
+                nakshatra_sequence = await mongodb_service_manager_object.read_document_async(collection_name=configurations_collection, query=config_query)
                 
                 if nakshatra_sequence:
                     basic_panchang = basic_panchang_response.json()
@@ -1437,7 +1442,7 @@ class UserProfileCreateRetrieveUpdateDeleteView(APIView):
                 payload['birth_zodiac_sign'] = zodiac_sign
         
         payload['current_location'] = payload.get('place_of_birth', {})
-        user_profile_result = mongodb_service_manager_object.update_document(
+        user_profile_result = await mongodb_service_manager_object.update_document_async(
             collection_name=user_profiles_collection, 
             query=query, 
             update_data=payload
@@ -1494,10 +1499,18 @@ class UserProfileCreateRetrieveUpdateDeleteView(APIView):
         #         'profile_id': profile_id,
         #         'token': token
         #     })
-        thread = threading.Thread(target=update_user_profile_related_information, args=(user_id, profile_id, token,))
-        thread.start()
+        # thread = threading.Thread(target=update_user_profile_related_information, args=(user_id, profile_id, token,))
+        # thread.start()
 
-        # update_user_profile_related_information(user_id=user_id, profile_id=profile_id, token=token)
+        thread = threading.Thread(target=update_user_profile_related_information_thread, args=(user_id, profile_id, token,))
+        thread.start()
+        
+        await update_user_profile_related_information_async(user_id=user_id, profile_id=profile_id, token=token)
+        # update_user_profile_related_information_thread(user_id=user_id, profile_id=profile_id, token=token)
+        
+        # Run the async function
+        # asyncio.run(update_user_profile_related_information(user_id=user_id, profile_id=profile_id, token=token))
+
         print("Profile updated successfully")
         return ApiResponse.success(response=response, data=profile, message="Profile updated successfully")
     
@@ -1508,13 +1521,14 @@ class UserProfileCreateRetrieveUpdateDeleteView(APIView):
         
         return {**location_timezon_data, **location_data}  
     
+    @async_to_sync
     @extend_schema(
         tags=["User Profile"],
         description='Add user profile information.',
         summary="Create User Profile",
         responses=serializers.ResponseUserProfileSerializer
     )
-    def post(self, request):
+    async def post(self, request):
         response = Response()
         user_id = request.user.get('id')  # Assuming user ID is stored in the request object
         
@@ -1565,7 +1579,7 @@ class UserProfileCreateRetrieveUpdateDeleteView(APIView):
             'is_active': True
         }
         
-        user_profiles_count = mongodb_service_manager_object.get_document_count(collection_name=user_profiles_collection, filters=query)
+        user_profiles_count = await mongodb_service_manager_object.get_document_count_async(collection_name=user_profiles_collection, filters=query)
         
         if user_profiles_count >= Constants.USER_SUB_PROFILES_MAX_LIMIT:
             return ApiResponse.error(
@@ -1656,7 +1670,7 @@ class UserProfileCreateRetrieveUpdateDeleteView(APIView):
                     '_id': nakshatra_sequence_id
                 }
                 
-                nakshatra_sequence = mongodb_service_manager_object.read_document(collection_name=configurations_collection, query=config_query)
+                nakshatra_sequence = await mongodb_service_manager_object.read_document_async(collection_name=configurations_collection, query=config_query)
                 
                 if nakshatra_sequence:
                     basic_panchang = basic_panchang_response.json()
@@ -1701,7 +1715,7 @@ class UserProfileCreateRetrieveUpdateDeleteView(APIView):
         })
         
         user_profile_collection = MongoDBCollections.USER_PROFILE_COLLECTION
-        profile_created = mongodb_service_manager_object.create_document(collection_name=user_profile_collection, document=updated_document)
+        profile_created = await mongodb_service_manager_object.create_document_async(collection_name=user_profile_collection, document=updated_document)
         
         if not profile_created:
             return ApiResponse.not_found(
@@ -1731,8 +1745,10 @@ class UserProfileCreateRetrieveUpdateDeleteView(APIView):
         #         'profile_id': profile_id,
         #         'token': token
         #     })
-        thread = threading.Thread(target=update_user_profile_related_information, args=(user_id, updated_document.get("profile_id"), token,))
+        thread = threading.Thread(target=update_user_profile_related_information_thread, args=(user_id, updated_document.get("profile_id"), token,))
         thread.start()
+        
+        await update_user_profile_related_information_async(user_id=user_id, profile_id=updated_document.get("profile_id"), token=token)
         
         # update_user_profile_related_information(user_id=user_id, profile_id=updated_document.get("profile_id"), token=token)
         
