@@ -34,7 +34,7 @@ class HeartBeatView(APIView):
         Returns:
         - An HttpResponse object with a status code of 200 and the message "🟢 Server is up and running."
         """
-        return ApiResponse.success(data={"message": "🟢 Server is up and running."})
+        return ApiResponse.success(data={"message": "🟢 User Server is up and running."})
 
 
 class AppVersionAPIView(APIView):

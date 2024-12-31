@@ -33,3 +33,7 @@ django-allow-cidr==0.7.1
 # For outgoing logging
 JSON-log-formatter==0.5.1
 fluent-logger==0.11.0
+
+# mongodb async call
+motor==3.2.0
+httpx==0.28.1
