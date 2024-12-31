@@ -98,6 +98,24 @@ def fetch_user_profile(query, projection={}):
             
     return document
 
+async def fetch_user_profile_async(query, projection={}):
+    """
+    Fetches a user profile based on the given query.
+
+    Args:
+        query (dict): The query to filter the user profile.
+        projection (dict, optional): The projection to apply to the query. Defaults to {}.
+
+    Returns:
+        The user profile document if found, or None if not.
+    """
+    mongodb_service_manager_object = MongoDBServiceManager()
+    user_profiles_collection = MongoDBCollections.USER_PROFILE_COLLECTION
+    
+    document = await mongodb_service_manager_object.read_document_async(collection_name=user_profiles_collection, query=query, projection=projection)
+            
+    return document
+
 def create_user(payload):
     """
     Creates a new user document in the database.

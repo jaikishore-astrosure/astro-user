@@ -260,14 +260,17 @@ def send_verification_otp_sms(mobile_number, token_hash, language='en'):
     
     return True  #status and success
 
-async def update_user_profile_related_information_async(user_id, profile_id, token):
-    # print('11 STARTED ---------------------------')
-    # await delete_planets_related_information(profile_id)
-    await update_planets_related_information(user_id, profile_id, token)
+async def update_user_profile_related_information_async(user_id, profile_id, token, is_previous_login):
+    print('11 STARTED ---------------------------')
+    print('user_id, profile_id, token, is_previous_login: ', user_id, profile_id, token, is_previous_login)
     
-    await delete_insight_related_information(user_id, profile_id)
+    if is_previous_login:
+        # await delete_planets_related_information(profile_id)
+        await delete_insight_related_information(user_id, profile_id)
+        
+    # await update_planets_related_information(user_id, profile_id, token)
     await update_insight_related_information(user_id, profile_id, token)
-    # print('11 END ---------------------------')
+    print('11 END ---------------------------')
     
 # def update_user_profile_related_information_thread(user_id, profile_id, token):
 #     # print('33 STARTED ---------------------------')
@@ -317,16 +320,16 @@ async def update_insight_related_information(user_id, profile_id, token):
     }
     
     # current date only
-    current_date = datetime.now().strftime('%Y-%m-%d')
+    # current_date = datetime.now().strftime('%Y-%m-%d')
     
     # insights_urls = []
     # insights_urls = []
     # insights_urls = []
     # for insight_for in ['today']: # , 'previous', 'next'
     
-    overview_url = f"{BACKEND_DOMAIN_URL}/api/v1/horoscope/insights/overview/?insight_date={current_date}&profile_id={profile_id}&X_user_id={user_id}"
-    topical_url = f"{BACKEND_DOMAIN_URL}/api/v1/horoscope/insights/topical-predictions/?insight_for=today&profile_id={profile_id}&X_user_id={user_id}"
+    # overview_url = f"{BACKEND_DOMAIN_URL}/api/v1/horoscope/insights/overview/?insight_date={current_date}&profile_id={profile_id}&X_user_id={user_id}"
     predictions_url = f"{BACKEND_DOMAIN_URL}/api/v1/horoscope/insights/predictions/?insight_for=today&profile_id={profile_id}&X_user_id={user_id}"
+    topical_url = f"{BACKEND_DOMAIN_URL}/api/v1/horoscope/insights/sub-topical-predictions/?insight_for=today&profile_id={profile_id}&X_user_id={user_id}"
     
     tasks = [fetch_data(url, headers) for url in [predictions_url, topical_url]]
     await asyncio.gather(*tasks)
@@ -334,10 +337,10 @@ async def update_insight_related_information(user_id, profile_id, token):
     # tasks = [fetch_data(topical_url, headers)]
     # await asyncio.gather(*tasks)
     
-    await asyncio.sleep(0.5)
+    # await asyncio.sleep(0.5)
     
-    tasks = [fetch_data(overview_url, headers)]
-    await asyncio.gather(*tasks)
+    # tasks = [fetch_data(overview_url, headers)]
+    # await asyncio.gather(*tasks)
     # print('\n\n --- results: ', results)
     
 
@@ -345,15 +348,15 @@ async def delete_planets_related_information(profile_id):
     
     # Connect to the DynamoDB client
     planetary_positions_birth_collection = MongoDBCollections.PLANETARY_POSITIONS_BIRTH_COLLECTION
-    planetary_positions_current_collection = MongoDBCollections.PLANETARY_POSITIONS_CURRENT_COLLECTION
+    # planetary_positions_current_collection = MongoDBCollections.PLANETARY_POSITIONS_CURRENT_COLLECTION
     mongodb_service_manager_object = MongoDBServiceManager()
     
     query = {
         'profile_id': ObjectId(profile_id)
     }
     
-    for collection in [planetary_positions_birth_collection, planetary_positions_current_collection]:
-        await mongodb_service_manager_object.delete_document_async(collection_name=collection, query=query)
+    # for collection in [planetary_positions_birth_collection, planetary_positions_current_collection]:
+    await mongodb_service_manager_object.delete_document_async(collection_name=planetary_positions_birth_collection, query=query)
         # print('deleted_documents: ', deleted_documents)
     
     

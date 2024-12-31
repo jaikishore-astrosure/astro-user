@@ -28,7 +28,7 @@ from api.v1.user_app.horoscope_utils import (get_advanced_panchang, get_basic_pa
 
 from common.utils.mongo_utils import (save_or_get_user_device_token, 
                                      check_user_exists, create_user, update_user, 
-                                     create_user_profile, fetch_user_profile)
+                                     create_user_profile, fetch_user_profile, fetch_user_profile_async)
 
 from common.services import (
     VaultServiceManager, 
@@ -1341,6 +1341,13 @@ class UserProfileCreateRetrieveUpdateDeleteView(APIView):
             'is_active': True
         }
         
+        projection = {
+            "_id": 0,
+            "date_of_birth": 1,
+            "is_previous_login": 1
+        }
+        user_profile = await fetch_user_profile_async(query=query, projection=projection)
+        
         for key in ['email', 'mobile_number', 'is_primary_profile', 'profile_id', 'greeting_message']:
             if key in payload:
                 payload.pop(key)
@@ -1360,16 +1367,12 @@ class UserProfileCreateRetrieveUpdateDeleteView(APIView):
         if 'date_of_birth' in payload and 'birth_time' in payload and 'place_of_birth' in payload:
         
             date_of_birth = payload.get('date_of_birth')
-            pretty_print(date_of_birth)
             
             birth_time = payload.get('birth_time')
-            pretty_print(birth_time)
             
             day, month, year = extract_date_components(date_string=date_of_birth)
-            pretty_print(day, month, year)
             
             hours, minutes = extract_hours_minutes_24_hour(time_string=birth_time)
-            pretty_print(hours, minutes)
             
             place_of_birth = payload.get('place_of_birth')
             
@@ -1479,9 +1482,11 @@ class UserProfileCreateRetrieveUpdateDeleteView(APIView):
             "is_primary_profile": 1,
             "is_default": 1,
             "profile_image_url": 1,
-            "created_at": 1
+            "created_at": 1,
+            "is_previous_login": 1
         }
-        profile = fetch_user_profile(query=query, projection=projection)
+        
+        profile = await fetch_user_profile_async(query=query, projection=projection)
         
         profile = profile.copy()
         for key in ['user_id', 'birth_advance_panchang', 'birth_nakshatra_number', 'birth_zodiac_sign', 'updated_at', 'date_of_join', 'is_active']:
@@ -1504,7 +1509,9 @@ class UserProfileCreateRetrieveUpdateDeleteView(APIView):
         # thread = threading.Thread(target=update_user_profile_related_information_thread, args=(user_id, profile_id, token,))
         # thread.start()
         
-        await update_user_profile_related_information_async(user_id=user_id, profile_id=profile_id, token=token)
+        is_previous_login = user_profile.get('is_previous_login', False)
+        await update_user_profile_related_information_async(user_id=user_id, profile_id=profile_id, token=token, is_previous_login=is_previous_login)
+        
         # update_user_profile_related_information_thread(user_id=user_id, profile_id=profile_id, token=token)
         
         # Run the async function
@@ -1515,10 +1522,10 @@ class UserProfileCreateRetrieveUpdateDeleteView(APIView):
     
     def fetch_geolocation(self, lat, lng):                                                                                             
         geolocation_service = GeolocationServiceManager()                         
-        location_timezon_data = geolocation_service.get_timezone(lat, lng)                                                            
+        location_timezone_data = geolocation_service.get_timezone(lat, lng)                                                            
         location_data = geolocation_service.get_location_from_coordinates(lat, lng)                                                            
         
-        return {**location_timezon_data, **location_data}  
+        return {**location_timezone_data, **location_data}  
     
     @async_to_sync
     @extend_schema(
