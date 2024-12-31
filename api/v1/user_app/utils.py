@@ -260,7 +260,7 @@ def send_verification_otp_sms(mobile_number, token_hash, language='en'):
     
     return True  #status and success
 
-async def update_user_profile_related_information_async(user_id, profile_id, token, is_previous_login):
+async def update_user_profile_related_information_async(user_id, profile_id, token, is_previous_login=False):
     print('11 STARTED ---------------------------')
     print('user_id, profile_id, token, is_previous_login: ', user_id, profile_id, token, is_previous_login)
     
@@ -331,13 +331,19 @@ async def update_insight_related_information(user_id, profile_id, token):
     predictions_url = f"{BACKEND_DOMAIN_URL}/api/v1/horoscope/insights/predictions/?insight_for=today&profile_id={profile_id}&X_user_id={user_id}"
     topical_url = f"{BACKEND_DOMAIN_URL}/api/v1/horoscope/insights/sub-topical-predictions/?insight_for=today&profile_id={profile_id}&X_user_id={user_id}"
     
-    tasks = [fetch_data(url, headers) for url in [predictions_url, topical_url]]
-    await asyncio.gather(*tasks)
+    # requests.get(url=predictions_url, headers=headers)
+    # requests.get(url=topical_url, headers=headers)
     
-    # tasks = [fetch_data(topical_url, headers)]
+    # tasks = [fetch_data(url, headers) for url in [topical_url, predictions_url]]
     # await asyncio.gather(*tasks)
     
-    # await asyncio.sleep(0.5)
+    tasks = [fetch_data(predictions_url, headers)]
+    await asyncio.gather(*tasks)
+    
+    await asyncio.sleep(0.5)
+    
+    tasks = [fetch_data(topical_url, headers)]
+    await asyncio.gather(*tasks)
     
     # tasks = [fetch_data(overview_url, headers)]
     # await asyncio.gather(*tasks)
