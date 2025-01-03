@@ -22,7 +22,8 @@ from api.v1.user_app.utils import (prepare_jwt_data_handler, create_jwt_token,
                                dict_to_base64, base64_to_dict,
                                authenticate, send_otp_over_mail, send_otp_over_sms, 
                                send_welcome_mail, send_verification_otp_mail, send_verification_otp_sms, 
-                               update_user_profile_related_information_async)
+                               update_user_profile_related_information_async,
+                               update_user_profile_related_information)
 
 from api.v1.user_app.horoscope_utils import (get_advanced_panchang, get_basic_panchang)
 
@@ -1216,6 +1217,7 @@ class UserProfileCreateRetrieveUpdateDeleteView(APIView):
             "date_of_birth": 1,
             "birth_time": 1,
             "place_of_birth": 1,
+            "current_location": 1,
             'country_code': 1,
             "mobile_number": 1,
             "email": 1,
@@ -1260,6 +1262,7 @@ class UserProfileCreateRetrieveUpdateDeleteView(APIView):
     )
     async def patch(self, request):
         response = Response()
+        
         user_id = request.query_params.get('X_user_id')
         if user_id is None:
             user_id = request.user.get('id')
@@ -1443,7 +1446,7 @@ class UserProfileCreateRetrieveUpdateDeleteView(APIView):
                 zodiac_sign = get_zodiac_sign(dob=date_of_birth)
                 payload['birth_zodiac_sign'] = zodiac_sign
         
-        payload['current_location'] = payload.get('place_of_birth', {})
+        payload['current_location'] = payload['current_location'] if 'current_location' in payload and payload.get('current_location', {}) else payload.get('place_of_birth', {})
         user_profile_result = await mongodb_service_manager_object.update_document_async(
             collection_name=user_profiles_collection, 
             query=query, 
@@ -1475,6 +1478,7 @@ class UserProfileCreateRetrieveUpdateDeleteView(APIView):
             "date_of_birth": 1,
             "birth_time": 1,
             "place_of_birth": 1,
+            "current_location": 1,
             "mobile_number": 1,
             "email": 1,
             "default_language": 1,
@@ -1711,7 +1715,7 @@ class UserProfileCreateRetrieveUpdateDeleteView(APIView):
             
         # payload['ip_address'] = ip_address
         
-        payload['current_location'] = payload.get('place_of_birth', {})
+        # payload['current_location'] = payload['current_location'] if 'current_location' in payload and payload.get('current_location', {}) else payload.get('place_of_birth', {})
         updated_document.update({
             **payload,
             'date_of_join': date_of_join,
@@ -1751,10 +1755,10 @@ class UserProfileCreateRetrieveUpdateDeleteView(APIView):
         #         'profile_id': profile_id,
         #         'token': token
         #     })
-        # thread = threading.Thread(target=update_user_profile_related_information_thread, args=(user_id, updated_document.get("profile_id"), token,))
-        # thread.start()
+        thread = threading.Thread(target=update_user_profile_related_information, args=(user_id, updated_document.get("profile_id"), token,))
+        thread.start()
         
-        await update_user_profile_related_information_async(user_id=user_id, profile_id=updated_document.get("profile_id"), token=token)
+        # await update_user_profile_related_information_async(user_id=user_id, profile_id=updated_document.get("profile_id"), token=token)
         
         # update_user_profile_related_information(user_id=user_id, profile_id=updated_document.get("profile_id"), token=token)
         
@@ -1881,6 +1885,7 @@ class ListUserProfilesView(APIView):
                 "date_of_birth": 1,
                 "birth_time": 1,
                 "place_of_birth": 1,
+                "current_location": 1,
                 'country_code': 1,
                 "mobile_number": 1,
                 "email": 1,
