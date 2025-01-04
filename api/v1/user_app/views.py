@@ -23,7 +23,9 @@ from api.v1.user_app.utils import (prepare_jwt_data_handler, create_jwt_token,
                                authenticate, send_otp_over_mail, send_otp_over_sms, 
                                send_welcome_mail, send_verification_otp_mail, send_verification_otp_sms, 
                                update_user_profile_related_information_async,
-                               update_user_profile_related_information)
+                               update_user_profile_related_information,
+                               UpdateInsightsRelatedInformationAsync,
+                               UpdateInsightRelatedInformationThread)
 
 from api.v1.user_app.horoscope_utils import (get_advanced_panchang, get_basic_panchang)
 
@@ -1514,7 +1516,10 @@ class UserProfileCreateRetrieveUpdateDeleteView(APIView):
         # thread.start()
         
         is_previous_login = user_profile.get('is_previous_login', False)
-        await update_user_profile_related_information_async(user_id=user_id, profile_id=profile_id, token=token, is_previous_login=is_previous_login)
+        # await update_user_profile_related_information_async(user_id=user_id, profile_id=profile_id, token=token, is_previous_login=is_previous_login)
+        
+        update_insights_related_information = UpdateInsightsRelatedInformationAsync()
+        await update_insights_related_information.update_user_profile_related_information_async(user_id=user_id, profile_id=profile_id, token=token, is_previous_login=is_previous_login)
         
         # update_user_profile_related_information_thread(user_id=user_id, profile_id=profile_id, token=token)
         
@@ -1755,7 +1760,8 @@ class UserProfileCreateRetrieveUpdateDeleteView(APIView):
         #         'profile_id': profile_id,
         #         'token': token
         #     })
-        thread = threading.Thread(target=update_user_profile_related_information, args=(user_id, updated_document.get("profile_id"), token,))
+        update_insight_related_information_thread = UpdateInsightRelatedInformationThread()
+        thread = threading.Thread(target=update_insight_related_information_thread.update_user_profile_related_information, args=(user_id, updated_document.get("profile_id"), token,))
         thread.start()
         
         # await update_user_profile_related_information_async(user_id=user_id, profile_id=updated_document.get("profile_id"), token=token)

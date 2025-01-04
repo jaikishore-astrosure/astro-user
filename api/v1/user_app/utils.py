@@ -520,3 +520,255 @@ def update_planets_related_information(user_id, profile_id, token):
 #         print(f"HTTP error: {e.response.status_code}")
         
 # --------------------------------------------------
+
+class UpdateInsightsRelatedInformationAsync:
+
+    @staticmethod
+    async def update_user_profile_related_information_async(user_id, profile_id, token, is_previous_login=False):
+        print('11 STARTED ---------------------------')
+        print('user_id, profile_id, token, is_previous_login: ', user_id, profile_id, token, is_previous_login)
+        
+        if is_previous_login:
+            # await delete_planets_related_information(profile_id)
+            await UpdateInsightsRelatedInformationAsync.delete_insight_related_information_async(user_id, profile_id)
+            
+        # await update_planets_related_information(user_id, profile_id, token)
+        await UpdateInsightsRelatedInformationAsync.update_insight_related_information_async(user_id, profile_id, token)
+        print('11 END ---------------------------')
+        
+
+    @staticmethod
+    async def delete_insight_related_information_async(user_id, profile_id):
+        print('delete_insight_related_information_async: ')
+        print('user_id, profile_id: ', user_id, profile_id)
+        
+        # today_date = datetime.today()
+        # Subtract one day to get the previous day
+        # previous_date = today_date - timedelta(days=1)
+
+        # # Add one day to get the next day
+        # next_date = today_date + timedelta(days=1)
+
+        # # Format the date
+        # today_date_key = today_date.strftime("%Y%m%d")
+        # previous_date_key = previous_date.strftime("%Y%m%d")
+        # next_date_key = next_date.strftime("%Y%m%d")
+        
+        # insight_keys = [f"{profile_id}-{today_date_key}", f"{profile_id}-{previous_date_key}", f"{profile_id}-{next_date_key}"]
+        
+        # Connect to the DynamoDB client
+        # horoscope_nakshatra_prediction_collection = MongoDBCollections.HOROSCOPE_NAKSHATRA_PREDICTION_COLLECTION
+        # horoscope_sub_topical_prediction_collection = MongoDBCollections.HOROSCOPE_SUB_TOPICAL_PREDICTION_COLLECTION
+        horoscope_insights_sub_topical_prediction_collection = MongoDBCollections.HOROSCOPE_INSIGHTS_SUB_TOPICAL_PREDICTION_COLLECTION
+        mongodb_service_manager_object = MongoDBServiceManager()
+        
+        # for key in insight_keys:
+        query = {
+            'user_id': ObjectId(user_id),
+            'profile_id': ObjectId(profile_id)
+        }
+        print('query: ', query)
+        
+        deleted = await mongodb_service_manager_object.delete_document_async(collection_name=horoscope_insights_sub_topical_prediction_collection, query=query)
+        print('deleted: ', deleted)
+        # await mongodb_service_manager_object.delete_document_async(collection_name=horoscope_sub_topical_prediction_collection, query=query)
+        
+        # print('deleted_documents: ', deleted_documents)
+    
+    @staticmethod
+    async def update_insight_related_information_async(user_id, profile_id, token):
+        BACKEND_DOMAIN_URL = settings.BACKEND_DOMAIN_URL
+        
+        headers = {
+            'Authorization': f'Token {token}'
+        }
+        # overview_url = f"{BACKEND_DOMAIN_URL}/api/v1/horoscope/insights/overview/?insight_date={current_date}&profile_id={profile_id}&X_user_id={user_id}"
+        # predictions_url = f"{BACKEND_DOMAIN_URL}/api/v1/horoscope/insights/predictions/?insight_for=today&profile_id={profile_id}&X_user_id={user_id}"
+        # topical_url = f"{BACKEND_DOMAIN_URL}/api/v1/horoscope/insights/sub-topical-predictions/?insight_for=today&profile_id={profile_id}&X_user_id={user_id}"
+        predictions_url = f"{BACKEND_DOMAIN_URL}/api/v1/horoscope/predictions/insights-and-subtopical/?insight_for=today&profile_id={profile_id}&X_user_id={user_id}"
+
+        # requests.get(url=predictions_url, headers=headers)``
+        # requests.get(url=topical_url, headers=headers)
+        
+        # tasks = [fetch_data(url, headers) for url in [topical_url, predictions_url]]
+        # await asyncio.gather(*tasks)
+        
+        tasks = [fetch_data(predictions_url, headers)]
+        await asyncio.gather(*tasks)
+        
+        # await asyncio.sleep(0.5)
+        
+        # tasks = [fetch_data(topical_url, headers)]
+        # await asyncio.gather(*tasks)
+        
+        # tasks = [fetch_data(overview_url, headers)]
+        # await asyncio.gather(*tasks)
+        # print('\n\n --- results: ', results)
+        
+
+    @staticmethod
+    async def delete_planets_related_information_async(profile_id):
+        
+        # Connect to the DynamoDB client
+        planetary_positions_birth_collection = MongoDBCollections.PLANETARY_POSITIONS_BIRTH_COLLECTION
+        # planetary_positions_current_collection = MongoDBCollections.PLANETARY_POSITIONS_CURRENT_COLLECTION
+        mongodb_service_manager_object = MongoDBServiceManager()
+        
+        query = {
+            'profile_id': ObjectId(profile_id)
+        }
+        
+        # for collection in [planetary_positions_birth_collection, planetary_positions_current_collection]:
+        await mongodb_service_manager_object.delete_document_async(collection_name=planetary_positions_birth_collection, query=query)
+            # print('deleted_documents: ', deleted_documents)
+        
+    @staticmethod
+    async  def update_planets_related_information_async(user_id, profile_id, token):
+        
+        BACKEND_DOMAIN_URL = settings.BACKEND_DOMAIN_URL
+        
+        # for planets_positions in ['birth', 'current']:
+            
+        api_url = f"{BACKEND_DOMAIN_URL}/api/v1/horoscope/planetary-positions/birth/?profile_id={profile_id}&X_user_id={user_id}"
+
+        headers = {
+            'Authorization': f'Token {token}'
+        }
+        
+        # requests.get(url=api_url, headers=headers)
+        
+        tasks = [fetch_data(api_url, headers)]
+        await asyncio.gather(*tasks)
+
+    @staticmethod
+    async def fetch_data(url, headers):
+        try:
+            async with httpx.AsyncClient() as client:
+                response = await client.get(url, headers=headers, timeout=60)
+                # print('response: ', dir(response))
+                print(f"Fetched {url}: {response.status_code}")
+                # response.raise_for_status()
+                return response.json()
+        except httpx.RequestError as e:
+            print(f"Request error: {e}")
+        except httpx.HTTPStatusError as e:
+            print(f"HTTP error: {e.response.status_code}")
+
+    # ----------------- NEED IMPROVEMENT -----------------
+        
+        
+class UpdateInsightRelatedInformationThread:
+    
+    
+    # ----------------- NEED IMPROVEMENT -----------------
+
+    def update_user_profile_related_information(self, user_id, profile_id, token):
+        print('11 STARTED ---------------------------')
+        print('user_id, profile_id, token, is_previous_login: ', user_id, profile_id, token)
+        
+        # if is_previous_login:
+        #     # await delete_planets_related_information(profile_id)
+        #     delete_insight_related_information(user_id, profile_id)
+            
+        self.update_insight_related_information(user_id, profile_id, token)
+        # self.update_planets_related_information(user_id, profile_id, token)
+        print('11 END ---------------------------')
+        
+    # def update_user_profile_related_information_thread(user_id, profile_id, token):
+    #     # print('33 STARTED ---------------------------')
+    #     thread_delete_planets = threading.Thread(target=delete_planets_related_information, args=(profile_id,))
+    #     thread_delete_planets.start()
+    #     thread_update_planets = threading.Thread(target=update_planets_related_information, args=(user_id, profile_id, token,))
+    #     thread_update_planets.start()
+    #     # print('33 END ---------------------------')
+        
+    def delete_insight_related_information(self, user_id, profile_id):
+        
+        # today_date = datetime.today()
+        # # Subtract one day to get the previous day
+        # previous_date = today_date - timedelta(days=1)
+
+        # # Add one day to get the next day
+        # next_date = today_date + timedelta(days=1)
+
+        # # Format the date
+        # today_date_key = today_date.strftime("%Y%m%d")
+        # previous_date_key = previous_date.strftime("%Y%m%d")
+        # next_date_key = next_date.strftime("%Y%m%d")
+        
+        # insight_keys = [f"{profile_id}-{today_date_key}", f"{profile_id}-{previous_date_key}", f"{profile_id}-{next_date_key}"]
+        
+        # Connect to the DynamoDB client
+        # horoscope_nakshatra_prediction_collection = MongoDBCollections.HOROSCOPE_NAKSHATRA_PREDICTION_COLLECTION
+        # horoscope_sub_topical_prediction_collection = MongoDBCollections.HOROSCOPE_SUB_TOPICAL_PREDICTION_COLLECTION
+        horoscope_insights_sub_topical_prediction_collection = MongoDBCollections.HOROSCOPE_INSIGHTS_SUB_TOPICAL_PREDICTION_COLLECTION
+        
+        mongodb_service_manager_object = MongoDBServiceManager()
+        
+        # for key in insight_keys:
+        query = {
+            'user_id': ObjectId(user_id),
+            'profile_id': ObjectId(profile_id)
+        }
+        
+        mongodb_service_manager_object.delete_document(collection_name=horoscope_insights_sub_topical_prediction_collection, query=query)
+        # mongodb_service_manager_object.delete_document(collection_name=horoscope_sub_topical_prediction_collection, query=query)
+            
+        # print('deleted_documents: ', deleted_documents)
+        
+    def update_insight_related_information(self, user_id, profile_id, token):
+        BACKEND_DOMAIN_URL = settings.BACKEND_DOMAIN_URL
+        
+        headers = {
+            'Authorization': f'Token {token}'
+        }
+        
+        # current date only
+        # current_date = datetime.now().strftime('%Y-%m-%d')
+        
+        # insights_urls = []
+        # insights_urls = []
+        # insights_urls = []
+        # for insight_for in ['today']: # , 'previous', 'next'
+        
+        # overview_url = f"{BACKEND_DOMAIN_URL}/api/v1/horoscope/insights/overview/?insight_date={current_date}&profile_id={profile_id}&X_user_id={user_id}"
+        # predictions_url = f"{BACKEND_DOMAIN_URL}/api/v1/horoscope/insights/predictions/?insight_for=today&profile_id={profile_id}&X_user_id={user_id}"
+        # topical_url = f"{BACKEND_DOMAIN_URL}/api/v1/horoscope/insights/sub-topical-predictions/?insight_for=today&profile_id={profile_id}&X_user_id={user_id}"
+        predictions_url = f"{BACKEND_DOMAIN_URL}/api/v1/horoscope/predictions/insights-and-subtopical/?insight_for=today&profile_id={profile_id}&X_user_id={user_id}"
+        
+        requests.get(url=predictions_url, headers=headers)
+        # requests.get(url=topical_url, headers=headers)
+        
+        # print('\n\n --- results: ', results)
+        
+
+    # def delete_planets_related_information(profile_id):
+        
+    #     # Connect to the DynamoDB client
+    #     planetary_positions_birth_collection = MongoDBCollections.PLANETARY_POSITIONS_BIRTH_COLLECTION
+    #     # planetary_positions_current_collection = MongoDBCollections.PLANETARY_POSITIONS_CURRENT_COLLECTION
+    #     mongodb_service_manager_object = MongoDBServiceManager()
+        
+    #     query = {
+    #         'profile_id': ObjectId(profile_id)
+    #     }
+        
+    #     # for collection in [planetary_positions_birth_collection, planetary_positions_current_collection]:
+    #     mongodb_service_manager_object.delete_document(collection_name=planetary_positions_birth_collection, query=query)
+    #         # print('deleted_documents: ', deleted_documents)
+        
+        
+    def update_planets_related_information(self, user_id, profile_id, token):
+        
+        BACKEND_DOMAIN_URL = settings.BACKEND_DOMAIN_URL
+        
+        # for planets_positions in ['birth', 'current']:
+            
+        api_url = f"{BACKEND_DOMAIN_URL}/api/v1/horoscope/planetary-positions/birth/?profile_id={profile_id}&X_user_id={user_id}"
+
+        headers = {
+            'Authorization': f'Token {token}'
+        }
+        
+        requests.get(url=api_url, headers=headers)
+
