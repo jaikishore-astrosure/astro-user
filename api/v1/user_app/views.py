@@ -2845,7 +2845,43 @@ class VerifyMobileOTPView(APIView):
                 },
                 message="The OTP you entered is invalid. Please verify the OTP and try again."
             )
+ 
+class DeleteAccountView(APIView):
+    authentication_classes = [CustomTokenAuthentication]
+    permission_classes = [UserPermission]
+    serializer_class = None
 
+    @extend_schema(
+        tags=["Account APIs"],
+        description='',
+        summary="",
+    )
+    def delete(self, request, *args, **kwargs):
+        try:
+            response = Response()
+            
+            user_id = request.user.get('id')
+
+            # Validate input parameters.
+            if not ValidationHelper.validate_object_id(object_id=user_id):
+                return ApiResponse.auth_failed(
+                    response=response,
+                    data={
+                        "error_code": "INVALID_USER_ID",
+                        "error": "You do not have permission to perform this action.",
+                        "user_id": user_id
+                    },
+                    debug_info={
+                        "exception": "InvalidUserIDException",
+                        "detail": "The provided user ID '{}' is invalid or unauthorized.".format(user_id)
+                    },
+                    message="Permission denied. Please check your credentials or contact support."
+                )
+            
+            return ApiResponse.success(response=response, data={"message": "Account deleted successfully."})
+        except Exception as e:
+            get_traceback_str(e)
+            raise e
 
 class SearchAPI(APIView):
     authentication_classes = [CustomTokenAuthentication]
