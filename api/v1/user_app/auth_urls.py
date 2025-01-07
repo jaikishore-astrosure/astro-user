@@ -16,5 +16,7 @@ urlpatterns = [
     path('auth/mobile/verify/', views.MobileUpdateView.as_view(), name='verify-mobile'),
     path('auth/verify-email-otp/', views.VerifyEmailOTPView.as_view(), name='verify-email-otp'),
     path('auth/verify-mobile-otp/', views.VerifyMobileOTPView.as_view(), name='verify-mobile-otp'),
+    
+    path('auth/delete-account/', views.DeleteAccountView.as_view(), name='delete-account'),
 ]
 

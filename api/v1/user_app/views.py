@@ -22,7 +22,10 @@ from api.v1.user_app.utils import (prepare_jwt_data_handler, create_jwt_token,
                                dict_to_base64, base64_to_dict,
                                authenticate, send_otp_over_mail, send_otp_over_sms, 
                                send_welcome_mail, send_verification_otp_mail, send_verification_otp_sms, 
-                               update_user_profile_related_information_async)
+                               update_user_profile_related_information_async,
+                               update_user_profile_related_information,
+                               UpdateInsightsRelatedInformationAsync,
+                               UpdateInsightRelatedInformationThread)
 
 from api.v1.user_app.horoscope_utils import (get_advanced_panchang, get_basic_panchang)
 
@@ -359,6 +362,8 @@ class UserLoginView(APIView):
             
             country_code = payload.get("country_code")
             
+            is_whatsapp_enabled = payload.get("is_whatsapp_enabled", False)
+            
             extra_secret_data = {
                 'target_cred': target_cred,
                 'is_social_login': payload.get("is_social_login"),
@@ -376,6 +381,7 @@ class UserLoginView(APIView):
                 'platform_type': payload.get("platform_type"),
                 'device_type': payload.get("device_type"),
                 'access_token': payload.get("access_token"),
+                'is_whatsapp_enabled': is_whatsapp_enabled,
                 'is_welcome_message_sent': False
             }
             user_payload.update(extra_secret_data)
@@ -429,6 +435,7 @@ class UserLoginView(APIView):
                         'current_location': payload.get("location", {}),
                         'ip_address': payload.get("ip_address"),
                         'mobile_number': payload.get("mobile_number"),
+                        'is_whatsapp_enabled': is_whatsapp_enabled,
                         'country_code': country_code,
                         'email': payload.get("email").lower() if payload.get("email") else None,
                         'default_language': default_language,
@@ -485,7 +492,7 @@ class UserLoginView(APIView):
                         success, message = send_otp_over_mail(token_hash=token_hash, email_address=target_cred, language=default_language)
                     elif login_type == "mobile_number":
                         mobile_number_with_country_code = [target_cred]
-                        success, message = send_otp_over_sms(token_hash=token_hash, mobile_number=mobile_number_with_country_code, language=default_language)
+                        success, message = send_otp_over_sms(token_hash=token_hash, mobile_number=mobile_number_with_country_code, language=default_language, is_whatsapp_enabled=is_whatsapp_enabled)
                     execution_timer(start_time=start_time_send_otp, message=f"Call send_otp_over_{login_type}")
             else:
                 print(" ==> Processing for existing user...")
@@ -508,7 +515,7 @@ class UserLoginView(APIView):
                         
                         mobile_number_with_country_code = [f"{target_cred}"]
                         print('mobile_number_with_country_code: ', mobile_number_with_country_code)
-                        success, message = send_otp_over_sms(token_hash=token_hash, mobile_number=mobile_number_with_country_code, language=default_language)
+                        success, message = send_otp_over_sms(token_hash=token_hash, mobile_number=mobile_number_with_country_code, language=default_language, is_whatsapp_enabled=is_whatsapp_enabled)
                         
                     execution_timer(start_time=start_time_send_otp, message=f"Call send_otp_over_{login_type}")
                     
@@ -895,6 +902,7 @@ class VerifyOTPView(APIView):
                     'access_token': extracted_payload.get("access_token"),
                     'social_user_id': None,
                     'is_welcome_message_sent': False,
+                    'is_whatsapp_enabled': extracted_payload.get("is_whatsapp_enabled", False),
                     'is_active': True
                 }
                 user_payload.update(extracted_payload)
@@ -921,6 +929,7 @@ class VerifyOTPView(APIView):
                         'place_of_birth': {},
                         'current_location': extracted_payload.get('current_location', {}),
                         'mobile_number': extracted_payload.get("mobile_number", None),
+                        'is_whatsapp_enabled': extracted_payload.get("is_whatsapp_enabled", False),
                         'country_code': extracted_payload.get("country_code", None),
                         'email': extracted_payload.get("email").lower() if extracted_payload.get("email") else None,
                         'default_language': default_language,
@@ -1216,6 +1225,7 @@ class UserProfileCreateRetrieveUpdateDeleteView(APIView):
             "date_of_birth": 1,
             "birth_time": 1,
             "place_of_birth": 1,
+            "current_location": 1,
             'country_code': 1,
             "mobile_number": 1,
             "email": 1,
@@ -1260,6 +1270,7 @@ class UserProfileCreateRetrieveUpdateDeleteView(APIView):
     )
     async def patch(self, request):
         response = Response()
+        
         user_id = request.query_params.get('X_user_id')
         if user_id is None:
             user_id = request.user.get('id')
@@ -1443,7 +1454,7 @@ class UserProfileCreateRetrieveUpdateDeleteView(APIView):
                 zodiac_sign = get_zodiac_sign(dob=date_of_birth)
                 payload['birth_zodiac_sign'] = zodiac_sign
         
-        payload['current_location'] = payload.get('place_of_birth', {})
+        payload['current_location'] = payload['current_location'] if 'current_location' in payload and payload.get('current_location', {}) else payload.get('place_of_birth', {})
         user_profile_result = await mongodb_service_manager_object.update_document_async(
             collection_name=user_profiles_collection, 
             query=query, 
@@ -1475,6 +1486,7 @@ class UserProfileCreateRetrieveUpdateDeleteView(APIView):
             "date_of_birth": 1,
             "birth_time": 1,
             "place_of_birth": 1,
+            "current_location": 1,
             "mobile_number": 1,
             "email": 1,
             "default_language": 1,
@@ -1510,7 +1522,10 @@ class UserProfileCreateRetrieveUpdateDeleteView(APIView):
         # thread.start()
         
         is_previous_login = user_profile.get('is_previous_login', False)
-        await update_user_profile_related_information_async(user_id=user_id, profile_id=profile_id, token=token, is_previous_login=is_previous_login)
+        # await update_user_profile_related_information_async(user_id=user_id, profile_id=profile_id, token=token, is_previous_login=is_previous_login)
+        
+        update_insights_related_information = UpdateInsightsRelatedInformationAsync()
+        await update_insights_related_information.update_user_profile_related_information_async(user_id=user_id, profile_id=profile_id, token=token, is_previous_login=is_previous_login)
         
         # update_user_profile_related_information_thread(user_id=user_id, profile_id=profile_id, token=token)
         
@@ -1711,7 +1726,7 @@ class UserProfileCreateRetrieveUpdateDeleteView(APIView):
             
         # payload['ip_address'] = ip_address
         
-        payload['current_location'] = payload.get('place_of_birth', {})
+        # payload['current_location'] = payload['current_location'] if 'current_location' in payload and payload.get('current_location', {}) else payload.get('place_of_birth', {})
         updated_document.update({
             **payload,
             'date_of_join': date_of_join,
@@ -1751,10 +1766,11 @@ class UserProfileCreateRetrieveUpdateDeleteView(APIView):
         #         'profile_id': profile_id,
         #         'token': token
         #     })
-        # thread = threading.Thread(target=update_user_profile_related_information_thread, args=(user_id, updated_document.get("profile_id"), token,))
-        # thread.start()
+        update_insight_related_information_thread = UpdateInsightRelatedInformationThread()
+        thread = threading.Thread(target=update_insight_related_information_thread.update_user_profile_related_information, args=(user_id, updated_document.get("profile_id"), token,))
+        thread.start()
         
-        await update_user_profile_related_information_async(user_id=user_id, profile_id=updated_document.get("profile_id"), token=token)
+        # await update_user_profile_related_information_async(user_id=user_id, profile_id=updated_document.get("profile_id"), token=token)
         
         # update_user_profile_related_information(user_id=user_id, profile_id=updated_document.get("profile_id"), token=token)
         
@@ -1881,6 +1897,7 @@ class ListUserProfilesView(APIView):
                 "date_of_birth": 1,
                 "birth_time": 1,
                 "place_of_birth": 1,
+                "current_location": 1,
                 'country_code': 1,
                 "mobile_number": 1,
                 "email": 1,
@@ -2834,7 +2851,43 @@ class VerifyMobileOTPView(APIView):
                 },
                 message="The OTP you entered is invalid. Please verify the OTP and try again."
             )
+ 
+class DeleteAccountView(APIView):
+    authentication_classes = [CustomTokenAuthentication]
+    permission_classes = [UserPermission]
+    serializer_class = None
 
+    @extend_schema(
+        tags=["Account APIs"],
+        description='',
+        summary="",
+    )
+    def delete(self, request, *args, **kwargs):
+        try:
+            response = Response()
+            
+            user_id = request.user.get('id')
+
+            # Validate input parameters.
+            if not ValidationHelper.validate_object_id(object_id=user_id):
+                return ApiResponse.auth_failed(
+                    response=response,
+                    data={
+                        "error_code": "INVALID_USER_ID",
+                        "error": "You do not have permission to perform this action.",
+                        "user_id": user_id
+                    },
+                    debug_info={
+                        "exception": "InvalidUserIDException",
+                        "detail": "The provided user ID '{}' is invalid or unauthorized.".format(user_id)
+                    },
+                    message="Permission denied. Please check your credentials or contact support."
+                )
+            
+            return ApiResponse.success(response=response, data={"message": "Account deleted successfully."})
+        except Exception as e:
+            get_traceback_str(e)
+            raise e
 
 class SearchAPI(APIView):
     authentication_classes = [CustomTokenAuthentication]

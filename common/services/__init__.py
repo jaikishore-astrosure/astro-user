@@ -5,6 +5,7 @@ from .social import SocialLoginServiceManager
 from .vault import VaultServiceManager
 from .mail import EmailServiceManager
 from .sms import SMSServiceManager
+from .whatsapp import WhatsAppServiceManager
 from .geoip import GeoIPServiceManager
 from .aws import S3ServiceManager
 from .astrologyapi import AstrologyApiClient
@@ -16,6 +17,7 @@ __all__ = ['MongoDBServiceManager',
            'VaultServiceManager', 
            'EmailServiceManager', 
            'SMSServiceManager', 
+           'WhatsAppServiceManager',
            'GeoIPServiceManager',
            'S3ServiceManager',
            'AstrologyApiClient',
