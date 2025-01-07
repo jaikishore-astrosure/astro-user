@@ -333,8 +333,8 @@ def execution_timer(start_time, message="Line's of Code execution timer"):
                 f"End Time: {end_time} | " \
                 f"Duration: {duration:4f} seconds, {milliseconds} milliseconds, {microseconds} microseconds"
     
-    pretty_print(execution_timer)
-    logger.debug(execution_timer)
+    print(execution_timer)
+    # logger.debug(execution_timer)
 
 
 # def can_update_location(timezone_name, last_update_time):        

@@ -1,4 +1,4 @@
-import threading
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from django.utils import timezone
 from django.conf import settings
 from rest_framework import exceptions
@@ -11,12 +11,11 @@ from datetime import datetime, timedelta
 from rest_framework.authentication import get_authorization_header
 from django.template.loader import render_to_string
 from django.utils import timezone
-from common.services import (VaultServiceManager, EmailServiceManager, SMSServiceManager, MongoDBServiceManager)
+from common.services import (VaultServiceManager, EmailServiceManager, SMSServiceManager, WhatsAppServiceManager, MongoDBServiceManager)
 from config import Constants, MongoDBCollections
 from bson import ObjectId
 import asyncio
 import httpx
-from asgiref.sync import async_to_sync, iscoroutinefunction, sync_to_async
 
 from common.utils import get_language_config
 
@@ -129,14 +128,57 @@ def send_otp_over_mail(token_hash, email_address, language='en', username=None):
         success, message = send_otp_mail(email_address, vault_otp_code, language, username=username)
         return success, message
 
-def send_otp_over_sms(token_hash, mobile_number, language='en'):
+def send_otp_over_sms(token_hash, mobile_number, language='en', is_whatsapp_enabled=False):
     vault_manager_object = VaultServiceManager()
     _, read_user_secret_result = vault_manager_object.fetch_vault_token(token_hash)
     
     if read_user_secret_result:
         vault_otp_code = read_user_secret_result['data']['otp']
-        success, message = send_otp_sms(mobile_number, vault_otp_code, language)
-        return success, message
+                
+        responses = send_otp_concurrently(mobile_number, vault_otp_code, language, is_whatsapp_enabled)
+        
+        if isinstance(responses, list) and len(responses) == 2:
+            sms_otp_response = responses[0]
+            whatsapp_otp_response = responses[1]
+
+            if sms_otp_response[0] or whatsapp_otp_response[0]:
+                success = True
+                message = f'{mobile_number} : OTP sent successfully'
+                return success, message
+            else:
+                success = False
+                message = '{} : OTP sent failed SMS and WhatsApp : {}, {}'.format(mobile_number, sms_otp_response[1], whatsapp_otp_response[1])
+                return success, message
+            
+        if isinstance(responses, list) and len(responses) == 1:
+            sms_otp_response = responses[0]
+            if sms_otp_response[0]:
+                success = True
+                message = f'{mobile_number} : OTP sent successfully'
+                return success, message
+            
+        return False, 'OTP sent failed : response : {}'.format(responses)
+
+def send_otp_concurrently(mobile_number, otp_code, language, is_whatsapp_enabled):
+    responses = []
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        # Submit tasks to the executor
+        futures = {
+            executor.submit(send_otp_sms, mobile_number, otp_code, language): "sms",
+        }
+        
+        if is_whatsapp_enabled:
+            futures[executor.submit(send_otp_whatsapp, mobile_number, otp_code, language)] = "whatsapp"
+        
+        # Collect results as they complete
+        for future in as_completed(futures):
+            try:
+                result = future.result()  # Get the result of the task
+                responses.append(result)
+            except Exception as e:
+                responses.append({"status": "error", "method": futures[future], "error": str(e)})
+                
+    return responses
 
 def send_otp_mail(recipient_email, vault_otp_code, language='en', username=None):
     
@@ -193,9 +235,27 @@ def send_otp_sms(mobile_number, vault_otp_code, language='en'):
         message_body=message_body
     )
     
-    pretty_print('* * * * * * * * * * * * * * * * * * * * * * * * * * * *')
-    pretty_print(success, message)
-    pretty_print('* * * * * * * * * * * * * * * * * * * * * * * * * * * *')
+    print('* * * * * * * * * * * * * START SMS  * * * * * * * * * * * * * * *')
+    print(success, message)
+    print('* * * * * * * * * * * * * END SMS * * * * * * * * * * * * * * *')
+    
+    return success, message,
+
+def send_otp_whatsapp(mobile_number, vault_otp_code, language='en'):
+    print('send_otp_whatsapp ------------ : ')
+
+    # message_body = Constants.LOGIN_OTP_SMS_BODY_TEXT.format(otp_code=vault_otp_code, valid_till=Constants.LOGIN_OTP_VALID_FOR_MINUTES)
+    # sender = Constants.LOGIN_OTP_SENDER
+    
+    whatsapp_service_manager_object = WhatsAppServiceManager()
+    response = whatsapp_service_manager_object.send_otp(recipient_number=mobile_number, otp_code=vault_otp_code)
+    
+    success = True if 'status' in response and response['status'] == 'success' else False
+    message = response['message']
+    
+    print('* * * * * * * * * * * * * START WHATSAPP MESSAGE * * * * * * * * * * * * * * *')
+    print(success, message)
+    print('* * * * * * * * * * * * * END WHATSAPP MESSAGE * * * * * * * * * * * * * * *')
     
     return success, message,
 

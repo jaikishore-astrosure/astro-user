@@ -362,6 +362,8 @@ class UserLoginView(APIView):
             
             country_code = payload.get("country_code")
             
+            is_whatsapp_enabled = payload.get("is_whatsapp_enabled", False)
+            
             extra_secret_data = {
                 'target_cred': target_cred,
                 'is_social_login': payload.get("is_social_login"),
@@ -379,6 +381,7 @@ class UserLoginView(APIView):
                 'platform_type': payload.get("platform_type"),
                 'device_type': payload.get("device_type"),
                 'access_token': payload.get("access_token"),
+                'is_whatsapp_enabled': is_whatsapp_enabled,
                 'is_welcome_message_sent': False
             }
             user_payload.update(extra_secret_data)
@@ -432,6 +435,7 @@ class UserLoginView(APIView):
                         'current_location': payload.get("location", {}),
                         'ip_address': payload.get("ip_address"),
                         'mobile_number': payload.get("mobile_number"),
+                        'is_whatsapp_enabled': is_whatsapp_enabled,
                         'country_code': country_code,
                         'email': payload.get("email").lower() if payload.get("email") else None,
                         'default_language': default_language,
@@ -488,7 +492,7 @@ class UserLoginView(APIView):
                         success, message = send_otp_over_mail(token_hash=token_hash, email_address=target_cred, language=default_language)
                     elif login_type == "mobile_number":
                         mobile_number_with_country_code = [target_cred]
-                        success, message = send_otp_over_sms(token_hash=token_hash, mobile_number=mobile_number_with_country_code, language=default_language)
+                        success, message = send_otp_over_sms(token_hash=token_hash, mobile_number=mobile_number_with_country_code, language=default_language, is_whatsapp_enabled=is_whatsapp_enabled)
                     execution_timer(start_time=start_time_send_otp, message=f"Call send_otp_over_{login_type}")
             else:
                 print(" ==> Processing for existing user...")
@@ -511,7 +515,7 @@ class UserLoginView(APIView):
                         
                         mobile_number_with_country_code = [f"{target_cred}"]
                         print('mobile_number_with_country_code: ', mobile_number_with_country_code)
-                        success, message = send_otp_over_sms(token_hash=token_hash, mobile_number=mobile_number_with_country_code, language=default_language)
+                        success, message = send_otp_over_sms(token_hash=token_hash, mobile_number=mobile_number_with_country_code, language=default_language, is_whatsapp_enabled=is_whatsapp_enabled)
                         
                     execution_timer(start_time=start_time_send_otp, message=f"Call send_otp_over_{login_type}")
                     
@@ -898,6 +902,7 @@ class VerifyOTPView(APIView):
                     'access_token': extracted_payload.get("access_token"),
                     'social_user_id': None,
                     'is_welcome_message_sent': False,
+                    'is_whatsapp_enabled': extracted_payload.get("is_whatsapp_enabled", False),
                     'is_active': True
                 }
                 user_payload.update(extracted_payload)
@@ -924,6 +929,7 @@ class VerifyOTPView(APIView):
                         'place_of_birth': {},
                         'current_location': extracted_payload.get('current_location', {}),
                         'mobile_number': extracted_payload.get("mobile_number", None),
+                        'is_whatsapp_enabled': extracted_payload.get("is_whatsapp_enabled", False),
                         'country_code': extracted_payload.get("country_code", None),
                         'email': extracted_payload.get("email").lower() if extracted_payload.get("email") else None,
                         'default_language': default_language,
