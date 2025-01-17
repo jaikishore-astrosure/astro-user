@@ -733,6 +733,7 @@ class VaultServiceManager:
             if not read_user_secret_result:
                 return login_success, success, token_hash, token_secret_path, otp_counter, expiry
             
+            print('read_user_secret_result: ', read_user_secret_result) 
             user_id = read_user_secret_result["data"]['id']
             token_secret_path = read_user_secret_result["data"]['ref_active_auth_token_path']
             expiry = int(read_user_secret_result["data"]["active_auth_expiry"])
@@ -743,11 +744,16 @@ class VaultServiceManager:
                 token_hash = read_user_secret_result["data"]["active_auth_token_hash"]
                 vault_otp = read_user_secret_result["data"]["otp"]
                 old_otp_counter = read_user_secret_result["data"]["otp_counter"]
+                
                 if old_otp_counter < 5:
-                    if settings.BY_PASS_OTP or (user_id in settings.BY_PASS_OTP_FOR_USER):
-                        if int(otp) == int(settings.BY_PASS_OTP_VALUE):
-                            login_success = True
-                            otp_counter = 0
+                    
+                    login_success, otp_counter = self.check_and_validate_by_pass_otp(otp, read_user_secret_result)
+                    
+                    # if settings.BY_PASS_OTP or (user_id in settings.BY_PASS_OTP_FOR_USER):
+                    #     if int(otp) == int(settings.BY_PASS_OTP_VALUE):
+                    #         login_success = True
+                    #         otp_counter = 0
+                    
                     if not login_success and int(otp) == int(vault_otp):
                         login_success = True
                         _ = self.reset_otp(user_cred_secret_path, read_user_secret_result)
@@ -767,6 +773,62 @@ class VaultServiceManager:
             self.traceback_print(e)
             raise exc
 
+
+    def check_and_validate_by_pass_otp(self, otp, read_user_secret_result):
+        
+        try:
+            login_type = read_user_secret_result["data"].get("login_type", None)
+            # 'login_type': 'mobile_number'
+            
+            # BY_PASS_EMAIL_OTP
+            # BY_PASS_MOBILE_OTP
+            # BY_PASS_OTP_VALUE
+            # BY_PASS_OTP_FOR_USER_MOBILE_NUMBER
+            
+            print('settings.BY_PASS_EMAIL_OTP: ', settings.BY_PASS_EMAIL_OTP, type(settings.BY_PASS_EMAIL_OTP))
+            print('settings.BY_PASS_MOBILE_OTP: ', settings.BY_PASS_MOBILE_OTP, type(settings.BY_PASS_MOBILE_OTP))
+            print('settings.BY_PASS_OTP_VALUE: ', settings.BY_PASS_OTP_VALUE, type(settings.BY_PASS_OTP_VALUE))
+            print('settings.BY_PASS_OTP_FOR_USER_MOBILE_NUMBER: ', settings.BY_PASS_OTP_FOR_USER_MOBILE_NUMBER, type(settings.BY_PASS_OTP_FOR_USER_MOBILE_NUMBER))
+            
+            # settings.STAGE_SETUP
+            if settings.BY_PASS_MOBILE_OTP:
+                if login_type:
+                    if login_type == 'mobile_number':
+                        pass
+                
+                print("MOBILE BY PASS")
+                if settings.BY_PASS_OTP_FOR_USER_MOBILE_NUMBER == '*':
+                    if int(otp) == int(settings.BY_PASS_OTP_VALUE):
+                        print("ALL MOBILE BY PASS")
+                        # login_success = True
+                        # otp_counter = 0
+                        return True, 0
+                            
+                elif settings.BY_PASS_OTP_FOR_USER_MOBILE_NUMBER and settings.BY_PASS_OTP_FOR_USER_MOBILE_NUMBER != '*':
+                    
+                    mobile_number = read_user_secret_result["data"].get("mobile_number", '')
+                    
+                    print('mobile_number: ', mobile_number, type(mobile_number))
+                    if str(mobile_number) == str(settings.BY_PASS_OTP_FOR_USER_MOBILE_NUMBER):
+                        if int(otp) == int(settings.BY_PASS_OTP_VALUE):
+                            print("SPECIFIC MOBILE BY PASS")
+                            # login_success = True
+                            # otp_counter = 0
+                            return True, 0
+                        
+            if settings.BY_PASS_EMAIL_OTP and login_type == 'email':
+                if int(otp) == int(settings.BY_PASS_OTP_VALUE):
+                    print("EMAIL BY PASS")
+                    # login_success = True
+                    # otp_counter = 0
+                    return True, 0
+                
+            return False, 0
+        except Exception as e:
+            exc = e
+            self.traceback_print(e)
+            raise exc
+                
     def _check_user_block_status(self, user_blocked, read_user_secret_result):
         """
         Check if the user is blocked.
