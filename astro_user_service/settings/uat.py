@@ -10,7 +10,8 @@ import hvac
 env = environ.Env(
     # set casting, default value
     DEBUG=(bool, False),
-    BY_PASS_OTP=(bool, False),
+    BY_PASS_EMAIL_OTP=(bool, False),
+    BY_PASS_MOBILE_OTP=(bool, False),
     DISABLE_ALL_CUSTOM_LOGGING=(bool, False),
 )
 
@@ -84,9 +85,10 @@ RETRY_READS = True
 WAIT_QUEUE_TIMEOUT_MILLISECONDS = 1000 * 60 * 1
 MAX_IDLE_TIME_MILLISECONDS = 1000 * 60 * 5
 
-BY_PASS_OTP = env.get_value('BY_PASS_OTP', default=False)
-BY_PASS_OTP_FOR_USER = env.get_value('BY_PASS_OTP_FOR_USER', None)
+BY_PASS_EMAIL_OTP = env.get_value('BY_PASS_EMAIL_OTP', default=False)
+BY_PASS_MOBILE_OTP = env.get_value('BY_PASS_MOBILE_OTP', default=False)
 BY_PASS_OTP_VALUE = env.int('BY_PASS_OTP_VALUE', default=None)
+BY_PASS_OTP_FOR_USER_MOBILE_NUMBER = env.get_value('BY_PASS_OTP_FOR_USER_MOBILE_NUMBER', default=None)
 
 # AWS SES Email Service settings
 AWS_ACCESS_KEY_ID=env.get_value('AWS_SES_ACCESS_KEY_ID')
