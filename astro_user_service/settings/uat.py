@@ -1,4 +1,4 @@
-# UAT SETTINGS FILE
+# DEVELOPMENT (DEV) SETTINGS FILE
 from .base import *
 import environ
 import hvac
@@ -16,13 +16,13 @@ env = environ.Env(
 )
 
 # Take environment variables from .env file
-environ.Env.read_env(BASE_DIR / '.env/.env.uat')
+environ.Env.read_env(BASE_DIR / '.env/.env.dev')
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = env('SECRET_KEY')
+SECRET_KEY = env.get_value('SECRET_KEY')
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = env('DEBUG')
+DEBUG = env.get_value('DEBUG')
 
 ALLOWED_HOSTS = env.list('ALLOWED_HOSTS')
 
@@ -40,7 +40,7 @@ if not DISABLE_ALL_CUSTOM_LOGGING:
         # CUSTOM MIDDLEWARES:
         'common.middleware.LoggingMiddleware',
     ]
-    
+
 BACKEND_DOMAIN_URL = env.get_value('BACKEND_DOMAIN_URL')
 LANGUAGE_DOMAIN_URL = env.get_value('LANGUAGE_DOMAIN_URL')
 LANGUAGE_TRANSLATION_ENDPOINT_URL = env.get_value('LANGUAGE_TRANSLATION_ENDPOINT_URL')
@@ -49,6 +49,7 @@ LANGUAGE_LIST_ENDPOINT_URL = env.get_value('LANGUAGE_LIST_ENDPOINT_URL')
 LANGUAGE_TRANSLATION_CACHE_KEY=env.get_value('LANGUAGE_TRANSLATION_CACHE_KEY', default='language_config')
 LANGUAGE_LIST_CACHE_KEY=env.get_value('LANGUAGE_LIST_CACHE_KEY', default='language_list')
 CONFIGURATIONS_LIST_CACHE_KEY=env.get_value('CONFIGURATIONS_LIST_CACHE_KEY', default='configurations_list')
+
 
 # ================================#
 # Additional development settings #
@@ -59,6 +60,13 @@ RSA_PRIVATE_KEY = env.get_value('RSA_PRIVATE_KEY').replace('\\n', '\n')
 
 # Use the public key from the .env file
 RSA_PUBLIC_KEY = env.get_value('RSA_PUBLIC_KEY').replace('\\n', '\n')
+
+# # Generate public key from private key
+# RSA_PUBLIC_KEY = serialization.load_pem_private_key(RSA_PRIVATE_KEY.encode(), password=None, backend=default_backend()).public_key()
+# RSA_PUBLIC_KEY = RSA_PUBLIC_KEY.public_bytes(encoding=serialization.Encoding.PEM, format=serialization.PublicFormat.SubjectPublicKeyInfo).decode().replace('\\n', '\n')
+
+# # Fernet Key for Cryptographic Encryption & Decryption
+# FERNET_KEY = env.get_value("FERNET_KEY")
 
 # Vault Setup
 VAULT_ADDRESS = env.get_value("VAULT_ADDRESS")
@@ -76,6 +84,7 @@ VAULT_USER_CRED_BUCKET = env.get_value("VAULT_USER_CRED_BUCKET")
 VAULT_ADMIN_USER_TOKEN_BUCKET_PATH = env.get_value("VAULT_ADMIN_USER_TOKEN_BUCKET_PATH")
 VAULT_ADMIN_USER_CRED_BUCKET = env.get_value("VAULT_ADMIN_USER_CRED_BUCKET")
 
+# MongoDB Settings
 MONGODB = env.get_value("MONGODB")
 MONGODB_PRIMARY_DB_NAME = env.get_value("MONGODB_PRIMARY_DB_NAME")
 MIN_POOL_SIZE = 10
@@ -100,13 +109,14 @@ AWS_S3_CUSTOM_DOMAIN=env.get_value('AWS_S3_CUSTOM_DOMAIN')
 AWS_S3_BUCKET_NAME=env.get_value('AWS_S3_BUCKET_NAME')
 AWS_S3_PROFILE_IMAGE_UPLOAD_PATH=env.get_value('AWS_S3_PROFILE_IMAGE_UPLOAD_PATH')
 
+AWS_SES_AUTO_THROTTLE = 0.5  # (default; safety factor applied to rate limit)
+
 # setting default email backend service
 EMAIL_BACKEND=env.get_value('EMAIL_BACKEND')
 
 # setting default email for sending email through SES
 DEFAULT_FROM_EMAIL=env.get_value('DEFAULT_FROM_EMAIL')
 
-AWS_SES_AUTO_THROTTLE = 0.5  # (default; safety factor applied to rate limit)
 ADMIN_EMAIL=env.list('ADMIN_EMAIL')
 
 FACEBOOK_APP_SECRET_KEY=env.get_value('FACEBOOK_APP_SECRET_KEY')
@@ -314,3 +324,6 @@ if not DISABLE_ALL_CUSTOM_LOGGING:
         },
     }
     
+    
+    
+                                    
