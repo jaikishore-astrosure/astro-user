@@ -16,7 +16,7 @@ env = environ.Env(
 )
 
 # Take environment variables from .env file
-environ.Env.read_env(BASE_DIR / '.env/.env.dev')
+environ.Env.read_env(BASE_DIR / '.env/.env.uat')
 
 # SECURITY WARNING: keep the secret key used in production secret!
 SECRET_KEY = env.get_value('SECRET_KEY')
