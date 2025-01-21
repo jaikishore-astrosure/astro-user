@@ -775,59 +775,52 @@ class VaultServiceManager:
 
 
     def check_and_validate_by_pass_otp(self, otp, read_user_secret_result):
-        
+        """
+        Validate OTP based on bypass configurations.
+        """
         try:
             login_type = read_user_secret_result["data"].get("login_type", None)
-            # 'login_type': 'mobile_number'
-            
-            # BY_PASS_EMAIL_OTP
-            # BY_PASS_MOBILE_OTP
-            # BY_PASS_OTP_VALUE
-            # BY_PASS_OTP_FOR_USER_MOBILE_NUMBER
-            
-            print('settings.BY_PASS_EMAIL_OTP: ', settings.BY_PASS_EMAIL_OTP, type(settings.BY_PASS_EMAIL_OTP))
-            print('settings.BY_PASS_MOBILE_OTP: ', settings.BY_PASS_MOBILE_OTP, type(settings.BY_PASS_MOBILE_OTP))
-            print('settings.BY_PASS_OTP_VALUE: ', settings.BY_PASS_OTP_VALUE, type(settings.BY_PASS_OTP_VALUE))
-            print('settings.BY_PASS_OTP_FOR_USER_MOBILE_NUMBER: ', settings.BY_PASS_OTP_FOR_USER_MOBILE_NUMBER, type(settings.BY_PASS_OTP_FOR_USER_MOBILE_NUMBER))
-            
-            # settings.STAGE_SETUP
-            if settings.BY_PASS_MOBILE_OTP:
-                if login_type:
-                    if login_type == 'mobile_number':
-                        pass
-                
-                print("MOBILE BY PASS")
+            mobile_number = read_user_secret_result["data"].get("mobile_number", '')
+
+
+            # Define helper function for OTP match
+            def is_otp_valid_by_pass(target_otp):
+                return int(otp) == int(target_otp)
+
+            # Define logic for mobile number bypass
+            def handle_mobile_bypass():
                 if settings.BY_PASS_OTP_FOR_USER_MOBILE_NUMBER == '*':
-                    if int(otp) == int(settings.BY_PASS_OTP_VALUE):
-                        print("ALL MOBILE BY PASS")
-                        # login_success = True
-                        # otp_counter = 0
+                    print("MOBILE BYPASS: All numbers")
+                    return is_otp_valid_by_pass(settings.BY_PASS_OTP_VALUE)
+                elif str(mobile_number) == str(settings.BY_PASS_OTP_FOR_USER_MOBILE_NUMBER):
+                    print(f"MOBILE BYPASS: Specific number {mobile_number}")
+                    return is_otp_valid_by_pass(settings.BY_PASS_OTP_VALUE)
+                return False
+
+            # Define logic for email bypass
+            def handle_email_bypass():
+                if settings.BY_PASS_EMAIL_OTP and login_type == 'email':
+                    print("EMAIL BYPASS")
+                    return is_otp_valid_by_pass(settings.BY_PASS_OTP_VALUE)
+                return False
+
+            # Main validation flow
+            if settings.STAGE_SETUP == 'prod':
+                if settings.BY_PASS_MOBILE_OTP and login_type == 'mobile_number':
+                    if handle_mobile_bypass():
                         return True, 0
-                            
-                elif settings.BY_PASS_OTP_FOR_USER_MOBILE_NUMBER and settings.BY_PASS_OTP_FOR_USER_MOBILE_NUMBER != '*':
-                    
-                    mobile_number = read_user_secret_result["data"].get("mobile_number", '')
-                    
-                    print('mobile_number: ', mobile_number, type(mobile_number))
-                    if str(mobile_number) == str(settings.BY_PASS_OTP_FOR_USER_MOBILE_NUMBER):
-                        if int(otp) == int(settings.BY_PASS_OTP_VALUE):
-                            print("SPECIFIC MOBILE BY PASS")
-                            # login_success = True
-                            # otp_counter = 0
-                            return True, 0
-                        
-            if settings.BY_PASS_EMAIL_OTP and login_type == 'email':
-                if int(otp) == int(settings.BY_PASS_OTP_VALUE):
-                    print("EMAIL BY PASS")
-                    # login_success = True
-                    # otp_counter = 0
+            else:
+                if login_type == 'mobile_number' and handle_mobile_bypass():
                     return True, 0
-                
+                if handle_email_bypass():
+                    return True, 0
+
             return False, 0
+
         except Exception as e:
-            exc = e
             self.traceback_print(e)
-            raise exc
+            raise
+
                 
     def _check_user_block_status(self, user_blocked, read_user_secret_result):
         """
