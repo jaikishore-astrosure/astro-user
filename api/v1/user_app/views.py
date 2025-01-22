@@ -2120,10 +2120,10 @@ class EmailUpdateView(APIView):
         user_email = user_email.lower() if user_email else None
         
         if not user_email:
-            return ApiResponse.error(response=response, data={"error": "Email is required"}, message="Email is required")
+            return ApiResponse.error(response=response, data={"error": "Email address is required"}, message="Email address is required")
         
         if not ValidationHelper.validate_email(email=user_email):
-            return ApiResponse.error(response=response, data={"error": f"Invalid email: {user_email}"}, message="Invalid email")
+            return ApiResponse.error(response=response, data={"error": f"Invalid email address: {user_email}"}, message="Invalid email address")
         
         token = extract_token(request=request)
         extracted_payload = extract_jwt_payload(token=token)
@@ -2149,16 +2149,17 @@ class EmailUpdateView(APIView):
                 message="Profile not found."
             )
 
-        if "email" in user_profile and user_email == user_profile.get('email').lower():
-            return ApiResponse.error(
-                response=response,
-                data={
-                    "error_code": "EMAIL_ALREADY_EXISTS",
-                    "error": "The email address you provided is already associated with another account.",
-                    "email": user_email
-                },
-                message="The email address already exists in the system. Please provide a different email address."
-            )
+        if "email" in user_profile and user_profile.get("email"):
+            if user_email == user_profile.get('email').lower():
+                return ApiResponse.error(
+                    response=response,
+                    data={
+                        "error_code": "EMAIL_ALREADY_EXISTS",
+                        "error": "The email address you provided is already associated with another account.",
+                        "email": user_email
+                    },
+                    message="The email address already exists in the system. Please provide a different email address."
+                )
             
         default_language = user_profile.get("default_language")
         language_config = get_language_config(language=default_language)
@@ -2340,16 +2341,17 @@ class VerifyEmailOTPView(APIView):
                 message="Profile not found."
             )
 
-        # if "email" in user_profile and email == user_profile.get('email'):
-        #     return ApiResponse.error(
-        #         response=response,
-        #         data={
-        #             "error_code": "EMAIL_ALREADY_EXISTS",
-        #             "error": "The email address you provided is already associated with another account.",
-        #             "email": email
-        #         },
-        #         message="The email address already exists in the system. Please provide a different email address."
-        #     )
+        if "email" in user_profile and user_profile.get("email"):
+            if email == user_profile.get('email'):
+                return ApiResponse.error(
+                    response=response,
+                    data={
+                        "error_code": "EMAIL_ALREADY_EXISTS",
+                        "error": "The email address you provided is already associated with another account.",
+                        "email": email
+                    },
+                    message="The email address already exists in the system. Please provide a different email address."
+                )
 
         default_language = user_profile.get("default_language")
         language_config = get_language_config(language=default_language)
