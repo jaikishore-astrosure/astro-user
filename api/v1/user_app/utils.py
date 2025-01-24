@@ -806,18 +806,19 @@ class UpdateInsightRelatedInformationThread:
         }
         
         # current date only
-        # current_date = datetime.now().strftime('%Y-%m-%d')
+        current_date = datetime.now().strftime('%Y-%m-%d')
         
         # insights_urls = []
         # insights_urls = []
         # insights_urls = []
         # for insight_for in ['today']: # , 'previous', 'next'
         
-        # overview_url = f"{BACKEND_DOMAIN_URL}/api/v1/horoscope/insights/overview/?insight_date={current_date}&profile_id={profile_id}&X_user_id={user_id}"
+        overview_url = f"{BACKEND_DOMAIN_URL}/api/v1/horoscope/insights/overview/?insight_date={current_date}&profile_id={profile_id}&X_user_id={user_id}"
         # predictions_url = f"{BACKEND_DOMAIN_URL}/api/v1/horoscope/insights/predictions/?insight_for=today&profile_id={profile_id}&X_user_id={user_id}"
         # topical_url = f"{BACKEND_DOMAIN_URL}/api/v1/horoscope/insights/sub-topical-predictions/?insight_for=today&profile_id={profile_id}&X_user_id={user_id}"
         predictions_url = f"{BACKEND_DOMAIN_URL}/api/v1/horoscope/predictions/insights-and-subtopical/?insight_for=today&profile_id={profile_id}&X_user_id={user_id}"
         
+        requests.get(url=overview_url, headers=headers)
         requests.get(url=predictions_url, headers=headers)
         
         print("START CHARTS: update_chart_related_information_thread")
