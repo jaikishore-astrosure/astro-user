@@ -1,4 +1,5 @@
 from concurrent.futures import ThreadPoolExecutor, as_completed
+import threading
 from django.utils import timezone
 from django.conf import settings
 from rest_framework import exceptions
@@ -642,10 +643,13 @@ class UpdateInsightsRelatedInformationAsync:
         headers = {
             'Authorization': f'Token {token}'
         }
+        
+        
         # overview_url = f"{BACKEND_DOMAIN_URL}/api/v1/horoscope/insights/overview/?insight_date={current_date}&profile_id={profile_id}&X_user_id={user_id}"
         # predictions_url = f"{BACKEND_DOMAIN_URL}/api/v1/horoscope/insights/predictions/?insight_for=today&profile_id={profile_id}&X_user_id={user_id}"
         # topical_url = f"{BACKEND_DOMAIN_URL}/api/v1/horoscope/insights/sub-topical-predictions/?insight_for=today&profile_id={profile_id}&X_user_id={user_id}"
         predictions_url = f"{BACKEND_DOMAIN_URL}/api/v1/horoscope/predictions/insights-and-subtopical/?insight_for=today&profile_id={profile_id}&X_user_id={user_id}"
+        
 
         # requests.get(url=predictions_url, headers=headers)``
         # requests.get(url=topical_url, headers=headers)
@@ -656,6 +660,11 @@ class UpdateInsightsRelatedInformationAsync:
         tasks = [fetch_data(predictions_url, headers)]
         await asyncio.gather(*tasks)
         
+        print("BEGIN: update_chart_related_information_thread")
+        thread = threading.Thread(target=UpdateInsightsRelatedInformationAsync.update_chart_related_information_thread, args=(user_id, profile_id, headers,))
+        thread.start()
+        print("END: update_chart_related_information_thread")
+        
         # await asyncio.sleep(0.5)
         
         # tasks = [fetch_data(topical_url, headers)]
@@ -665,7 +674,20 @@ class UpdateInsightsRelatedInformationAsync:
         # await asyncio.gather(*tasks)
         # print('\n\n --- results: ', results)
         
-
+    @staticmethod
+    def update_chart_related_information_thread(user_id, profile_id, headers):
+        print('update_chart_related_information_thread: ')
+    
+        BACKEND_DOMAIN_URL = settings.BACKEND_DOMAIN_URL
+        print("START CHARTS: update_chart_related_information_thread")
+        navamansha_chart_url = f"{BACKEND_DOMAIN_URL}/api/v1/horoscope/chart/json/?chart_id=2&profile_id={profile_id}&X_user_id={user_id}"
+        sun_chart_url = f"{BACKEND_DOMAIN_URL}/api/v1/horoscope/chart/json/?chart_id=11&profile_id={profile_id}&X_user_id={user_id}"
+        moon_char_url = f"{BACKEND_DOMAIN_URL}/api/v1/horoscope/chart/json/?chart_id=12&profile_id={profile_id}&X_user_id={user_id}"
+        requests.get(url=navamansha_chart_url, headers=headers)
+        requests.get(url=sun_chart_url, headers=headers)
+        requests.get(url=moon_char_url, headers=headers)
+        print("END CHARTS: update_chart_related_information_thread")
+        
     @staticmethod
     async def delete_planets_related_information_async(profile_id):
         
@@ -784,20 +806,29 @@ class UpdateInsightRelatedInformationThread:
         }
         
         # current date only
-        # current_date = datetime.now().strftime('%Y-%m-%d')
+        current_date = datetime.now().strftime('%Y-%m-%d')
         
         # insights_urls = []
         # insights_urls = []
         # insights_urls = []
         # for insight_for in ['today']: # , 'previous', 'next'
         
-        # overview_url = f"{BACKEND_DOMAIN_URL}/api/v1/horoscope/insights/overview/?insight_date={current_date}&profile_id={profile_id}&X_user_id={user_id}"
+        overview_url = f"{BACKEND_DOMAIN_URL}/api/v1/horoscope/insights/overview/?insight_date={current_date}&profile_id={profile_id}&X_user_id={user_id}"
         # predictions_url = f"{BACKEND_DOMAIN_URL}/api/v1/horoscope/insights/predictions/?insight_for=today&profile_id={profile_id}&X_user_id={user_id}"
         # topical_url = f"{BACKEND_DOMAIN_URL}/api/v1/horoscope/insights/sub-topical-predictions/?insight_for=today&profile_id={profile_id}&X_user_id={user_id}"
         predictions_url = f"{BACKEND_DOMAIN_URL}/api/v1/horoscope/predictions/insights-and-subtopical/?insight_for=today&profile_id={profile_id}&X_user_id={user_id}"
         
+        requests.get(url=overview_url, headers=headers)
         requests.get(url=predictions_url, headers=headers)
-        # requests.get(url=topical_url, headers=headers)
+        
+        print("START CHARTS: update_chart_related_information_thread")
+        navamansha_chart_url = f"{BACKEND_DOMAIN_URL}/api/v1/horoscope/chart/json/?chart_id=2&profile_id={profile_id}&X_user_id={user_id}"
+        sun_chart_url = f"{BACKEND_DOMAIN_URL}/api/v1/horoscope/chart/json/?chart_id=11&profile_id={profile_id}&X_user_id={user_id}"
+        moon_char_url = f"{BACKEND_DOMAIN_URL}/api/v1/horoscope/chart/json/?chart_id=12&profile_id={profile_id}&X_user_id={user_id}"
+        requests.get(url=navamansha_chart_url, headers=headers)
+        requests.get(url=sun_chart_url, headers=headers)
+        requests.get(url=moon_char_url, headers=headers)
+        print("END CHARTS: update_chart_related_information_thread")
         
         # print('\n\n --- results: ', results)
         
