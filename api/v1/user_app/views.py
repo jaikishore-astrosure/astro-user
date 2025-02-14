@@ -237,7 +237,7 @@ class UserLoginView(APIView):
             
             payload = request.data.copy()
             
-            pretty_print(payload)
+            # pretty_print(payload)
             
             login_type = payload.get("login_type")
             default_language = payload.get('default_language', 'en')
@@ -296,7 +296,7 @@ class UserLoginView(APIView):
             if payload.get("is_social_login"):
                 token_expiry = get_expiry_timestamp(expire_in_days=30)
                 
-                start_time_verify_token = time.time()
+                # start_time_verify_token = time.time()
                 provider = payload.get("login_type")
                 access_token = payload.get("access_token")
                 
@@ -326,21 +326,21 @@ class UserLoginView(APIView):
                     
                     target_cred = user_email or mobile_number
                 
-                execution_timer(start_time=start_time_verify_token, message="SocialLoginServiceManager verify_token")
+                # execution_timer(start_time=start_time_verify_token, message="SocialLoginServiceManager verify_token")
             else:
                 token_expiry = get_expiry_timestamp(expire_in_mins=10)
                 
-            start_time_check_user_exists = time.time()
+            # start_time_check_user_exists = time.time()
             record = check_user_exists(user_email, mobile_number, login_type=login_type)
             
-            pretty_print(record)
+            # pretty_print(record)
             
-            execution_timer(start_time=start_time_check_user_exists, message="MongoDB call check_user_exists")
+            # execution_timer(start_time=start_time_check_user_exists, message="MongoDB call check_user_exists")
 
             is_previous_login = False
             
             if record:  
-                start_time_fetch_user_profile = time.time()    
+                # start_time_fetch_user_profile = time.time()    
                 user_id = str(record["_id"])
                 projection = {'default_language': 1, 'is_previous_login': 1, 'first_name': 1}
                 query = {
@@ -352,7 +352,7 @@ class UserLoginView(APIView):
                 
                 default_language = user_profile.get("default_language")
                 is_previous_login = user_profile.get('is_previous_login', False)
-                execution_timer(start_time=start_time_fetch_user_profile, message="MongoDB call fetch_user_profile")
+                # execution_timer(start_time=start_time_fetch_user_profile, message="MongoDB call fetch_user_profile")
                 
             language_config = get_language_config(language=default_language)
             
@@ -409,15 +409,15 @@ class UserLoginView(APIView):
                 
                 self.set_astrology(payload=payload, country=country_name)
                 
-                start_time_init_vault = time.time()
+                # start_time_init_vault = time.time()
                 vault_manager_object = VaultServiceManager()
-                execution_timer(start_time=start_time_init_vault, message="Init VaultServiceManager")
+                # execution_timer(start_time=start_time_init_vault, message="Init VaultServiceManager")
                 
                 if payload.get("is_social_login"):
                     user_payload['is_verified'] = extra_secret_data['is_verified'] = True
-                    start_time_create_user = time.time()
+                    # start_time_create_user = time.time()
                     new_user_id = str(create_user(user_payload))
-                    execution_timer(start_time=start_time_create_user, message="MongoDB call create_user")
+                    # execution_timer(start_time=start_time_create_user, message="MongoDB call create_user")
                     
                     parsed_date = datetime.fromisoformat(str(timezone.now()))
                     date_of_join = parsed_date.strftime("%B %d, %Y")
@@ -444,19 +444,19 @@ class UserLoginView(APIView):
                         'is_primary_profile': True,
                         'is_active': True
                     }
-                    start_time_create_user_profile = time.time()
+                    # start_time_create_user_profile = time.time()
                     new_user_profile_id = str(create_user_profile(user_profiles_payload))
-                    execution_timer(start_time=start_time_create_user_profile, message="MongoDB call create_user_profile")
+                    # execution_timer(start_time=start_time_create_user_profile, message="MongoDB call create_user_profile")
                     
                     registration_required = False
                     target_cred = new_user_id
                     extra_secret_data['target_cred'] = target_cred
                     
-                    start_time_save_token_to_vault = time.time()
+                    # start_time_save_token_to_vault = time.time()
                     success, token_hash, token_secret_path, expiry = vault_manager_object.save_token_to_vault(pretoken=None, user_id=new_user_id, raw_password=None, admin=admin_flag, **extra_secret_data)
-                    execution_timer(start_time=start_time_save_token_to_vault, message="Social login Save token to vault")
+                    # execution_timer(start_time=start_time_save_token_to_vault, message="Social login Save token to vault")
                     
-                    start_time_prepare_2f_jwt_token = time.time()
+                    # start_time_prepare_2f_jwt_token = time.time()
                     jwt_type = "2f"
                     prepare_jwt_data = prepare_jwt_data_handler(
                         token_hash=token_hash,
@@ -466,15 +466,15 @@ class UserLoginView(APIView):
                         registration_required=registration_required,
                         idx=target_cred
                     )
-                    execution_timer(start_time=start_time_prepare_2f_jwt_token, message="Call prepare_jwt_data_handler 2f token")
+                    # execution_timer(start_time=start_time_prepare_2f_jwt_token, message="Call prepare_jwt_data_handler 2f token")
                 else:
                     user_id = target_cred
                     
-                    start_time_save_token_to_vault = time.time()
+                    # start_time_save_token_to_vault = time.time()
                     success, token_hash, token_secret_path, expiry = vault_manager_object.save_token_to_vault(pretoken=None, user_id=user_id, raw_password=None, admin=admin_flag, **extra_secret_data)
-                    execution_timer(start_time=start_time_save_token_to_vault, message="Normal login Save token to vault")
+                    # execution_timer(start_time=start_time_save_token_to_vault, message="Normal login Save token to vault")
                     
-                    start_time_prepare_1f_jwt_token = time.time()
+                    # start_time_prepare_1f_jwt_token = time.time()
                     jwt_type = "1f"
                     prepare_jwt_data = prepare_jwt_data_handler(
                         token_hash=token_hash,
@@ -485,42 +485,42 @@ class UserLoginView(APIView):
                         idx=target_cred,
                         payload=dict_to_base64(payload)
                     )
-                    execution_timer(start_time=start_time_prepare_1f_jwt_token, message="Call prepare_jwt_data_handler 1f token")
+                    # execution_timer(start_time=start_time_prepare_1f_jwt_token, message="Call prepare_jwt_data_handler 1f token")
                     
-                    start_time_send_otp = time.time()
+                    # start_time_send_otp = time.time()
                     if login_type == "email":
                         success, message = send_otp_over_mail(token_hash=token_hash, email_address=target_cred, language=default_language)
                     elif login_type == "mobile_number":
                         mobile_number_with_country_code = [target_cred]
                         success, message = send_otp_over_sms(token_hash=token_hash, mobile_number=mobile_number_with_country_code, language=default_language, is_whatsapp_enabled=is_whatsapp_enabled)
-                    execution_timer(start_time=start_time_send_otp, message=f"Call send_otp_over_{login_type}")
+                    # execution_timer(start_time=start_time_send_otp, message=f"Call send_otp_over_{login_type}")
             else:
                 print(" ==> Processing for existing user...")
                 user_id = str(record["_id"])
                 
                 registration_required = False
-                start_time_authenticate_vault = time.time()
+                # start_time_authenticate_vault = time.time()
                 login_success, success, token_hash, token_secret_path, expiry, user_blocked, remaining_hour, remaining_minutes = authenticate(user_id=user_id, raw_password=None, admin=admin_flag)
-                execution_timer(start_time=start_time_authenticate_vault, message="call vault authenticate")
+                # execution_timer(start_time=start_time_authenticate_vault, message="call vault authenticate")
                 
                 if login_success and success and not user_blocked:
                     
                     if not payload.get("is_social_login") and payload.get("login_type") == "email":
-                        start_time_send_otp = time.time()
+                        # start_time_send_otp = time.time()
                         success, message = send_otp_over_mail(token_hash=token_hash, email_address=target_cred, language=default_language, username=user_profile.get('first_name'))
-                        execution_timer(start_time=start_time_send_otp, message="Call send_otp_over_mail")
+                        # execution_timer(start_time=start_time_send_otp, message="Call send_otp_over_mail")
                     
-                    start_time_send_otp = time.time()
+                    # start_time_send_otp = time.time()
                     if not payload.get("is_social_login") and payload.get("login_type") == "mobile_number":
                         
                         mobile_number_with_country_code = [f"{target_cred}"]
-                        print('mobile_number_with_country_code: ', mobile_number_with_country_code)
+                        # print('mobile_number_with_country_code: ', mobile_number_with_country_code)
                         success, message = send_otp_over_sms(token_hash=token_hash, mobile_number=mobile_number_with_country_code, language=default_language, is_whatsapp_enabled=is_whatsapp_enabled)
                         
-                    execution_timer(start_time=start_time_send_otp, message=f"Call send_otp_over_{login_type}")
+                    # execution_timer(start_time=start_time_send_otp, message=f"Call send_otp_over_{login_type}")
                     
                     if payload.get("is_social_login"):
-                        start_time_prepare_2f_jwt_token = time.time()
+                        # start_time_prepare_2f_jwt_token = time.time()
                         jwt_type = "2f"
                         target_cred = user_id
                         prepare_jwt_data = prepare_jwt_data_handler(
@@ -531,9 +531,9 @@ class UserLoginView(APIView):
                             registration_required=registration_required,
                             idx=target_cred
                         )
-                        execution_timer(start_time=start_time_prepare_2f_jwt_token, message="Call prepare_jwt_data_handler 2f token")
+                        # execution_timer(start_time=start_time_prepare_2f_jwt_token, message="Call prepare_jwt_data_handler 2f token")
                     else:
-                        start_time_prepare_1f_jwt_token = time.time()
+                        # start_time_prepare_1f_jwt_token = time.time()
                         jwt_type = "1f"
                         prepare_jwt_data = prepare_jwt_data_handler(
                             token_hash=token_hash,
@@ -544,12 +544,12 @@ class UserLoginView(APIView):
                             idx=target_cred,
                             payload=dict_to_base64(payload)
                         )
-                        execution_timer(start_time=start_time_prepare_1f_jwt_token, message="Call prepare_jwt_data_handler 1f token")
+                        # execution_timer(start_time=start_time_prepare_1f_jwt_token, message="Call prepare_jwt_data_handler 1f token")
                         
             if not user_blocked:
-                start_time_create_jwt_token = time.time()
+                # start_time_create_jwt_token = time.time()
                 final_jwt_token = create_jwt_token(prepare_jwt_data)
-                execution_timer(start_time=start_time_create_jwt_token, message="Call create_jwt_token")
+                # execution_timer(start_time=start_time_create_jwt_token, message="Call create_jwt_token")
                 
                 # set httpOnly session cookie.
                 response = CookieService.create_session_cookie(response=response, key="session-id", value=final_jwt_token, expiry=token_expiry)
@@ -586,25 +586,25 @@ class UserLoginView(APIView):
                         user_id = target_cred
                         recipient_email = payload.get("email")
                     
-                    start_time_send_welcome_mail = time.time()
+                    # start_time_send_welcome_mail = time.time()
                     is_success, message = send_welcome_mail(recipient_email=recipient_email, language=default_language)
-                    execution_timer(start_time=start_time_send_welcome_mail, message="Call send_welcome_mail")
+                    # execution_timer(start_time=start_time_send_welcome_mail, message="Call send_welcome_mail")
 
                     if is_success:
-                        start_time_update_user = time.time()
+                        # start_time_update_user = time.time()
                         _ = update_user(user_id, payload={'is_welcome_message_sent': True})
-                        execution_timer(start_time=start_time_update_user, message="MongoDB call update_user")
+                        # execution_timer(start_time=start_time_update_user, message="MongoDB call update_user")
 
                 # Save device token to send notification
                 if payload.get("is_social_login") and payload.get("user_device_token"):
                     user_type = payload.get("user_type", "customer")
                     
-                    start_time_save_or_get_user_device_token = time.time()
-                    print('target_cred: ', target_cred)
+                    # start_time_save_or_get_user_device_token = time.time()
+                    # print('target_cred: ', target_cred)
                     save_or_get_user_device_token(payload.get("user_device_token"), target_cred, user_type, payload.get("platform_type"),  payload.get("device_type"))
-                    execution_timer(start_time=start_time_save_or_get_user_device_token, message="MongoDB call 2 times read/(create/update) save_or_get_user_device_token")
+                    # execution_timer(start_time=start_time_save_or_get_user_device_token, message="MongoDB call 2 times read/(create/update) save_or_get_user_device_token")
                     
-                    start_time_whitelisted_tokens = time.time()
+                    # start_time_whitelisted_tokens = time.time()
                     whitelisted_tokens_collection = MongoDBCollections.WHITELISTED_TOKENS_COLLECTION
                     mongodb_service_manager_object = MongoDBServiceManager()
                     
@@ -616,7 +616,7 @@ class UserLoginView(APIView):
                         "device_type": payload.get("device_type")
                     }
                     
-                    pretty_print(document)
+                    # pretty_print(document)
                     
                     # Create whitelisted tokens
                     mongodb_service_manager_object.create_document(
@@ -624,20 +624,26 @@ class UserLoginView(APIView):
                         document=document
                     )
                     
-                    execution_timer(start_time=start_time_whitelisted_tokens, message="MongoDB call create whitelisted_tokens")
+                    # execution_timer(start_time=start_time_whitelisted_tokens, message="MongoDB call create whitelisted_tokens")
                     
             if not success and user_blocked and (remaining_hour > 0 or remaining_minutes > 0):
 
-                print('otp_block_status: ', user_blocked)
-                print('remaining_hour, remaining_minutes: ', remaining_hour, remaining_minutes)
-                print('language_config: ', language_config)
+                # print('otp_block_status: ', user_blocked)
+                # print('remaining_hour, remaining_minutes: ', remaining_hour, remaining_minutes)
+                # print('language_config: ', language_config)
+                
+                if remaining_hour == 0 and remaining_minutes > 0:
+                    blocked_error_message = language_config.get('otp_block_error_minute_message').format(remaining_minutes)
+                else:
+                    blocked_error_message = language_config.get('otp_block_error_message').format(remaining_hour, remaining_minutes)
+                    
                 response_data = {
                     'otp_block_status': user_blocked,
-                    'error': language_config.get('otp_block_error_message').format(remaining_hour, remaining_minutes)
+                    'error': blocked_error_message
                 }
                 
                 response = ApiResponse.user_blocked(response=response, data=response_data, message=language_config.get('user_blocked_message'))
-            print("END of the function")
+            # print("END of the function")
             return response
         
         except Exception as exception:
@@ -672,16 +678,16 @@ class ResendOTPView(APIView):
 
             token = extract_token(request)
             prepare_jwt_data = extract_jwt_payload(token)
-            pretty_print('prepare_jwt_data: ', prepare_jwt_data)
+            # pretty_print('prepare_jwt_data: ', prepare_jwt_data)
             
             extracted_payload = prepare_jwt_data["payload"]
             extracted_payload = base64_to_dict(extracted_payload)
             default_language = extracted_payload.get('default_language', 'en')
             
-            pretty_print(extracted_payload)
+            # pretty_print(extracted_payload)
             extracted_payload_email = extracted_payload.get("email").lower() if extracted_payload.get("email") else None
             record = check_user_exists(extracted_payload_email, extracted_payload.get("mobile_number"), login_type=extracted_payload.get("login_type"))
-            pretty_print('record: ', record)
+            # pretty_print('record: ', record)
 
             is_previous_login = False
             if not record:
@@ -695,7 +701,7 @@ class ResendOTPView(APIView):
                     'is_primary_profile': True
                 }
                 user_profile = fetch_user_profile(query=query, projection=projection)
-                print('user_profile: ', user_profile)
+                # print('user_profile: ', user_profile)
                 
                 default_language = user_profile.get("default_language")
                 
@@ -710,11 +716,11 @@ class ResendOTPView(APIView):
                 token_expiry = get_expiry_timestamp(expire_in_mins=10)
                 
                 if extracted_payload.get("login_type") == "email":
-                    pretty_print('Sending email notification')
+                    # pretty_print('Sending email notification')
                     send_otp_over_mail(token_hash, extracted_payload.get("email").lower(), language=default_language)
                     
                 elif extracted_payload.get("login_type") == "mobile_number":
-                    pretty_print('Sending sms mobile notification')
+                    # pretty_print('Sending sms mobile notification')
                     send_otp_over_sms(token_hash, extracted_payload.get("mobile_number"), language=default_language)
                     
                 prepare_new_jwt_data = prepare_jwt_data_handler(
@@ -746,9 +752,14 @@ class ResendOTPView(APIView):
             
             if not success and user_blocked and (remaining_hour > 0 or remaining_minutes > 0):
 
+                if remaining_hour == 0 and remaining_minutes > 0:
+                    bloced_error_message = language_config.get('otp_block_error_minute_message').format(remaining_minutes)
+                else:
+                    bloced_error_message = language_config.get('otp_block_error_message').format(remaining_hour, remaining_minutes)
+                        
                 response_data = {
                     'otp_block_status': user_blocked,
-                    'error': language_config.get('otp_block_error_message').format(remaining_hour, remaining_minutes)
+                    'error': bloced_error_message
                 }
                 
                 response = ApiResponse.user_blocked(response=response, data=response_data)
@@ -843,16 +854,16 @@ class VerifyOTPView(APIView):
             
             extracted_payload = prepare_jwt_data["payload"]
             
-            start_time_base64_to_dict = time.time()
+            # start_time_base64_to_dict = time.time()
             extracted_payload = base64_to_dict(extracted_payload)
-            execution_timer(start_time=start_time_base64_to_dict, message="Call base64_to_dict")
+            # execution_timer(start_time=start_time_base64_to_dict, message="Call base64_to_dict")
             
             default_language = extracted_payload.get("default_language")
             extracted_payload_email = extracted_payload.get("email").lower() if extracted_payload.get("email") else None
             
-            start_time_check_user_exists = time.time()
+            # start_time_check_user_exists = time.time()
             record = check_user_exists(extracted_payload_email, extracted_payload.get("mobile_number"), login_type=extracted_payload.get("login_type"))
-            execution_timer(start_time=start_time_check_user_exists, message="MongoDB call check_user_exists")
+            # execution_timer(start_time=start_time_check_user_exists, message="MongoDB call check_user_exists")
             
             is_previous_login = False
             if record:
@@ -864,22 +875,22 @@ class VerifyOTPView(APIView):
                     'is_active': True
                 }
                 
-                start_time_fetch_user_profile = time.time()
+                # start_time_fetch_user_profile = time.time()
                 user_profile = fetch_user_profile(query=query, projection=projection)
-                execution_timer(start_time=start_time_fetch_user_profile, message="MongoDB call start_time_fetch_user_profile")
+                # execution_timer(start_time=start_time_fetch_user_profile, message="MongoDB call start_time_fetch_user_profile")
                 
                 default_language = user_profile.get("default_language")
                 is_previous_login = user_profile.get('is_previous_login', False)
                 
             language_config = get_language_config(language=default_language)
 
-            start_time_init_vault = time.time()
+            # start_time_init_vault = time.time()
             vault_manager_object = VaultServiceManager()
-            execution_timer(start_time=start_time_init_vault, message="Init VaultServiceManager")
+            # execution_timer(start_time=start_time_init_vault, message="Init VaultServiceManager")
 
-            start_time_authenticate_otp = time.time()
+            # start_time_authenticate_otp = time.time()
             login_success, success, token_hash, token_secret_path, otp_counter, expiry, user_email, message, _, remaining_hour, remaining_minutes = vault_manager_object.authenticate_otp(otp=otp, token_hash=token_hash)
-            execution_timer(start_time=start_time_authenticate_otp, message="call vault authenticate_otp")
+            # execution_timer(start_time=start_time_authenticate_otp, message="call vault authenticate_otp")
             
             if not login_success and otp_counter > 0:
 
@@ -891,7 +902,11 @@ class VerifyOTPView(APIView):
                     message = language_config.get('otp_failed_four_time_message').format(otp_counter, Constants.OTP_MAX_TRIES)
                 else:  # ATTEMPT 5
                     user_block_status = True
-                    message = language_config.get('otp_block_error_message').format(remaining_hour, remaining_minutes)
+                    # otp_block_error_minute_message
+                    if remaining_hour == 0 and remaining_minutes > 0:
+                        message = language_config.get('otp_block_error_minute_message').format(remaining_minutes)
+                    else:
+                        message = language_config.get('otp_block_error_message').format(remaining_hour, remaining_minutes)
             
             elif login_success and success:
                 
@@ -909,10 +924,10 @@ class VerifyOTPView(APIView):
                 
                 if not record:
                     user_payload['is_verified'] = extracted_payload['is_verified'] = True
-                    start_time_create_user = time.time()
+                    # start_time_create_user = time.time()
                     new_user_id = str(create_user(user_payload))
-                    print('user_payload: ', user_payload)
-                    execution_timer(start_time=start_time_create_user, message="MongoDB call create_user")
+                    # print('user_payload: ', user_payload)
+                    # execution_timer(start_time=start_time_create_user, message="MongoDB call create_user")
                     
                     parsed_date = datetime.fromisoformat(str(timezone.now()))
                     date_of_join = parsed_date.strftime("%B %d, %Y")
@@ -939,24 +954,24 @@ class VerifyOTPView(APIView):
                         'is_active': True
                     }
                     
-                    start_time_create_user_profile = time.time()
+                    # start_time_create_user_profile = time.time()
                     new_user_profile_id = str(create_user_profile(user_profiles_payload))
-                    execution_timer(start_time=start_time_create_user_profile, message="MongoDB call create_user_profile")
+                    # execution_timer(start_time=start_time_create_user_profile, message="MongoDB call create_user_profile")
                     
-                    start_time_get_token_and_secret_paths = time.time()
+                    # start_time_get_token_and_secret_paths = time.time()
                     token_secret_path, user_cred_secret_path = vault_manager_object.get_token_and_secret_paths(token_hash, user_email, False)
-                    execution_timer(start_time=start_time_get_token_and_secret_paths, message="Call vault get_token_and_secret_paths")
+                    # execution_timer(start_time=start_time_get_token_and_secret_paths, message="Call vault get_token_and_secret_paths")
                     
-                    start_time_delete_old_token = time.time()
+                    # start_time_delete_old_token = time.time()
                     vault_manager_object.delete_old_token(token_secret_path)
                     vault_manager_object.delete_old_token(user_cred_secret_path)
-                    execution_timer(start_time=start_time_delete_old_token, message="Call vault start_time_delete_old_token")
+                    # execution_timer(start_time=start_time_delete_old_token, message="Call vault start_time_delete_old_token")
                     
                     extra_secret_data = extracted_payload.copy()
                     
-                    start_time_save_token_to_vault = time.time()
+                    # start_time_save_token_to_vault = time.time()
                     success, token_hash, token_secret_path, expiry = vault_manager_object.save_token_to_vault(user_id=new_user_id, **extra_secret_data)
-                    execution_timer(start_time=start_time_save_token_to_vault, message="Call vault save_token_to_vault")
+                    # execution_timer(start_time=start_time_save_token_to_vault, message="Call vault save_token_to_vault")
                     
                 else:
                     new_user_id = str(record["_id"])
@@ -981,10 +996,10 @@ class VerifyOTPView(APIView):
                 if payload.get("user_device_token"):
                     user_type = payload.get("user_type", "customer")
                     
-                    start_time_save_or_get_user_device_token = time.time()
-                    print('target_cred: ', target_cred)
+                    # start_time_save_or_get_user_device_token = time.time()
+                    # print('target_cred: ', target_cred)
                     save_or_get_user_device_token(payload.get("user_device_token"), target_cred, user_type, extracted_payload.get("platform_type"),  extracted_payload.get("device_type"))
-                    execution_timer(start_time=start_time_save_or_get_user_device_token, message="MongoDB call 2 times read/(create/update) save_or_get_user_device_token")
+                    # execution_timer(start_time=start_time_save_or_get_user_device_token, message="MongoDB call 2 times read/(create/update) save_or_get_user_device_token")
                 
                 required_to_sent_welcome_message = False if record and record.get('is_welcome_message_sent') else True
                 
@@ -999,14 +1014,14 @@ class VerifyOTPView(APIView):
                         recipient_email = extracted_payload.get("email")
                         recipient_email = recipient_email.lower() if recipient_email else None
                     
-                    start_time_send_welcome_mail = time.time()
+                    # start_time_send_welcome_mail = time.time()
                     is_success, _ = send_welcome_mail(recipient_email=recipient_email, language=default_language)
-                    execution_timer(start_time=start_time_send_welcome_mail, message="Call send_welcome_mail")                    
+                    # execution_timer(start_time=start_time_send_welcome_mail, message="Call send_welcome_mail")                    
 
                     if is_success:
-                        start_time_update_user = time.time()
+                        # start_time_update_user = time.time()
                         _ = update_user(user_id, payload={'is_welcome_message_sent': True})
-                        execution_timer(start_time=start_time_update_user, message="MongoDB call update_user") 
+                        # execution_timer(start_time=start_time_update_user, message="MongoDB call update_user") 
                         
             if message == 'OTP is expired':
                 login_success, expiry, final_jwt_token = False, None, None
@@ -1032,7 +1047,7 @@ class VerifyOTPView(APIView):
                 if not message:
                     message = language_config.get('login_successful_message')
                 
-                start_time_whitelisted_tokens = time.time()
+                # start_time_whitelisted_tokens = time.time()
                 whitelisted_tokens_collection = MongoDBCollections.WHITELISTED_TOKENS_COLLECTION
                 mongodb_service_manager_object = MongoDBServiceManager()
                 
@@ -1045,7 +1060,7 @@ class VerifyOTPView(APIView):
                     "created_at": datetime.now()
                 }
                 
-                pretty_print(document)
+                # pretty_print(document)
                 
                 # Create whitelisted tokens
                 mongodb_service_manager_object.create_document(
@@ -1053,7 +1068,7 @@ class VerifyOTPView(APIView):
                     document=document
                 )
                 
-                execution_timer(start_time=start_time_whitelisted_tokens, message="MongoDB call create whitelisted_tokens")
+                # execution_timer(start_time=start_time_whitelisted_tokens, message="MongoDB call create whitelisted_tokens")
                     
                 response = ApiResponse.success(response=response, data=response_data, message=message)
             else:
