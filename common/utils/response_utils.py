@@ -151,12 +151,17 @@ class ApiResponse:
             "success": False,
             "message": message,
             "body": (
-                {"details": data}
-                if data
-                else {
-                    "details": "The user has been blocked due to multiple failed login attempts."
+                data if data else {
+                    "error": "The user has been blocked due to multiple failed login attempts."
                 }
             ),
+            # "body": (
+            #     {"details": data}
+            #     if data
+            #     else {
+            #         "details": "The user has been blocked due to multiple failed login attempts."
+            #     }
+            # ),
             "debug_info": debug_info,
         }
         response.status_code = HTTP_403_FORBIDDEN
