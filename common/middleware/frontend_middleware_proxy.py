@@ -10,14 +10,15 @@ def trigger_logging(request):
     body_data = json.loads(body) if body else {}
 
     # Extract payload and error level
-    payload = body_data.get('data', {})
+    payload = body_data.pop('data', {}) if 'data' in body_data else {}
     error_level = request.GET.get('error_level', 'INFO').upper()
 
     log_data = {
         'timestamp': int(time.time()),
         'data': f'----- {payload} -----',
         'level': error_level,
-        'response_body': '----- {"success": true} -----'
+        'response_body': '----- {"success": true} -----',
+        **body_data
     }
 
     log_data = json.dumps(log_data)
