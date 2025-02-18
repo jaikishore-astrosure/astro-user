@@ -984,8 +984,10 @@ class VaultServiceManager:
             elif read_token_secret_result and read_user_secret_result:
                 
                 if otp != read_user_secret_result['data']['otp']:
-                    otp_counter = read_user_secret_result['data']['otp_counter'] + 1
-                    success, token_hash, token_secret_path = self.update_login_user_secret(read_user_secret_result, otp_counter)
+                    otp_counter = read_user_secret_result['data']['otp_counter']
+                    if otp_counter == Constants.OTP_MAX_TRIES - 1:
+                        otp_counter += 1
+                        success, token_hash, token_secret_path = self.update_login_user_secret(read_user_secret_result, otp_counter)
                 
                 user_blocked, remaining_hour, remaining_minutes = self._check_user_block_status(user_blocked, read_user_secret_result)
                 
