@@ -294,7 +294,7 @@ class UserLoginView(APIView):
             mobile_number = payload.get("mobile_number")
             
             if payload.get("is_social_login"):
-                token_expiry = get_expiry_timestamp(expire_in_days=30)
+                token_expiry = get_expiry_timestamp(expire_in_days=Constants.AUTH_TOKEN_VALID_FOR_DAYS)
                 
                 # start_time_verify_token = time.time()
                 provider = payload.get("login_type")
@@ -978,7 +978,7 @@ class VerifyOTPView(APIView):
                     
                 target_cred = new_user_id
                 jwt_type = "2f"
-                token_expiry = get_expiry_timestamp(expire_in_days=30)
+                token_expiry = get_expiry_timestamp(expire_in_days=Constants.AUTH_TOKEN_VALID_FOR_DAYS)
                 prepare_new_jwt_data = prepare_jwt_data_handler(
                     token_hash=token_hash,
                     token_secret_path=token_secret_path,
