@@ -1,7 +1,7 @@
 from datetime import datetime
 import uuid
 import time
-from django.conf import settings
+# from django.conf import settings
 # from datetime import datetime
 # from icecream import ic as pretty_print
 
@@ -12,7 +12,7 @@ import uuid
 import time
 import json
 
-from common.services import EmailServiceManager
+# from common.services import EmailServiceManager
 
 import logging
 logger = logging.getLogger(__name__)
@@ -164,11 +164,11 @@ class LoggingMiddleware:
             bool: Whether to ignore the request.
         """
         print('request.path: ', request.path)
-            # or request.path == "/api/v1/user/" \
+                # or request.path == "/api/v1/user/" \
+                # or request.path.startswith("/admin") \
         if request.path == "/" \
-                or request.path.startswith("/admin") \
                 or "/swagger" in request.path \
-                or request.path == "/api/v1/system/tools/frontend/logging/middleware/" in request.path:
+                or "/api/v1/user/system/tools/frontend/logging/middleware/" in request.path:
             return True
         return False
 
@@ -184,7 +184,6 @@ class LoggingMiddleware:
         """
         # Avoid HealthChecker Logging
         ignore = self._ignore_conditions(request)
-        print('ignore :', ignore)
         if ignore:
             return self.get_response(request)
 
@@ -371,7 +370,6 @@ class LoggingMiddleware:
         #? otherwise, duplicate logging will happen.
 
         return JsonResponse(data={
-                "error": "Something went wrong.",
                 "detail": "Something went wrong! Check the logs & Please try again in sometime.",
                 **log_data
             },
@@ -379,22 +377,22 @@ class LoggingMiddleware:
             status=status.HTTP_500_INTERNAL_SERVER_ERROR
         )
 
-def _send_failure_email_notification(subject, message):
-    """
-    Logs an error message and sends an email notification.
-    """
-    # logger.error(message)
+# def _send_failure_email_notification(subject, message):
+#     """
+#     Logs an error message and sends an email notification.
+#     """
+#     # logger.error(message)
 
-    # subject = f"Astrology API Failure Notification: {response.request.method} {response.url}"
-    message_body = f"""
-    An request has failed on `{settings.STAGE_SERVICE.upper()}` service, `{settings.STAGE_SETUP.upper()}` environment.
+#     # subject = f"Astrology API Failure Notification: {response.request.method} {response.url}"
+#     message_body = f"""
+#     An request has failed on `{settings.STAGE_SERVICE.upper()}` service, `{settings.STAGE_SETUP.upper()}` environment.
 
-    Message: {message}
-    """
+#     Message: {message}
+#     """
     
-    recipient_list = settings.ADMIN_EMAIL  # Add the email addresses of the recipients here
-    email_service_manager_object = EmailServiceManager()
-    email_service_manager_object.dispatch_email(subject, recipient_list, message=message_body)
+#     recipient_list = settings.ADMIN_EMAIL  # Add the email addresses of the recipients here
+#     email_service_manager_object = EmailServiceManager()
+#     email_service_manager_object.dispatch_email(subject, recipient_list, message=message_body)
 
 
 # class LoggingMiddleware:
