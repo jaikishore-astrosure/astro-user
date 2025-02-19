@@ -164,8 +164,8 @@ class LoggingMiddleware:
             bool: Whether to ignore the request.
         """
         print('request.path: ', request.path)
+            # or request.path == "/api/v1/user/" \
         if request.path == "/" \
-                or request.path == "/api/v1/user/" \
                 or request.path.startswith("/admin") \
                 or "/swagger" in request.path \
                 or request.path == "/api/v1/system/tools/frontend/logging/middleware/" in request.path:
@@ -184,6 +184,7 @@ class LoggingMiddleware:
         """
         # Avoid HealthChecker Logging
         ignore = self._ignore_conditions(request)
+        print('ignore :', ignore)
         if ignore:
             return self.get_response(request)
 
