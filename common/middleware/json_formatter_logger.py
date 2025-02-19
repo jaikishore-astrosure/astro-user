@@ -16,12 +16,12 @@ class CustomJsonFormatterFluentdLogging(json_log_formatter.JSONFormatter):
         extra['level'] = record.levelname
         extra['traceback_info'] = ""
         extra['exception_class'] = ""
-        extra['exception_info'] = ""
+        extra['execption_info'] = ""
         
         if xdata.get("status_code") in [500, "500"]:
             extra['traceback_info'] = xdata["response_body"]["traceback_info"]
             extra['exception_class'] = xdata["response_body"]["exception_class"]
-            extra['exception_info'] = xdata["response_body"]["exception_info"]
+            extra['execption_info'] = xdata["response_body"]["execption_info"]
             extra['level'] = "ERROR"
             xdata["response_body"] = "---- {} ----"
             xdata['start_time'] = ""
@@ -47,6 +47,7 @@ class CustomJsonFormatterFluentdLogging(json_log_formatter.JSONFormatter):
 
         # convert stringified JSON to actual JSON data format.
         data = json.loads(data)
+        print('data: ', data)
         return data
 
     def json_to_utf8(self, data):
@@ -72,12 +73,12 @@ class CustomJsonFormatterFileLogging(json_log_formatter.JSONFormatter):
         extra['level'] = record.levelname
         extra['traceback_info'] = ""
         extra['exception_class'] = ""
-        extra['exception_info'] = ""
+        extra['execption_info'] = ""
 
         if xdata.get("status_code") in [500, "500"]:
             extra['traceback_info'] = xdata["response_body"]["traceback_info"]
             extra['exception_class'] = xdata["response_body"]["exception_class"]
-            extra['exception_info'] = xdata["response_body"]["exception_info"]
+            extra['execption_info'] = xdata["response_body"]["execption_info"]
             extra['level'] = "ERROR"
             xdata["response_body"] = {}
             xdata['start_time'] = ""
