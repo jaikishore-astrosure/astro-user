@@ -6,7 +6,7 @@ class CustomJsonFormatterFluentdLogging(json_log_formatter.JSONFormatter):
         extra["@target_index"] = "astrokure_backend_server"
         print('record.name: ', record.name)
         if record.name == "frontend_logging_middleware":
-            extra["@target_index"] = "astrokure_frontend_server"
+            extra["@target_index"] = "astrokure_frontend_server_new"
 
         print('extra: ', extra)
         return extra
@@ -63,7 +63,7 @@ class CustomJsonFormatterFileLogging(json_log_formatter.JSONFormatter):
     def determine_logging_type(self, record, extra):
         extra["@target_index"] = "astrokure_backend_server"
         if record.name == "frontend_logging_middleware":
-            extra["@target_index"] = "astrokure_frontend_server"
+            extra["@target_index"] = "astrokure_frontend_server_new"
 
         return extra
     
