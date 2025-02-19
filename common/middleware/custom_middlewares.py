@@ -15,7 +15,7 @@ import json
 # from common.services import EmailServiceManager
 
 import logging
-logger = logging.getLogger(__name__)
+# logger = logging.getLogger(__name__)
 logger = logging.getLogger('custom_middleware')
 
 
@@ -184,6 +184,7 @@ class LoggingMiddleware:
         """
         # Avoid HealthChecker Logging
         ignore = self._ignore_conditions(request)
+        print('ignore: ', ignore)
         if ignore:
             return self.get_response(request)
 
@@ -273,12 +274,8 @@ class LoggingMiddleware:
                 **filtered_headers_dict,  # Filtered headers.
             }
             
-            # if log_data.get('status_code') != 200:
-            #     _send_failure_email_notification("API failed in User service", json.dumps(log_data))
-            
-            # Log data to the logger
             log_data = json.dumps(log_data)
-            # logger.info(log_data)
+            logger.info(log_data)
             print('--- Success log_data: ', log_data)
             
             return response
@@ -302,41 +299,6 @@ class LoggingMiddleware:
         # Get the full error string, including the traceback
         traceback_info = traceback.format_exc()
         exception_class, exception_info = f"{exception.__class__.__name__}", f"{exception}"
-
-        # error_data = {
-        #     'request_id': request_id,  # Request ID.
-        #     'ip_address': ip_address,  # Client IP address.
-        #     'method': request.method,  # HTTP method.
-        #     'path': request.path,  # Request path.
-        #     'exception_class': exception_class,  # Exception class.
-        #     'exception_info': exception_info,  # Exception info.
-        #     'traceback_info': traceback_info,  # Traceback info.
-        # }
-
-        # print("19 " * 10)
-        # # Log error data to the logger
-        # error_log_data = json.dumps(error_data)
-        # print("20 " * 10)
-        # # logger.error(error_log_data)
-        # print('error_log_data : ', error_log_data)
-
-        # print("21 " * 10)
-        # # Return an error response
-        
-        # error_data_str = f"""
-        #     'request_id': {request_id}  # Request ID.
-        #     'ip_address': {ip_address}  # Client IP address.
-        #     'method': {request.method}  # HTTP method.
-        #     'path': {request.path}  # Request path.
-        #     'exception_class': {exception_class}  # Exception class.
-        #     'exception_info': {exception_info}  # Exception info.
-        #     'traceback_info': {traceback_info}  # Traceback info.
-        # """
-        # # print("22 " * 10)
-        # # _send_failure_email_notification("API failed in User service", error_data_str)
-        # # print("23 " * 10)
-        
-        # return JsonResponse({'error': 'An error occurred'}, status=500)
 
         request_body = self._decode_request_body(request.body, json_format=True)
 
