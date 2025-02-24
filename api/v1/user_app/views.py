@@ -294,7 +294,7 @@ class UserLoginView(APIView):
             mobile_number = payload.get("mobile_number")
             
             if payload.get("is_social_login"):
-                token_expiry = get_expiry_timestamp(expire_in_days=30)
+                token_expiry = get_expiry_timestamp(expire_in_days=Constants.AUTH_TOKEN_VALID_FOR_DAYS)
                 
                 # start_time_verify_token = time.time()
                 provider = payload.get("login_type")
@@ -721,7 +721,8 @@ class ResendOTPView(APIView):
                     
                 elif extracted_payload.get("login_type") == "mobile_number":
                     # pretty_print('Sending sms mobile notification')
-                    send_otp_over_sms(token_hash, extracted_payload.get("mobile_number"), language=default_language)
+                    mobile_number_with_country_code = [record.get("country_code") + extracted_payload.get("mobile_number")]
+                    send_otp_over_sms(token_hash, mobile_number_with_country_code, language=default_language)
                     
                 prepare_new_jwt_data = prepare_jwt_data_handler(
                     token_hash=prepare_jwt_data["token_key"],
@@ -978,7 +979,7 @@ class VerifyOTPView(APIView):
                     
                 target_cred = new_user_id
                 jwt_type = "2f"
-                token_expiry = get_expiry_timestamp(expire_in_days=30)
+                token_expiry = get_expiry_timestamp(expire_in_days=Constants.AUTH_TOKEN_VALID_FOR_DAYS)
                 prepare_new_jwt_data = prepare_jwt_data_handler(
                     token_hash=token_hash,
                     token_secret_path=token_secret_path,

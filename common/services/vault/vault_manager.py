@@ -747,7 +747,7 @@ class VaultServiceManager:
                 
                 if old_otp_counter < 5:
                     
-                    login_success, otp_counter = self.check_and_validate_by_pass_otp(otp, read_user_secret_result)
+                    login_success, otp_counter = self.check_and_validate_by_pass_otp(otp, read_user_secret_result, old_otp_counter)
                     
                     # if settings.BY_PASS_OTP or (user_id in settings.BY_PASS_OTP_FOR_USER):
                     #     if int(otp) == int(settings.BY_PASS_OTP_VALUE):
@@ -774,7 +774,7 @@ class VaultServiceManager:
             raise exc
 
 
-    def check_and_validate_by_pass_otp(self, otp, read_user_secret_result):
+    def check_and_validate_by_pass_otp(self, otp, read_user_secret_result, otp_counter):
         """
         Validate OTP based on bypass configurations.
         """
@@ -808,14 +808,15 @@ class VaultServiceManager:
             if settings.STAGE_SETUP == 'prod':
                 if settings.BY_PASS_MOBILE_OTP and login_type == 'mobile_number':
                     if handle_mobile_bypass():
-                        return True, 0
+                        return True, otp_counter
             else:
+                print('DEV OR UAT MODE') 
                 if login_type == 'mobile_number' and handle_mobile_bypass():
-                    return True, 0
+                    return True, otp_counter
                 if handle_email_bypass():
-                    return True, 0
+                    return True, otp_counter
 
-            return False, 0
+            return False, otp_counter + 1
 
         except Exception as e:
             self.traceback_print(e)
@@ -983,15 +984,24 @@ class VaultServiceManager:
                 success, token_hash, expiry, login_success, otp_counter, message = False, None, None, False, 0, "OTP is expired"
             elif read_token_secret_result and read_user_secret_result:
                 
-                if otp != read_user_secret_result['data']['otp']:
-                    otp_counter = read_user_secret_result['data']['otp_counter'] + 1
-                    success, token_hash, token_secret_path = self.update_login_user_secret(read_user_secret_result, otp_counter)
+                # print('otp != read_user_secret_result[data][otp]: ', otp != read_user_secret_result['data']['otp'])
+                # if otp != read_user_secret_result['data']['otp']:
+                #     otp_counter = read_user_secret_result['data']['otp_counter']
+                #     print('otp_counter: ', otp_counter)
+                #     print('Constants.OTP_MAX_TRIES - 1: ', Constants.OTP_MAX_TRIES - 1)
+                #     print('otp_counter == Constants.OTP_MAX_TRIES - 1: ', otp_counter == Constants.OTP_MAX_TRIES - 1)
+                #     if otp_counter == Constants.OTP_MAX_TRIES - 1:
+                #         otp_counter += 1
+                #         success, token_hash, token_secret_path = self.update_login_user_secret(read_user_secret_result, otp_counter)
                 
                 user_blocked, remaining_hour, remaining_minutes = self._check_user_block_status(user_blocked, read_user_secret_result)
                 
                 if not user_blocked:
                     login_success, success, token_hash, token_secret_path, otp_counter, expiry = self.process_secrets(user_cred_secret_path, read_user_secret_result, otp)
                     
+                    if not login_success:
+                        user_blocked, remaining_hour, remaining_minutes = self._check_user_block_status(user_blocked, read_user_secret_result)
+                        
                 else:
                     login_success, success, token_hash, token_secret_path, otp_counter, expiry = False, False, None, None, 5, None
             else:
