@@ -67,7 +67,7 @@ from rest_framework import status
 from bson import ObjectId
 from icecream import ic as pretty_print
 
-from .models import WorldCitiesModel
+from .models import WorldCitiesModel, GlobalBannersModel
 
 import logging
 logger = logging.getLogger(__name__)
@@ -3535,3 +3535,44 @@ class UpdateUserLocationAPIView(APIView):
             print('exception_class, exception_info: ', exception_class, exception_info)
             raise exception
         
+
+class GlobalBannerConfigAPIView(APIView):
+    authentication_classes = []
+    permission_classes = []
+    serializer_class = None
+
+    @extend_schema(
+        tags=["Banners APIs"],
+        description="Returns the chart list ",
+        summary="Returns the chart list"
+    )
+    # @log_execution_time
+    def get(self, request, *args, **kwargs):
+        try:
+            response = Response()
+
+            request_data = request.query_params.dict()
+            default_language = request_data.get('language', 'en')
+            
+
+            banners_list = GlobalBannersModel.get_banners_list(default_language=default_language)
+            
+            if banners_list:
+                
+                # charts = f"charts_{default_language}"
+                
+                return ApiResponse.success(
+                    response=response,
+                    data=banners_list #.get(charts, [])
+                )
+                
+            else:
+                return ApiResponse.error(
+                    response=response, data={'error': 'Something went wrong. Please try again.',}, message="Failed to fetch banners."
+                )
+        except Exception as e:
+            print('Something went wrong. Please try again.')
+            get_traceback_str(e)
+            return ApiResponse.internal_server_error(
+                response=response, data={'error': 'Something went wrong. Please try again.', 'exception': str(e)}, message="Failed to fetch banners."
+            )
