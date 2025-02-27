@@ -721,7 +721,7 @@ class ResendOTPView(APIView):
                     
                 elif extracted_payload.get("login_type") == "mobile_number":
                     # pretty_print('Sending sms mobile notification')
-                    mobile_number_with_country_code = [record.get("country_code") + extracted_payload.get("mobile_number")]
+                    mobile_number_with_country_code = [extracted_payload.get("country_code") + extracted_payload.get("mobile_number")]
                     send_otp_over_sms(token_hash, mobile_number_with_country_code, language=default_language)
                     
                 prepare_new_jwt_data = prepare_jwt_data_handler(
