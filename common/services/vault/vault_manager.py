@@ -973,8 +973,8 @@ class VaultServiceManager:
             token_secret_path, _ = self.get_token_and_secret_paths(token_hash, user_id, admin)
             read_token_secret_result = self.VAULT_APP_CLIENT.read(path=token_secret_path)
             
-            if not user_id and read_token_secret_result:
-                user_cred_secret_path = read_token_secret_result['data']['ref_user_path']
+            # if not user_id and read_token_secret_result:
+            user_cred_secret_path = read_token_secret_result['data']['ref_user_path']
             
             read_user_secret_result = self.VAULT_APP_CLIENT.read(path=user_cred_secret_path)
             
