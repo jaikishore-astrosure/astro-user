@@ -350,6 +350,9 @@ class UserLoginView(APIView):
                 }
                 user_profile = fetch_user_profile(query=query, projection=projection)
                 
+                if not user_profile:
+                    return ApiResponse.not_found(response=response, data={"error": f"User profile not found"}, message="User profile not found")
+            
                 default_language = user_profile.get("default_language")
                 is_previous_login = user_profile.get('is_previous_login', False)
                 # execution_timer(start_time=start_time_fetch_user_profile, message="MongoDB call fetch_user_profile")

@@ -75,14 +75,25 @@ VAULT_USER_CRED_BUCKET = env.get_value("VAULT_USER_CRED_BUCKET")
 VAULT_ADMIN_USER_TOKEN_BUCKET_PATH = env.get_value("VAULT_ADMIN_USER_TOKEN_BUCKET_PATH")
 VAULT_ADMIN_USER_CRED_BUCKET = env.get_value("VAULT_ADMIN_USER_CRED_BUCKET")
 
+# MongoDB Connection Settings
 MONGODB = env.get_value("MONGODB")
 MONGODB_PRIMARY_DB_NAME = env.get_value("MONGODB_PRIMARY_DB_NAME")
-MIN_POOL_SIZE = 10
-MAX_POOL_SIZE = 200
-RETRY_WRITES = True
-RETRY_READS = True
-WAIT_QUEUE_TIMEOUT_MILLISECONDS = 1000 * 60 * 1
-MAX_IDLE_TIME_MILLISECONDS = 1000 * 60 * 5
+
+# MongoDB Connection Pool Settings, OPTIONS
+MONGODB_OPTIONS = {
+    "minPoolSize": env.int("MONGO_MIN_POOL_SIZE"),  # Minimum number of connections in the pool
+    "maxPoolSize": env.int("MONGO_MAX_POOL_SIZE"),  # Maximum number of connections in the pool
+    "retryWrites": env.bool("MONGO_RETRY_WRITES"),  # Enables automatic retry on write conflicts
+    "retryReads": env.bool("MONGO_RETRY_READS"),  # Enables automatic retry on read failures
+    "w": env.str("MONGO_WRITE_CONCERN"),  # Write concern level ("majority" ensures replication across nodes)
+    "journal": env.bool("MONGO_JOURNAL"),  # Ensures write operations are durable by using MongoDB journaling
+    "connectTimeoutMS": env.int("MONGO_CONNECT_TIMEOUT_MS"),  # Connection timeout in milliseconds
+    "serverSelectionTimeoutMS": env.int("MONGO_SERVER_SELECTION_TIMEOUT_MS"),  # Time to wait for a server selection
+    "socketTimeoutMS": env.int("MONGO_SOCKET_TIMEOUT_MS"),  # Maximum time MongoDB waits for a server response
+    "wtimeoutMS": env.int("MONGO_WRITE_TIMEOUT_MS"),  # Maximum time a write operation will wait before timing out
+    "maxIdleTimeMS": env.int("MONGO_MAX_IDLE_TIME_MS"),  # Maximum idle time before a connection is closed
+    "waitQueueTimeoutMS": env.int("MONGO_WAIT_QUEUE_TIMEOUT_MS")  # Maximum wait time in queue if connections are full
+}
 
 BY_PASS_EMAIL_OTP = env.get_value('BY_PASS_EMAIL_OTP', default=False)
 BY_PASS_MOBILE_OTP = env.get_value('BY_PASS_MOBILE_OTP', default=False)
