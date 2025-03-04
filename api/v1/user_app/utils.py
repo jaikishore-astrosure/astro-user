@@ -644,21 +644,29 @@ class UpdateInsightsRelatedInformationAsync:
             'Authorization': f'Token {token}'
         }
         
+        # current date only
+        current_date = datetime.now().strftime('%Y-%m-%d')
+        
+        overview_url = f"{BACKEND_DOMAIN_URL}/api/v1/horoscope/insights/overview/?insight_date={current_date}&profile_id={profile_id}&X_user_id={user_id}"
+        predictions_url = f"{BACKEND_DOMAIN_URL}/api/v1/horoscope/predictions/insights-and-subtopical/?insight_for=today&profile_id={profile_id}&X_user_id={user_id}"
+        
+        # requests.get(url=overview_url, headers=headers)
+        # requests.get(url=predictions_url, headers=headers)
         
         # overview_url = f"{BACKEND_DOMAIN_URL}/api/v1/horoscope/insights/overview/?insight_date={current_date}&profile_id={profile_id}&X_user_id={user_id}"
         # predictions_url = f"{BACKEND_DOMAIN_URL}/api/v1/horoscope/insights/predictions/?insight_for=today&profile_id={profile_id}&X_user_id={user_id}"
         # topical_url = f"{BACKEND_DOMAIN_URL}/api/v1/horoscope/insights/sub-topical-predictions/?insight_for=today&profile_id={profile_id}&X_user_id={user_id}"
-        predictions_url = f"{BACKEND_DOMAIN_URL}/api/v1/horoscope/predictions/insights-and-subtopical/?insight_for=today&profile_id={profile_id}&X_user_id={user_id}"
+        # predictions_url = f"{BACKEND_DOMAIN_URL}/api/v1/horoscope/predictions/insights-and-subtopical/?insight_for=today&profile_id={profile_id}&X_user_id={user_id}"
         
 
         # requests.get(url=predictions_url, headers=headers)``
         # requests.get(url=topical_url, headers=headers)
         
-        # tasks = [fetch_data(url, headers) for url in [topical_url, predictions_url]]
-        # await asyncio.gather(*tasks)
-        
-        tasks = [fetch_data(predictions_url, headers)]
+        tasks = [fetch_data(url, headers) for url in [overview_url, predictions_url]]
         await asyncio.gather(*tasks)
+        
+        # tasks = [fetch_data(predictions_url, headers)]
+        # await asyncio.gather(*tasks)
         
         print("BEGIN: update_chart_related_information_thread")
         thread = threading.Thread(target=UpdateInsightsRelatedInformationAsync.update_chart_related_information_thread, args=(user_id, profile_id, headers,))

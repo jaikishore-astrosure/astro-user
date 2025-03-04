@@ -1,7 +1,7 @@
 from datetime import datetime
 import uuid
 import time
-from django.conf import settings
+# from django.conf import settings
 # from datetime import datetime
 # from icecream import ic as pretty_print
 
@@ -12,10 +12,10 @@ import uuid
 import time
 import json
 
-from common.services import EmailServiceManager
+# from common.services import EmailServiceManager
 
 import logging
-logger = logging.getLogger(__name__)
+# logger = logging.getLogger(__name__)
 logger = logging.getLogger('custom_middleware')
 
 
@@ -164,11 +164,11 @@ class LoggingMiddleware:
             bool: Whether to ignore the request.
         """
         print('request.path: ', request.path)
+                # or request.path == "/api/v1/user/" \
+                # or request.path.startswith("/admin") \
         if request.path == "/" \
-                or request.path == "/api/v1/user/" \
-                or request.path.startswith("/admin") \
                 or "/swagger" in request.path \
-                or request.path == "/api/v1/system/tools/frontend/logging/middleware/" in request.path:
+                or "/api/v1/user/system/tools/frontend/logging/middleware/" in request.path:
             return True
         return False
 
@@ -184,6 +184,7 @@ class LoggingMiddleware:
         """
         # Avoid HealthChecker Logging
         ignore = self._ignore_conditions(request)
+        print('ignore: ', ignore)
         if ignore:
             return self.get_response(request)
 
@@ -273,12 +274,8 @@ class LoggingMiddleware:
                 **filtered_headers_dict,  # Filtered headers.
             }
             
-            # if log_data.get('status_code') != 200:
-            #     _send_failure_email_notification("API failed in User service", json.dumps(log_data))
-            
-            # Log data to the logger
             log_data = json.dumps(log_data)
-            # logger.info(log_data)
+            logger.info(log_data)
             print('--- Success log_data: ', log_data)
             
             return response
@@ -302,41 +299,6 @@ class LoggingMiddleware:
         # Get the full error string, including the traceback
         traceback_info = traceback.format_exc()
         exception_class, exception_info = f"{exception.__class__.__name__}", f"{exception}"
-
-        # error_data = {
-        #     'request_id': request_id,  # Request ID.
-        #     'ip_address': ip_address,  # Client IP address.
-        #     'method': request.method,  # HTTP method.
-        #     'path': request.path,  # Request path.
-        #     'exception_class': exception_class,  # Exception class.
-        #     'exception_info': exception_info,  # Exception info.
-        #     'traceback_info': traceback_info,  # Traceback info.
-        # }
-
-        # print("19 " * 10)
-        # # Log error data to the logger
-        # error_log_data = json.dumps(error_data)
-        # print("20 " * 10)
-        # # logger.error(error_log_data)
-        # print('error_log_data : ', error_log_data)
-
-        # print("21 " * 10)
-        # # Return an error response
-        
-        # error_data_str = f"""
-        #     'request_id': {request_id}  # Request ID.
-        #     'ip_address': {ip_address}  # Client IP address.
-        #     'method': {request.method}  # HTTP method.
-        #     'path': {request.path}  # Request path.
-        #     'exception_class': {exception_class}  # Exception class.
-        #     'exception_info': {exception_info}  # Exception info.
-        #     'traceback_info': {traceback_info}  # Traceback info.
-        # """
-        # # print("22 " * 10)
-        # # _send_failure_email_notification("API failed in User service", error_data_str)
-        # # print("23 " * 10)
-        
-        # return JsonResponse({'error': 'An error occurred'}, status=500)
 
         request_body = self._decode_request_body(request.body, json_format=True)
 
@@ -370,7 +332,6 @@ class LoggingMiddleware:
         #? otherwise, duplicate logging will happen.
 
         return JsonResponse(data={
-                "error": "Something went wrong.",
                 "detail": "Something went wrong! Check the logs & Please try again in sometime.",
                 **log_data
             },
@@ -378,22 +339,22 @@ class LoggingMiddleware:
             status=status.HTTP_500_INTERNAL_SERVER_ERROR
         )
 
-def _send_failure_email_notification(subject, message):
-    """
-    Logs an error message and sends an email notification.
-    """
-    # logger.error(message)
+# def _send_failure_email_notification(subject, message):
+#     """
+#     Logs an error message and sends an email notification.
+#     """
+#     # logger.error(message)
 
-    # subject = f"Astrology API Failure Notification: {response.request.method} {response.url}"
-    message_body = f"""
-    An request has failed on `{settings.STAGE_SERVICE.upper()}` service, `{settings.STAGE_SETUP.upper()}` environment.
+#     # subject = f"Astrology API Failure Notification: {response.request.method} {response.url}"
+#     message_body = f"""
+#     An request has failed on `{settings.STAGE_SERVICE.upper()}` service, `{settings.STAGE_SETUP.upper()}` environment.
 
-    Message: {message}
-    """
+#     Message: {message}
+#     """
     
-    recipient_list = settings.ADMIN_EMAIL  # Add the email addresses of the recipients here
-    email_service_manager_object = EmailServiceManager()
-    email_service_manager_object.dispatch_email(subject, recipient_list, message=message_body)
+#     recipient_list = settings.ADMIN_EMAIL  # Add the email addresses of the recipients here
+#     email_service_manager_object = EmailServiceManager()
+#     email_service_manager_object.dispatch_email(subject, recipient_list, message=message_body)
 
 
 # class LoggingMiddleware:

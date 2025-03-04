@@ -4,11 +4,9 @@ import json
 class CustomJsonFormatterFluentdLogging(json_log_formatter.JSONFormatter):
     def determine_logging_type(self, record, extra):
         extra["@target_index"] = "astrokure_backend_server"
-        print('record.name: ', record.name)
         if record.name == "frontend_logging_middleware":
             extra["@target_index"] = "astrokure_frontend_server"
 
-        print('extra: ', extra)
         return extra
 
     def json_record(self, message, extra, record):
@@ -16,12 +14,12 @@ class CustomJsonFormatterFluentdLogging(json_log_formatter.JSONFormatter):
         extra['level'] = record.levelname
         extra['traceback_info'] = ""
         extra['exception_class'] = ""
-        extra['exception_info'] = ""
+        extra['execption_info'] = ""
         
         if xdata.get("status_code") in [500, "500"]:
             extra['traceback_info'] = xdata["response_body"]["traceback_info"]
             extra['exception_class'] = xdata["response_body"]["exception_class"]
-            extra['exception_info'] = xdata["response_body"]["exception_info"]
+            extra['execption_info'] = xdata["response_body"]["execption_info"]
             extra['level'] = "ERROR"
             xdata["response_body"] = "---- {} ----"
             xdata['start_time'] = ""
@@ -36,7 +34,6 @@ class CustomJsonFormatterFluentdLogging(json_log_formatter.JSONFormatter):
         extra['message'] = xdata
 
         extra = self.determine_logging_type(record, extra)
-        print('extra: ', extra)
         
         return extra
     
@@ -72,12 +69,12 @@ class CustomJsonFormatterFileLogging(json_log_formatter.JSONFormatter):
         extra['level'] = record.levelname
         extra['traceback_info'] = ""
         extra['exception_class'] = ""
-        extra['exception_info'] = ""
+        extra['execption_info'] = ""
 
         if xdata.get("status_code") in [500, "500"]:
             extra['traceback_info'] = xdata["response_body"]["traceback_info"]
             extra['exception_class'] = xdata["response_body"]["exception_class"]
-            extra['exception_info'] = xdata["response_body"]["exception_info"]
+            extra['execption_info'] = xdata["response_body"]["execption_info"]
             extra['level'] = "ERROR"
             xdata["response_body"] = {}
             xdata['start_time'] = ""
