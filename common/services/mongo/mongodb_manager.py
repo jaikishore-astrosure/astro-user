@@ -7,8 +7,8 @@ import motor.motor_asyncio
 
 class MongoDBServiceManager:
     def __init__(self, connection_string=settings.MONGODB, db_name=settings.MONGODB_PRIMARY_DB_NAME):
-        self.client = MongoClient(connection_string)
-        self.async_client = motor.motor_asyncio.AsyncIOMotorClient(connection_string)  # Asynchronous client
+        self.client = MongoClient(connection_string, **settings.MONGODB_OPTIONS)  # Synchronous client
+        self.async_client = motor.motor_asyncio.AsyncIOMotorClient(connection_string, **settings.MONGODB_OPTIONS)  # Asynchronous client
         self.db = self.client[db_name]
         self.async_db = self.async_client[db_name]
     

@@ -67,7 +67,7 @@ from rest_framework import status
 from bson import ObjectId
 from icecream import ic as pretty_print
 
-from .models import WorldCitiesModel
+from .models import WorldCitiesModel, GlobalBannersModel
 
 import logging
 logger = logging.getLogger(__name__)
@@ -350,6 +350,9 @@ class UserLoginView(APIView):
                 }
                 user_profile = fetch_user_profile(query=query, projection=projection)
                 
+                if not user_profile:
+                    return ApiResponse.not_found(response=response, data={"error": f"User profile not found"}, message="User profile not found")
+            
                 default_language = user_profile.get("default_language")
                 is_previous_login = user_profile.get('is_previous_login', False)
                 # execution_timer(start_time=start_time_fetch_user_profile, message="MongoDB call fetch_user_profile")
@@ -1470,7 +1473,30 @@ class UserProfileCreateRetrieveUpdateDeleteView(APIView):
                 zodiac_sign = get_zodiac_sign(dob=date_of_birth)
                 payload['birth_zodiac_sign'] = zodiac_sign
         
-        payload['current_location'] = payload['current_location'] if 'current_location' in payload and payload.get('current_location', {}) else payload.get('place_of_birth', {})
+        root_query = {
+            'user_id': ObjectId(user_id),
+            'is_primary_profile': True,
+            'is_active': True
+        }
+        root_projection = {
+            "_id": 0,
+            "place_of_birth": 1,
+            "current_location": 1,
+            "first_name": 1
+        }
+        
+        root_profile = await fetch_user_profile_async(query=root_query, projection=root_projection)
+        
+        if 'current_location' not in payload \
+            or not payload.get('current_location', {}) \
+            or 'latitude' not in payload.get('current_location', {}) \
+            or 'longitude' not in payload.get('current_location', {}) \
+            or 'utc_offset' not in payload.get('current_location', {}) \
+            or 'offset' not in payload.get('current_location', {}):
+            payload['current_location'] = root_profile.get('current_location', {}) or payload.get('place_of_birth', {})
+            
+        # payload['current_location'] = payload['current_location'] if 'current_location' in payload and payload.get('current_location', {}) else payload.get('place_of_birth', {})
+        
         user_profile_result = await mongodb_service_manager_object.update_document_async(
             collection_name=user_profiles_collection, 
             query=query, 
@@ -1612,21 +1638,32 @@ class UserProfileCreateRetrieveUpdateDeleteView(APIView):
         
         query = {
             'user_id': ObjectId(user_id),
-            'is_primary_profile': False,
+            # 'is_primary_profile': False,
             'is_active': True
         }
         
-        user_profiles_count = await mongodb_service_manager_object.get_document_count_async(collection_name=user_profiles_collection, filters=query)
+        projection = {
+            '_id': 0,
+            'current_location': 1,
+            'place_of_birth': 1,
+            'is_primary_profile': 1
+        }
         
-        if user_profiles_count >= Constants.USER_SUB_PROFILES_MAX_LIMIT:
-            return ApiResponse.error(
-                response=response,
-                data={
-                    "error_code": "MAX_USER_SUB_PROFILES_REACHED",
-                    "error": "You have reached the maximum number of user profiles allowed. Please delete or deactivate some profiles to create a new one."
-                },
-                message="Maximum number of user profiles reached. Please delete or deactivate some profiles to create a new one."
-            )
+        user_profiles = await mongodb_service_manager_object.list_documents_async(collection_name=user_profiles_collection, filters=query, projection=projection)
+        
+        if len(user_profiles) > 1:
+            if len(user_profiles) - 1 >= Constants.USER_SUB_PROFILES_MAX_LIMIT:
+                return ApiResponse.error(
+                    response=response,
+                    data={
+                        "error_code": "MAX_USER_SUB_PROFILES_REACHED",
+                        "error": "You have reached the maximum number of user profiles allowed. Please delete or deactivate some profiles to create a new one."
+                    },
+                    message="Maximum number of user profiles reached. Please delete or deactivate some profiles to create a new one."
+                )
+        
+        root_profile_list = [prof for prof in user_profiles if prof.get('is_primary_profile', True)]
+        root_profile = root_profile_list[0] if len(root_profile_list) > 0 else {}
         
         # Validate and sanitize date of birth
         parsed_date = datetime.fromisoformat(str(timezone.now()))
@@ -1648,16 +1685,16 @@ class UserProfileCreateRetrieveUpdateDeleteView(APIView):
         if 'date_of_birth' in payload and 'birth_time' in payload and 'place_of_birth' in payload:
         
             date_of_birth = payload.get('date_of_birth')
-            pretty_print(date_of_birth)
+            # pretty_print(date_of_birth)
             
             birth_time = payload.get('birth_time')
-            pretty_print(birth_time)
+            # pretty_print(birth_time)
             
             day, month, year = extract_date_components(date_string=date_of_birth)
-            pretty_print(day, month, year)
+            # pretty_print(day, month, year)
             
             hours, minutes = extract_hours_minutes_24_hour(time_string=birth_time)
-            pretty_print(hours, minutes)
+            # pretty_print(hours, minutes)
             
             place_of_birth = payload.get('place_of_birth')
             
@@ -1742,7 +1779,14 @@ class UserProfileCreateRetrieveUpdateDeleteView(APIView):
             
         # payload['ip_address'] = ip_address
         
-        # payload['current_location'] = payload['current_location'] if 'current_location' in payload and payload.get('current_location', {}) else payload.get('place_of_birth', {})
+        if 'current_location' not in payload \
+            or not payload.get('current_location', {}) \
+            or 'latitude' not in payload.get('current_location', {}) \
+            or 'longitude' not in payload.get('current_location', {}) \
+            or 'utc_offset' not in payload.get('current_location', {}) \
+            or 'offset' not in payload.get('current_location', {}):
+            payload['current_location'] = root_profile.get('current_location', {}) or payload.get('place_of_birth', {})
+        
         updated_document.update({
             **payload,
             'date_of_join': date_of_join,
@@ -3535,3 +3579,44 @@ class UpdateUserLocationAPIView(APIView):
             print('exception_class, exception_info: ', exception_class, exception_info)
             raise exception
         
+
+class GlobalBannerConfigAPIView(APIView):
+    authentication_classes = []
+    permission_classes = []
+    serializer_class = None
+
+    @extend_schema(
+        tags=["Banners APIs"],
+        description="Returns the chart list ",
+        summary="Returns the chart list"
+    )
+    # @log_execution_time
+    def get(self, request, *args, **kwargs):
+        try:
+            response = Response()
+
+            request_data = request.query_params.dict()
+            default_language = request_data.get('language', 'en')
+            
+
+            banners_list = GlobalBannersModel.get_banners_list(default_language=default_language)
+            
+            if banners_list:
+                
+                # charts = f"charts_{default_language}"
+                
+                return ApiResponse.success(
+                    response=response,
+                    data=banners_list #.get(charts, [])
+                )
+                
+            else:
+                return ApiResponse.error(
+                    response=response, data={'error': 'Something went wrong. Please try again.',}, message="Failed to fetch banners."
+                )
+        except Exception as e:
+            print('Something went wrong. Please try again.')
+            get_traceback_str(e)
+            return ApiResponse.internal_server_error(
+                response=response, data={'error': 'Something went wrong. Please try again.', 'exception': str(e)}, message="Failed to fetch banners."
+            )

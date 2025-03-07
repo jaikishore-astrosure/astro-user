@@ -4,6 +4,8 @@ from common.services import (
 )
 
 from config import MongoDBCollections
+from common.utils import (
+    get_traceback_str)
 
 # Create your models here.
 
@@ -55,6 +57,42 @@ class WorldCitiesModel:
             print('Error:', e)
             print('Something went wrong')
             # get_traceback_str(e)
+            return None
+        finally:
+            print('The try-except block is finished')
+            mongo_db_client.disconnect()
+
+
+class GlobalBannersModel:
+    collection_name = MongoDBCollections.CONFIGURATIONS_COLLECTION
+
+    @classmethod
+    def get_banners_list(cls, projection={}, default_language=None):
+        
+        try:
+            banners_config_id = MongoDBCollections.BANNERS_CONFIG
+            
+            query = {
+                '_id': banners_config_id,
+            }
+                        
+            if not projection:
+                projection = {
+                    '_id': 0
+                }
+            
+            mongo_db_client = MongoDBServiceManager(db_name=settings.MONGODB_PRIMARY_DB_NAME)
+            result = mongo_db_client.read_document(
+                collection_name=cls.collection_name,
+                query=query,
+                projection=projection
+            )
+            
+            return result
+        except Exception as e:
+            print('Error:', e)
+            print('Something went wrong')
+            get_traceback_str(e)
             return None
         finally:
             print('The try-except block is finished')

@@ -10,7 +10,12 @@ def trigger_logging(request):
     body_data = json.loads(body) if body else {}
 
     # Extract payload and error level
-    payload = body_data.pop('data', {}) if 'data' in body_data else {}
+    payload = body_data.pop('data', {})
+
+    if not isinstance(payload, dict):
+        raise ValueError("Payload `data` will be a dictionary")
+    
+    payload.update({ "success": True })
     error_level = request.GET.get('error_level', 'INFO').upper()
 
     log_data = {
