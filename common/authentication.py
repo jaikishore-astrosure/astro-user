@@ -38,6 +38,7 @@ class CustomTokenAuthentication(TokenAuthentication):
         # self.vault_obj = VaultServiceManager()
         self.invalid_token_str = "Invalid token"
         self.token_expired_str = "Token expired"
+        self.mongodb_connection_error_str = "MongoDB connection error"
 
     # @log_execution_time
     def extract_jwt_payload(self, token, public_key=settings.RSA_PUBLIC_KEY):
@@ -199,7 +200,7 @@ class CustomTokenAuthentication(TokenAuthentication):
             raise exceptions.AuthenticationFailed(self.token_expired_str)
 
         except Exception as e:
-            raise exceptions.AuthenticationFailed(self.token_expired_str)
+            raise exceptions.AuthenticationFailed(self.mongodb_connection_error_str)
     
     # @log_execution_time
     def authenticate_credentials_or_token(self, request, token_key):
