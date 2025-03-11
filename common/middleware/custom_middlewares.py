@@ -275,7 +275,7 @@ class LoggingMiddleware:
             }
             
             log_data = json.dumps(log_data)
-            logger.info(log_data)
+            # logger.info(log_data)
             print('--- Success log_data: ', log_data)
             
             return response
