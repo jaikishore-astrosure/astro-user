@@ -673,7 +673,7 @@ class ResendOTPView(APIView):
     permission_classes = [UserPermission]
     serializer_class = None
 
-    @log_execution_time
+    # @log_execution_time
     @extend_schema(
         tags=["Authentication APIs"],
         description='Resend OTP API',
@@ -841,7 +841,7 @@ class VerifyOTPView(APIView):
             if payload.get("username"):
                 return payload.get("username")
 
-    @log_execution_time
+    # @log_execution_time
     @extend_schema(
         tags=["Authentication APIs"],
         description='Verify OTP API',
@@ -1069,6 +1069,13 @@ class VerifyOTPView(APIView):
                 whitelisted_tokens_collection = MongoDBCollections.WHITELISTED_TOKENS_COLLECTION
                 mongodb_service_manager_object = MongoDBServiceManager()
                 
+                query = {
+                    "user_id": ObjectId(user_id),
+                    "token": str(final_jwt_token),
+                    "platform_type": extracted_payload.get("platform_type"),
+                    "device_type": extracted_payload.get("device_type"),
+                }
+                
                 document = {
                     "user_id": ObjectId(user_id),
                     "token": str(final_jwt_token),
@@ -1080,10 +1087,17 @@ class VerifyOTPView(APIView):
                 
                 # pretty_print(document)
                 
-                # Create whitelisted tokens
-                mongodb_service_manager_object.create_document(
-                    collection_name=whitelisted_tokens_collection,
-                    document=document
+                # # Create whitelisted tokens
+                # mongodb_service_manager_object.create_document(
+                #     collection_name=whitelisted_tokens_collection,
+                #     document=document
+                # )
+                
+                mongodb_service_manager_object.update_document(
+                    collection_name=whitelisted_tokens_collection, 
+                    query=query, 
+                    update_data=document, 
+                    upsert=True
                 )
                 
                 # execution_timer(start_time=start_time_whitelisted_tokens, message="MongoDB call create whitelisted_tokens")

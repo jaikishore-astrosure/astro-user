@@ -46,10 +46,10 @@ class MongoDBServiceManager:
         document = collection.find_one(query, projection)
         return document
 
-    def update_document(self, collection_name, query, update_data):
+    def update_document(self, collection_name, query, update_data, upsert=False):
         collection = self.db[collection_name]
         update_data['updated_at'] = datetime.now()
-        result = collection.update_one(query, {'$set': update_data})
+        result = collection.update_one(query, {'$set': update_data}, upsert=upsert)
         return result.modified_count
     
     def update_and_return_modified(self, collection_name, query, update_data):
