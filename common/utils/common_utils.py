@@ -363,19 +363,76 @@ def can_update_location(timezone_name, last_update_time):
     return False
 
 
+# def _send_failure_email_notification(subject, message):
+#     """
+#     Logs an error message and sends an email notification.
+#     """
+#     logger.error(message)
+
+#     # subject = f"Astrology API Failure Notification: {response.request.method} {response.url}"
+#     message_body = f"""
+#     An request has failed on `{settings.STAGE_SERVICE.upper()}` service, `{settings.STAGE_SETUP.upper()}` environment.
+
+#     Message: {message}
+#     """
+    
+#     recipient_list = settings.ADMIN_EMAIL  # Add the email addresses of the recipients here
+#     email_service_manager_object = EmailServiceManager()
+#     email_service_manager_object.dispatch_email(subject, recipient_list, message=message_body)
+
+
 def _send_failure_email_notification(subject, message):
     """
-    Logs an error message and sends an email notification.
+    Logs an error message and sends an HTML-formatted email notification.
     """
-    logger.error(message)
+    try:
+        # Log the error
+        logger.error(message)
 
-    # subject = f"Astrology API Failure Notification: {response.request.method} {response.url}"
-    message_body = f"""
-    An request has failed on `{settings.STAGE_SERVICE.upper()}` service, `{settings.STAGE_SETUP.upper()}` environment.
+        subject = f"{settings.STAGE_SETUP.upper()}; {subject}"
 
-    Message: {message}
-    """
-    
-    recipient_list = settings.ADMIN_EMAIL  # Add the email addresses of the recipients here
-    email_service_manager_object = EmailServiceManager()
-    email_service_manager_object.dispatch_email(subject, recipient_list, message=message_body)
+        heading = "API Failure Notification"
+        if 'language' in subject.lower():
+            heading = "Language API Failure Notification"
+        elif 'configurations' in subject.lower():
+            heading = "Configurations API Failure Notification"
+
+        # Construct the HTML email body with inline CSS
+        message_body = f"""
+        <html>
+        <body style="font-family: Arial, sans-serif; background-color: #f9fafb; margin: 0; padding: 5px;">
+            <div style="max-width: 600px; margin: 20px auto; background-color: #ffffff; border: 1px solid #ddd; border-radius: 8px; overflow: hidden;">
+                <div style="background-color: #d9534f; color: #ffffff; padding: 20px; text-align: center;">
+                    <h1 style="margin: 0; font-size: 24px;">{heading}</h1>
+                </div>
+                <div style="padding: 20px;">
+                    <p style="font-size: 16px; color: #333333; line-height: 1.6;">
+                        A request has failed on the 
+                        <span style="font-weight: bold; color: #d9534f;">{settings.STAGE_SERVICE.upper()}</span> 
+                        service in the 
+                        <span style="font-weight: bold; color: #d9534f;">{settings.STAGE_SETUP.upper()}</span> 
+                        environment.
+                    </p>
+                    <p style="font-size: 16px; color: #333333; line-height: 1.6;">
+                        <strong>Error Message:</strong><br>
+                        {message}
+                    </p>
+                </div>
+                <div style="background-color: #f9f9f9; padding: 10px 20px; text-align: center; font-size: 12px; color: #888888;">
+                    <p style="margin: 0;">
+                        Please review the issue and take necessary actions.
+                    </p>
+                </div>
+            </div>
+        </body>
+        </html>
+        """
+
+        # Send the email
+        recipient_list = settings.ADMIN_EMAIL  # Define recipient emails in your settings
+        email_service_manager_object = EmailServiceManager()
+        email_service_manager_object.dispatch_email(subject, recipient_list, html_message=message_body)
+
+        logger.info("Failure email notification sent successfully.")
+    except Exception as e:
+        logger.error(f"Error in sending failure email notification: {str(e)}")
