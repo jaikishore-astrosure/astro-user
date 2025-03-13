@@ -197,9 +197,11 @@ class CustomTokenAuthentication(TokenAuthentication):
             if whitelisted_token:
                 return str(whitelisted_token.get('user_id'))
             
-            raise exceptions.AuthenticationFailed(self.token_expired_str)
+            # raise exceptions.AuthenticationFailed(self.token_expired_str)
+            return None
 
         except Exception as e:
+            print(f"==>> e: {e}")
             raise exceptions.AuthenticationFailed(self.mongodb_connection_error_str)
     
     # @log_execution_time
