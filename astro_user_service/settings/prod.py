@@ -88,11 +88,11 @@ MONGODB_OPTIONS = {
     "w": env.str("MONGO_WRITE_CONCERN"),  # Write concern level ("majority" ensures replication across nodes)
     "journal": env.bool("MONGO_JOURNAL"),  # Ensures write operations are durable by using MongoDB journaling
     "connectTimeoutMS": env.int("MONGO_CONNECT_TIMEOUT_MS"),  # Connection timeout in milliseconds
-    "serverSelectionTimeoutMS": env.int("MONGO_SERVER_SELECTION_TIMEOUT_MS"),  # Time to wait for a server selection
-    "socketTimeoutMS": env.int("MONGO_SOCKET_TIMEOUT_MS"),  # Maximum time MongoDB waits for a server response
-    "wtimeoutMS": env.int("MONGO_WRITE_TIMEOUT_MS"),  # Maximum time a write operation will wait before timing out
-    "maxIdleTimeMS": env.int("MONGO_MAX_IDLE_TIME_MS"),  # Maximum idle time before a connection is closed
-    "waitQueueTimeoutMS": env.int("MONGO_WAIT_QUEUE_TIMEOUT_MS")  # Maximum wait time in queue if connections are full
+    "serverSelectionTimeoutMS": env.int("MONGO_SERVER_SELECTION_TIMEOUT_MS")  # Time to wait for a server selection
+    # "socketTimeoutMS": env.int("MONGO_SOCKET_TIMEOUT_MS"),  # Maximum time MongoDB waits for a server response
+    # "wtimeoutMS": env.int("MONGO_WRITE_TIMEOUT_MS"),  # Maximum time a write operation will wait before timing out
+    # "maxIdleTimeMS": env.int("MONGO_MAX_IDLE_TIME_MS"),  # Maximum idle time before a connection is closed
+    # "waitQueueTimeoutMS": env.int("MONGO_WAIT_QUEUE_TIMEOUT_MS")  # Maximum wait time in queue if connections are full
 }
 
 BY_PASS_EMAIL_OTP = env.get_value('BY_PASS_EMAIL_OTP', default=False)
