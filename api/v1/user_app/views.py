@@ -224,7 +224,7 @@ class UserLoginView(APIView):
         else:    
             payload['default_astrology'] = vedic_north
 
-    @log_execution_time
+    # @log_execution_time
     @extend_schema(
         tags=["Authentication APIs"],
         description='User Login API',
@@ -351,7 +351,7 @@ class UserLoginView(APIView):
                 user_profile = fetch_user_profile(query=query, projection=projection)
                 
                 if not user_profile:
-                    return ApiResponse.not_found(response=response, data={"error": f"User profile not found"}, message="User profile not found")
+                    return ApiResponse.error(response=response, data={"error": "User profile not found"}, message="User profile not found")
             
                 default_language = user_profile.get("default_language")
                 is_previous_login = user_profile.get('is_previous_login', False)
@@ -654,8 +654,12 @@ class UserLoginView(APIView):
             # Get the full error string, including the traceback
             traceback_info = traceback.format_exc()
             exception_class, exception_info = f"{exception.__class__.__name__}", f"{exception}"
+            print(f"==>> traceback_info: {traceback_info}")
+            print(f"==>> exception_class: {exception_class}")
+            print(f"==>> exception_info: {exception_info}")
             
-            return ApiResponse.internal_server_error(response=response, data={'error': 'Something went wrong.', 'exception': str(exception)}, traceback_info=traceback_info, exception_class=exception_class, exception_info=exception_info)
+            # return ApiResponse.internal_server_error(response=response, data={'error': 'Something went wrong.', 'exception': str(exception)}, traceback_info=traceback_info, exception_class=exception_class, exception_info=exception_info)
+            raise exception
         
         finally:
             try:
@@ -669,7 +673,7 @@ class ResendOTPView(APIView):
     permission_classes = [UserPermission]
     serializer_class = None
 
-    @log_execution_time
+    # @log_execution_time
     @extend_schema(
         tags=["Authentication APIs"],
         description='Resend OTP API',
@@ -705,7 +709,10 @@ class ResendOTPView(APIView):
                 }
                 user_profile = fetch_user_profile(query=query, projection=projection)
                 # print('user_profile: ', user_profile)
-                
+                                
+                if not user_profile:
+                    return ApiResponse.error(response=response, data={"error": "User profile not found"}, message="User profile not found")
+            
                 default_language = user_profile.get("default_language")
                 
                 is_previous_login = record.get('is_previous_login', False)
@@ -774,8 +781,12 @@ class ResendOTPView(APIView):
             # Get the full error string, including the traceback
             traceback_info = traceback.format_exc()
             exception_class, exception_info = f"{exception.__class__.__name__}", f"{exception}"
+            print(f"==>> traceback_info: {traceback_info}")
+            print(f"==>> exception_class: {exception_class}")
+            print(f"==>> exception_info: {exception_info}")
             
-            return ApiResponse.internal_server_error(response=response, data={'error': 'Something went wrong.', 'exception': str(exception)}, traceback_info=traceback_info, exception_class=exception_class, exception_info=exception_info)
+            # return ApiResponse.internal_server_error(response=response, data={'error': 'Something went wrong.', 'exception': str(exception)}, traceback_info=traceback_info, exception_class=exception_class, exception_info=exception_info)
+            raise exception
 
     
 class VerifyOTPView(APIView):
@@ -830,7 +841,7 @@ class VerifyOTPView(APIView):
             if payload.get("username"):
                 return payload.get("username")
 
-    @log_execution_time
+    # @log_execution_time
     @extend_schema(
         tags=["Authentication APIs"],
         description='Verify OTP API',
@@ -882,6 +893,9 @@ class VerifyOTPView(APIView):
                 # start_time_fetch_user_profile = time.time()
                 user_profile = fetch_user_profile(query=query, projection=projection)
                 # execution_timer(start_time=start_time_fetch_user_profile, message="MongoDB call start_time_fetch_user_profile")
+                
+                if not user_profile:
+                    return ApiResponse.error(response=response, data={"error": "User profile not found"}, message="User profile not found")
                 
                 default_language = user_profile.get("default_language")
                 is_previous_login = user_profile.get('is_previous_login', False)
@@ -1055,6 +1069,13 @@ class VerifyOTPView(APIView):
                 whitelisted_tokens_collection = MongoDBCollections.WHITELISTED_TOKENS_COLLECTION
                 mongodb_service_manager_object = MongoDBServiceManager()
                 
+                query = {
+                    "user_id": ObjectId(user_id),
+                    "token": str(final_jwt_token),
+                    "platform_type": extracted_payload.get("platform_type"),
+                    "device_type": extracted_payload.get("device_type"),
+                }
+                
                 document = {
                     "user_id": ObjectId(user_id),
                     "token": str(final_jwt_token),
@@ -1066,10 +1087,17 @@ class VerifyOTPView(APIView):
                 
                 # pretty_print(document)
                 
-                # Create whitelisted tokens
-                mongodb_service_manager_object.create_document(
-                    collection_name=whitelisted_tokens_collection,
-                    document=document
+                # # Create whitelisted tokens
+                # mongodb_service_manager_object.create_document(
+                #     collection_name=whitelisted_tokens_collection,
+                #     document=document
+                # )
+                
+                mongodb_service_manager_object.update_document(
+                    collection_name=whitelisted_tokens_collection, 
+                    query=query, 
+                    update_data=document, 
+                    upsert=True
                 )
                 
                 # execution_timer(start_time=start_time_whitelisted_tokens, message="MongoDB call create whitelisted_tokens")
@@ -1087,8 +1115,12 @@ class VerifyOTPView(APIView):
             # Get the full error string, including the traceback
             traceback_info = traceback.format_exc()
             exception_class, exception_info = f"{exception.__class__.__name__}", f"{exception}"
+            print(f"==>> traceback_info: {traceback_info}")
+            print(f"==>> exception_class: {exception_class}")
+            print(f"==>> exception_info: {exception_info}")
             
-            return ApiResponse.internal_server_error(response=response, data={'error': 'Something went wrong.', 'exception': str(exception)}, traceback_info=traceback_info, exception_class=exception_class, exception_info=exception_info)
+            # return ApiResponse.internal_server_error(response=response, data={'error': 'Something went wrong.', 'exception': str(exception)}, traceback_info=traceback_info, exception_class=exception_class, exception_info=exception_info)
+            raise exception
         
         finally:
             try:
@@ -1165,8 +1197,12 @@ class LogoutView(APIView):
             # Get the full error string, including the traceback
             traceback_info = traceback.format_exc()
             exception_class, exception_info = f"{exception.__class__.__name__}", f"{exception}"
+            print(f"==>> traceback_info: {traceback_info}")
+            print(f"==>> exception_class: {exception_class}")
+            print(f"==>> exception_info: {exception_info}")
             
-            return ApiResponse.internal_server_error(response=response, data={'error': 'Something went wrong.', 'exception': str(exception)}, traceback_info=traceback_info, exception_class=exception_class, exception_info=exception_info)
+            # return ApiResponse.internal_server_error(response=response, data={'error': 'Something went wrong.', 'exception': str(exception)}, traceback_info=traceback_info, exception_class=exception_class, exception_info=exception_info)
+            raise exception
         
         finally:
             try:
@@ -2956,7 +2992,7 @@ class SearchAPI(APIView):
     permission_classes = [UserPermission]
     serializer_class = serializers.ResponseCitySearchSerializer
     
-    @log_execution_time
+    # @log_execution_time
     @extend_schema(
         tags=["Search API"],
         description="Search city name and information",
@@ -3081,9 +3117,9 @@ class GeoLocationSearchAPI(APIView):
     permission_classes = [UserPermission]
     serializer_class = serializers.ResponseCitySearchSerializer
     
-    timeout = 300
+    # timeout = 300
     
-    @log_execution_time
+    # @log_execution_time
     @extend_schema(
         tags=["Search API"],
         description="Search city name and information",
@@ -3104,7 +3140,7 @@ class GeoLocationSearchAPI(APIView):
 
             query = request.query_params.get('q', '')
             language = request.query_params.get('language', '')
-            page_number = int(request.query_params.get('page', 1))
+            # page_number = int(request.query_params.get('page', 1))
             
             geo_location_service_manager_object = GeolocationServiceManager()
             success, result = geo_location_service_manager_object.get_autocomplete_location(query=query, language=language)  
@@ -3122,8 +3158,12 @@ class GeoLocationSearchAPI(APIView):
             # Get the full error string, including the traceback
             traceback_info = traceback.format_exc()
             exception_class, exception_info = f"{exception.__class__.__name__}", f"{exception}"
+            print(f"==>> traceback_info: {traceback_info}")
+            print(f"==>> exception_class: {exception_class}")
+            print(f"==>> exception_info: {exception_info}")
             
-            return ApiResponse.internal_server_error(response=response, data={'error': 'Something went wrong.', 'exception': str(exception)}, traceback_info=traceback_info, exception_class=exception_class, exception_info=exception_info)
+            # return ApiResponse.internal_server_error(response=response, data={'error': 'Something went wrong.', 'exception': str(exception)}, traceback_info=traceback_info, exception_class=exception_class, exception_info=exception_info)
+            raise exception
 
 
 class SearchPlaceDetailsAPI(APIView):
@@ -3132,9 +3172,9 @@ class SearchPlaceDetailsAPI(APIView):
     permission_classes = [UserPermission]
     serializer_class = serializers.ResponseCitySearchSerializer
     
-    timeout = 300
+    # timeout = 300
     
-    @log_execution_time
+    # @log_execution_time
     @extend_schema(
         tags=["Search API"],
         description="Search city name and information",
@@ -3169,8 +3209,12 @@ class SearchPlaceDetailsAPI(APIView):
             # Get the full error string, including the traceback
             traceback_info = traceback.format_exc()
             exception_class, exception_info = f"{exception.__class__.__name__}", f"{exception}"
+            print(f"==>> traceback_info: {traceback_info}")
+            print(f"==>> exception_class: {exception_class}")
+            print(f"==>> exception_info: {exception_info}")
             
-            return ApiResponse.internal_server_error(response=response, data={'error': 'Something went wrong.', 'exception': str(exception)}, traceback_info=traceback_info, exception_class=exception_class, exception_info=exception_info)
+            # return ApiResponse.internal_server_error(response=response, data={'error': 'Something went wrong.', 'exception': str(exception)}, traceback_info=traceback_info, exception_class=exception_class, exception_info=exception_info)
+            raise exception
 
 
     # def prepare_search_pipeline(self, search_string, page_number):
