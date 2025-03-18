@@ -14,8 +14,8 @@ class KeyDBServiceManager:
             self.client = redis.StrictRedis(
                 host=settings.KEYDB_HOST,
                 port=settings.KEYDB_PORT,
-                # username=settings.KEYDB_USERNAME,
-                # password=settings.KEYDB_PASSWORD,
+                username=settings.KEYDB_USERNAME,
+                password=settings.KEYDB_PASSWORD,
                 decode_responses=True,  # Decode responses into Python strings
                 socket_timeout=settings.SOCKET_TIMEOUT,      # Timeout for socket operations
                 retry_on_timeout=True   # Retry if the connection times out
