@@ -1097,7 +1097,9 @@ class VerifyOTPView(APIView):
                 response_data["auth_token"] = final_jwt_token
                 response_data['expiry'] = token_expiry
                 response_data["registration_required"] = False
-                response_data["user_profile"] = clone_user_profile
+                response_data.update(
+                    **clone_user_profile
+                )
                 
                 if not message:
                     message = language_config.get('login_successful_message')
