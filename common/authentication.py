@@ -1,18 +1,24 @@
+from datetime import datetime
 import time
-from bson import ObjectId
+# from bson import ObjectId
 import jwt
 
 from django.conf import settings
 from rest_framework import exceptions
-from rest_framework.authentication import (TokenAuthentication,
-                                           get_authorization_header)
+from rest_framework.authentication import (
+    TokenAuthentication,
+    get_authorization_header
+)
 
 from jwt.exceptions import DecodeError
-from common.services import VaultServiceManager, MongoDBServiceManager
-from config import MongoDBCollections
+from common.services import VaultServiceManager, KeyDBServiceManager
+# from config import MongoDBCollections
+from api.v1.user_app.utils import generate_short_key
 
-from common.decorators import log_execution_time
-import time
+
+# import hashlib
+
+# from common.decorators import log_execution_time
 
 import logging
 logger = logging.getLogger(__name__)
@@ -35,10 +41,10 @@ class CustomTokenAuthentication(TokenAuthentication):
     "Token 1234567890abcdef".  Token authentication is required to perform API
     """
     def __init__(self):
-        # self.vault_obj = VaultServiceManager()
         self.invalid_token_str = "Invalid token"
         self.token_expired_str = "Token expired"
         self.mongodb_connection_error_str = "MongoDB connection error"
+        self.keydb_connection_error_str = "KeyDB connection error"
 
     # @log_execution_time
     def extract_jwt_payload(self, token, public_key=settings.RSA_PUBLIC_KEY):
@@ -115,9 +121,8 @@ class CustomTokenAuthentication(TokenAuthentication):
 
         return valid
 
-    @log_execution_time
+    # @log_execution_time
     def authenticate(self, request):
-        # start_time = time.time()
         auth = get_authorization_header(request).split()
 
         # Authorization: Token 401f7ac837da42b97f613d789819ff93537bee6a
@@ -145,7 +150,6 @@ class CustomTokenAuthentication(TokenAuthentication):
         
         res_authenticate_credentials = self.authenticate_credentials_or_token(request, token_key)
         
-        # end_time = time.time()
         # logger.info(f"--- Authenticate method took time : {end_time - start_time}")
         return res_authenticate_credentials
 
@@ -177,32 +181,89 @@ class CustomTokenAuthentication(TokenAuthentication):
                 return [user_data, authentication_success]
 
     # @log_execution_time
-    def validate_token(self, token_key, user_id):
+    def validate_token(self, token_key, user_id, payload):
         try:
-            mongodb_service_manager_object = MongoDBServiceManager()
-            whitelisted_tokens_collection = MongoDBCollections.WHITELISTED_TOKENS_COLLECTION
-            query = {
-                'token': token_key,
-                'user_id': ObjectId(user_id)
-            }
-            projection = {
-                'user_id': 1
-            }
-            whitelisted_token = mongodb_service_manager_object.read_document(
-                collection_name=whitelisted_tokens_collection, 
-                query=query,
-                projection=projection
-            )
-        
-            if whitelisted_token:
-                return str(whitelisted_token.get('user_id'))
             
-            # raise exceptions.AuthenticationFailed(self.token_expired_str)
+            is_valid = False
+            message = ''
+            
+            # Generate short key for token lookup
+            # short_key = hashlib.sha256(token_key.encode()).hexdigest()[:32]
+            
+            short_key = generate_short_key(token=token_key)
+            
+            # Initialize KeyDB service manager
+            keydb_service_manager = KeyDBServiceManager(db_index=settings.AUTH_DB_INDEX)
+            
+            # First, get the token data
+            token_data = keydb_service_manager.get_jwt_token_data(user_id, short_key)
+            
+            # If token data exists, check if it's valid
+            if token_data:
+                is_valid, message = keydb_service_manager.is_token_valid(user_id, short_key)
+                
+                if is_valid:
+                    # If token is valid, return the user_id
+                    return user_id
+                
+            # valut lookup
+            if not is_valid and 'expired' not in message:
+                return self.verify_vault_and_store_token_in_keydb(payload, user_id, token_key, short_key)
+                
+            # If token data doesn't exist or is not valid, return None
             return None
 
         except Exception as e:
             print(f"==>> e: {e}")
-            raise exceptions.AuthenticationFailed(self.mongodb_connection_error_str)
+            return self.verify_vault_and_store_token_in_keydb(payload, user_id, token_key, short_key)
+                
+            # raise exceptions.AuthenticationFailed(self.keydb_connection_error_str)
+    
+    
+    def verify_vault_and_store_token_in_keydb(self, payload, user_id, token_key, short_key):
+        try:
+            
+            user_token_expired = False
+            
+            key, path = payload.get("token_key"), payload.get("path")
+            
+            anon_flag, admin_flag = self.determine_key_token_type(key, path)
+            
+            validate = self.lookup_and_verify_vault(key, anon_flag, admin_flag)
+            
+            token_expiry = validate["data"]["expiry"]
+            current_timestamp = round(time.time())
+            
+            # If token has expired, return None                
+            if int(token_expiry) < current_timestamp:
+                user_token_expired = True
+                return None
+            else:
+                
+                # Initialize KeyDB service manager
+                keydb_service_manager = KeyDBServiceManager(db_index=settings.AUTH_DB_INDEX)
+            
+                # If token is valid then store it in KeyDB
+                token_expiry_in_sec = round(token_expiry - current_timestamp)  # Convert to TTL in seconds
+                
+                token_data = {
+                    'id': str(user_id),
+                    'token': str(token_key),
+                    'created_at': datetime.now(),
+                    'expiry': token_expiry_in_sec,
+                    'platform_type': None,
+                    'device_type': None
+                }
+                
+                keydb_service_manager.store_jwt_token(
+                    user_id, short_key, token_data, token_expiry_in_sec
+                )
+                return user_id
+            
+        except Exception as e:
+            print(f"==>> e: {e}")
+            return user_id if not user_token_expired else None
+            # raise exceptions.AuthenticationFailed(self.vault_connection_error_str)
     
     # @log_execution_time
     def authenticate_credentials_or_token(self, request, token_key):
@@ -219,7 +280,7 @@ class CustomTokenAuthentication(TokenAuthentication):
                 
                 user_id = None
                 if token_key is not None:
-                    user_id = self.validate_token(token_key, payload.get('id'))
+                    user_id = self.validate_token(token_key, payload.get('id'), payload)
                     if not user_id:
                         raise exceptions.AuthenticationFailed(self.token_expired_str)
                     
