@@ -866,6 +866,7 @@ class VerifyOTPView(APIView):
             user_block_status = False
             message = None
             final_jwt_token = None
+            clone_user_profile = None
             
             extracted_payload = prepare_jwt_data["payload"]
             
@@ -883,7 +884,31 @@ class VerifyOTPView(APIView):
             is_previous_login = False
             if record:
                 user_id = str(record["_id"])
-                projection = {"default_language": 1, "is_previous_login": 1}
+                # projection = {"default_language": 1, "is_previous_login": 1}
+                
+                projection = {
+                    "username": 1,
+                    "first_name": 1,
+                    "last_name":1,
+                    "full_name": 1,
+                    "gender": 1,
+                    "date_of_birth": 1,
+                    "birth_time": 1,
+                    "place_of_birth": 1,
+                    "current_location": 1,
+                    'country_code': 1,
+                    "mobile_number": 1,
+                    "email": 1,
+                    "default_language": 1,
+                    "is_previous_login": 1,
+                    "default_astrology": 1,
+                    "is_default": 1,
+                    "is_primary_profile": 1,
+                    "profile_image_url": 1,
+                    "panchang_preferred_location": 1,
+                    "planetary_positions_location": 1
+                }
+                    
                 query = {
                     'user_id': ObjectId(user_id),
                     'is_primary_profile': True,
@@ -893,9 +918,10 @@ class VerifyOTPView(APIView):
                 # start_time_fetch_user_profile = time.time()
                 user_profile = fetch_user_profile(query=query, projection=projection)
                 # execution_timer(start_time=start_time_fetch_user_profile, message="MongoDB call start_time_fetch_user_profile")
-                
                 if not user_profile:
                     return ApiResponse.error(response=response, data={"error": "User profile not found"}, message="User profile not found")
+                
+                clone_user_profile = user_profile.copy()
                 
                 default_language = user_profile.get("default_language")
                 is_previous_login = user_profile.get('is_previous_login', False)
@@ -969,12 +995,15 @@ class VerifyOTPView(APIView):
                         'default_astrology': extracted_payload.get("default_astrology", 'Vedic north'),
                         'date_of_join': date_of_join,
                         'is_primary_profile': True,
+                        'is_previous_login': is_previous_login,
                         'is_active': True
                     }
                     
                     # start_time_create_user_profile = time.time()
                     new_user_profile_id = str(create_user_profile(user_profiles_payload))
                     # execution_timer(start_time=start_time_create_user_profile, message="MongoDB call create_user_profile")
+                    
+                    clone_user_profile = user_profiles_payload.copy()
                     
                     # start_time_get_token_and_secret_paths = time.time()
                     token_secret_path, user_cred_secret_path = vault_manager_object.get_token_and_secret_paths(token_hash, user_email, False)
@@ -1057,10 +1086,18 @@ class VerifyOTPView(APIView):
                     response_data['profile_id'] = new_user_profile_id
                 else:
                     response_data['profile_id'] = str(user_profile.get('_id'))
+                
+                if '_id' in clone_user_profile:
+                    clone_user_profile['profile_id'] = str(clone_user_profile['_id'])
+                    del clone_user_profile['_id']
+                    
+                if 'user_id' in clone_user_profile:
+                    clone_user_profile['user_id'] = str(clone_user_profile['user_id'])
                     
                 response_data["auth_token"] = final_jwt_token
                 response_data['expiry'] = token_expiry
                 response_data["registration_required"] = False
+                response_data["user_profile"] = clone_user_profile
                 
                 if not message:
                     message = language_config.get('login_successful_message')
@@ -1102,6 +1139,7 @@ class VerifyOTPView(APIView):
                 
                 # execution_timer(start_time=start_time_whitelisted_tokens, message="MongoDB call create whitelisted_tokens")
                     
+                print(f"\n\n\n ==>> response_data: {response_data}")
                 response = ApiResponse.success(response=response, data=response_data, message=message)
             else:
                 response_data["error"] = message
