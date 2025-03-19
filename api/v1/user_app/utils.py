@@ -1,4 +1,5 @@
 from concurrent.futures import ThreadPoolExecutor, as_completed
+import hashlib
 import threading
 from django.utils import timezone
 from django.conf import settings
@@ -77,6 +78,9 @@ def create_jwt_token(payload, private_key=settings.RSA_PRIVATE_KEY):
     token = jwt.encode(payload, private_key, algorithm='RS512')
     return token
 
+def generate_short_key(token, length=32):
+    """Generate a short hash key for quick lookup"""
+    return hashlib.sha256(token.encode()).hexdigest()[:length]
 
 def extract_token(request):
     auth = get_authorization_header(request).split()

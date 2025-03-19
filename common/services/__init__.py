@@ -10,6 +10,7 @@ from .geoip import GeoIPServiceManager
 from .aws import S3ServiceManager
 from .astrologyapi import AstrologyApiClient
 from .geolocation import GeolocationServiceManager
+from .keydb import KeyDBServiceManager
 
 __all__ = ['MongoDBServiceManager', 
            'GridFSServiceManager',
@@ -21,4 +22,5 @@ __all__ = ['MongoDBServiceManager',
            'GeoIPServiceManager',
            'S3ServiceManager',
            'AstrologyApiClient',
-           'GeolocationServiceManager']
+           'GeolocationServiceManager',
+           'KeyDBServiceManager']
