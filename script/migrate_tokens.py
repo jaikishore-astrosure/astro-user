@@ -220,3 +220,21 @@ if __name__ == "__main__":
         sys.exit(1)
     
     logger.info("Migration script completed successfully")
+
+## Usage example (not to be included in the service file itself):
+
+# chmod +x common/services/keydb/migrate_tokens.py
+
+# # Run in dry-run mode (no actual changes to KeyDB)
+# python common/services/keydb/migrate_tokens.py --dry-run
+
+# # Specify batch size (default is 100)
+# python common/services/keydb/migrate_tokens.py --batch-size 200
+
+# # Set logging level
+# python common/services/keydb/migrate_tokens.py --log-level DEBUG
+
+# # Combine options
+# python common/services/keydb/migrate_tokens.py --dry-run --batch-size 50 --log-level INFO
+
+# cat token_migration.log
