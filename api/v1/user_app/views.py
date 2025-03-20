@@ -2,6 +2,7 @@ import asyncio
 from django.utils.translation import gettext as _
 from datetime import datetime
 from django.utils import timezone
+import jmespath
 import pytz
 from rest_framework.views import APIView
 from drf_spectacular.utils import extend_schema
@@ -19,7 +20,7 @@ from django.conf import settings
 from api.v1.user_app import serializers
 from api.v1.user_app.utils import (prepare_jwt_data_handler, create_jwt_token,
                                extract_token, extract_jwt_payload,
-                               dict_to_base64, base64_to_dict,
+                               dict_to_base64, base64_to_dict, generate_short_key,
                                authenticate, send_otp_over_mail, send_otp_over_sms, 
                                send_welcome_mail, send_verification_otp_mail, send_verification_otp_sms, 
                                update_user_profile_related_information_async,
@@ -39,7 +40,8 @@ from common.services import (
     SocialLoginServiceManager, 
     GeoIPServiceManager, 
     S3ServiceManager,
-    GeolocationServiceManager
+    GeolocationServiceManager,
+    KeyDBServiceManager
 )
 
 from common import (
@@ -67,6 +69,7 @@ from rest_framework import status
 from bson import ObjectId
 from icecream import ic as pretty_print
 
+from astro_user_service.settings.dev import AUTH_DB_INDEX
 from .models import WorldCitiesModel, GlobalBannersModel
 
 import logging
@@ -294,7 +297,7 @@ class UserLoginView(APIView):
             mobile_number = payload.get("mobile_number")
             
             if payload.get("is_social_login"):
-                token_expiry = get_expiry_timestamp(expire_in_days=Constants.AUTH_TOKEN_VALID_FOR_DAYS)
+                token_expiry = get_expiry_timestamp(expire_in_secs=Constants.AUTH_TOKEN_EXPIRY_IN_SECONDS)
                 
                 # start_time_verify_token = time.time()
                 provider = payload.get("login_type")
@@ -474,6 +477,9 @@ class UserLoginView(APIView):
                     user_id = target_cred
                     
                     # start_time_save_token_to_vault = time.time()
+                    print(f"==>> extra_secret_data: {extra_secret_data}")
+                    print(f"==>> user_id: {user_id}")
+                    print(f"==>> admin_flag: {admin_flag}")
                     success, token_hash, token_secret_path, expiry = vault_manager_object.save_token_to_vault(pretoken=None, user_id=user_id, raw_password=None, admin=admin_flag, **extra_secret_data)
                     # execution_timer(start_time=start_time_save_token_to_vault, message="Normal login Save token to vault")
                     
@@ -866,6 +872,7 @@ class VerifyOTPView(APIView):
             user_block_status = False
             message = None
             final_jwt_token = None
+            clone_user_profile = None
             
             extracted_payload = prepare_jwt_data["payload"]
             
@@ -883,7 +890,31 @@ class VerifyOTPView(APIView):
             is_previous_login = False
             if record:
                 user_id = str(record["_id"])
-                projection = {"default_language": 1, "is_previous_login": 1}
+                # projection = {"default_language": 1, "is_previous_login": 1}
+                
+                projection = {
+                    "username": 1,
+                    "first_name": 1,
+                    "last_name":1,
+                    "full_name": 1,
+                    "gender": 1,
+                    "date_of_birth": 1,
+                    "birth_time": 1,
+                    "place_of_birth": 1,
+                    "current_location": 1,
+                    'country_code': 1,
+                    "mobile_number": 1,
+                    "email": 1,
+                    "default_language": 1,
+                    "is_previous_login": 1,
+                    "default_astrology": 1,
+                    "is_default": 1,
+                    "is_primary_profile": 1,
+                    "profile_image_url": 1,
+                    "panchang_preferred_location": 1,
+                    "planetary_positions_location": 1
+                }
+                    
                 query = {
                     'user_id': ObjectId(user_id),
                     'is_primary_profile': True,
@@ -893,9 +924,10 @@ class VerifyOTPView(APIView):
                 # start_time_fetch_user_profile = time.time()
                 user_profile = fetch_user_profile(query=query, projection=projection)
                 # execution_timer(start_time=start_time_fetch_user_profile, message="MongoDB call start_time_fetch_user_profile")
-                
                 if not user_profile:
                     return ApiResponse.error(response=response, data={"error": "User profile not found"}, message="User profile not found")
+                
+                clone_user_profile = user_profile.copy()
                 
                 default_language = user_profile.get("default_language")
                 is_previous_login = user_profile.get('is_previous_login', False)
@@ -969,12 +1001,15 @@ class VerifyOTPView(APIView):
                         'default_astrology': extracted_payload.get("default_astrology", 'Vedic north'),
                         'date_of_join': date_of_join,
                         'is_primary_profile': True,
+                        'is_previous_login': is_previous_login,
                         'is_active': True
                     }
                     
                     # start_time_create_user_profile = time.time()
                     new_user_profile_id = str(create_user_profile(user_profiles_payload))
                     # execution_timer(start_time=start_time_create_user_profile, message="MongoDB call create_user_profile")
+                    
+                    clone_user_profile = user_profiles_payload.copy()
                     
                     # start_time_get_token_and_secret_paths = time.time()
                     token_secret_path, user_cred_secret_path = vault_manager_object.get_token_and_secret_paths(token_hash, user_email, False)
@@ -996,7 +1031,7 @@ class VerifyOTPView(APIView):
                     
                 target_cred = new_user_id
                 jwt_type = "2f"
-                token_expiry = get_expiry_timestamp(expire_in_days=Constants.AUTH_TOKEN_VALID_FOR_DAYS)
+                token_expiry = get_expiry_timestamp(expire_in_secs=Constants.AUTH_TOKEN_EXPIRY_IN_SECONDS)
                 prepare_new_jwt_data = prepare_jwt_data_handler(
                     token_hash=token_hash,
                     token_secret_path=token_secret_path,
@@ -1057,51 +1092,69 @@ class VerifyOTPView(APIView):
                     response_data['profile_id'] = new_user_profile_id
                 else:
                     response_data['profile_id'] = str(user_profile.get('_id'))
+                
+                if '_id' in clone_user_profile:
+                    clone_user_profile['profile_id'] = str(clone_user_profile['_id'])
+                    del clone_user_profile['_id']
+                    
+                if 'user_id' in clone_user_profile:
+                    clone_user_profile['user_id'] = str(clone_user_profile['user_id'])
                     
                 response_data["auth_token"] = final_jwt_token
                 response_data['expiry'] = token_expiry
                 response_data["registration_required"] = False
+                response_data.update(
+                    **clone_user_profile
+                )
                 
                 if not message:
                     message = language_config.get('login_successful_message')
                 
-                # start_time_whitelisted_tokens = time.time()
-                whitelisted_tokens_collection = MongoDBCollections.WHITELISTED_TOKENS_COLLECTION
-                mongodb_service_manager_object = MongoDBServiceManager()
+                # # start_time_whitelisted_tokens = time.time()
+                # whitelisted_tokens_collection = MongoDBCollections.WHITELISTED_TOKENS_COLLECTION
+                # mongodb_service_manager_object = MongoDBServiceManager()
                 
-                query = {
-                    "user_id": ObjectId(user_id),
-                    "token": str(final_jwt_token),
-                    "platform_type": extracted_payload.get("platform_type"),
-                    "device_type": extracted_payload.get("device_type"),
-                }
+                # query = {
+                #     "user_id": ObjectId(user_id),
+                #     "token": str(final_jwt_token),
+                #     "platform_type": extracted_payload.get("platform_type"),
+                #     "device_type": extracted_payload.get("device_type"),
+                # }
                 
-                document = {
-                    "user_id": ObjectId(user_id),
-                    "token": str(final_jwt_token),
-                    "expiry": token_expiry,
-                    "platform_type": extracted_payload.get("platform_type"),
-                    "device_type": extracted_payload.get("device_type"),
-                    "created_at": datetime.now()
-                }
+                # document = {
+                #     "user_id": ObjectId(user_id),
+                #     "token": str(final_jwt_token),
+                #     "expiry": token_expiry,
+                #     "platform_type": extracted_payload.get("platform_type"),
+                #     "device_type": extracted_payload.get("device_type"),
+                #     "created_at": datetime.now()
+                # }
                 
-                # pretty_print(document)
+                # # pretty_print(document)
                 
-                # # Create whitelisted tokens
-                # mongodb_service_manager_object.create_document(
-                #     collection_name=whitelisted_tokens_collection,
-                #     document=document
+                # # # Create whitelisted tokens
+                # # mongodb_service_manager_object.create_document(
+                # #     collection_name=whitelisted_tokens_collection,
+                # #     document=document
+                # # )
+                
+                # mongodb_service_manager_object.update_document(
+                #     collection_name=whitelisted_tokens_collection, 
+                #     query=query, 
+                #     update_data=document, 
+                #     upsert=True
                 # )
                 
-                mongodb_service_manager_object.update_document(
-                    collection_name=whitelisted_tokens_collection, 
-                    query=query, 
-                    update_data=document, 
-                    upsert=True
+                # execution_timer(start_time=start_time_whitelisted_tokens, message="MongoDB call create whitelisted_tokens")
+    
+                self.__cache_auth_token(
+                    user_id=user_id,
+                    final_jwt_token=final_jwt_token,
+                    token_expiry=token_expiry,
+                    platform_type=extracted_payload.get("platform_type"),
+                    device_type=extracted_payload.get("device_type")
                 )
                 
-                # execution_timer(start_time=start_time_whitelisted_tokens, message="MongoDB call create whitelisted_tokens")
-                    
                 response = ApiResponse.success(response=response, data=response_data, message=message)
             else:
                 response_data["error"] = message
@@ -1128,6 +1181,36 @@ class VerifyOTPView(APIView):
                     mongodb_service_manager_object.disconnect()
             except Exception:
                 pass
+        
+    def __cache_auth_token(self, user_id, final_jwt_token, token_expiry, platform_type=None, device_type=None):
+        try:
+            key_db = KeyDBServiceManager(db_index=settings.AUTH_DB_INDEX)
+            print(f"==>> key_db: {key_db}")
+            
+            # Generate a short key for quick token lookup
+            short_key = generate_short_key(token=final_jwt_token)
+            print(f"==>> short_key: {short_key}")
+            
+            current_time = int(time.time())  # Get current epoch time
+
+            token_expiry_in_sec = round(token_expiry - current_time)  # Convert to TTL in seconds
+
+            token_data = {
+                'id': str(user_id),
+                'token': str(final_jwt_token),
+                'created_at': datetime.now(),
+                'expiry': token_expiry_in_sec,
+                'platform_type': platform_type,
+                'device_type': device_type
+            }
+            print(f"==>> token_data: {token_data}")
+            
+            key_db.store_jwt_token(user_id, short_key, token_data, token_expiry_in_sec)
+            
+            return True
+        except Exception as exception:
+            print(f"==>> exception: {exception}")
+            return False
     
 
 class LogoutView(APIView):

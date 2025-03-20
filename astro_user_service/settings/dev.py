@@ -335,5 +335,9 @@ if not DISABLE_ALL_CUSTOM_LOGGING:
     }
     
     
-    
-                                    
+KEYDB_HOST = env.get_value('KEYDB_HOST')
+KEYDB_PORT = env.int('KEYDB_PORT')
+KEYDB_USERNAME = env.get_value('KEYDB_USERNAME')
+KEYDB_PASSWORD = env.get_value('KEYDB_PASSWORD')
+SOCKET_TIMEOUT = env.int('SOCKET_TIMEOUT', default=30)    
+AUTH_DB_INDEX = env.int('AUTH_DB_INDEX', default=1)    
