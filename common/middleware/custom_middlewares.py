@@ -163,9 +163,9 @@ class LoggingMiddleware:
         Returns:
             bool: Whether to ignore the request.
         """
-        # or request.path == "/api/v1/user/" \
         # or request.path.startswith("/admin") \
         if request.path == "/" \
+                or request.path == "/api/v1/user/" \
                 or "/swagger" in request.path \
                 or "/api/v1/user/system/tools/frontend/logging/middleware/" in request.path:
             return True
