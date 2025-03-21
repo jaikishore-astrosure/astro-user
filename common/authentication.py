@@ -231,6 +231,9 @@ class CustomTokenAuthentication(TokenAuthentication):
             
             validate = self.lookup_and_verify_vault(key, anon_flag, admin_flag)
             
+            if not validate:
+                return None
+            
             token_expiry = validate["data"]["expiry"]
             current_timestamp = round(time.time())
             
