@@ -25,4 +25,6 @@ EXPOSE 8000
 
 #CMD ["python", "manage.py", "runserver", "0.0.0.0:8000"]
 
-CMD ["gunicorn", "--workers=5", "--threads=15", "--bind", "0.0.0.0:8000", "--max-requests", "350", "--max-requests-jitter", "70", "astro_user_service.wsgi:application"]
+# CMD ["gunicorn", "--workers=5", "--threads=15", "--bind", "0.0.0.0:8000", "--max-requests", "350", "--max-requests-jitter", "70", "astro_user_service.wsgi:application"]
+CMD ["gunicorn", "astro_user_service.asgi:application", "--worker-class=uvicorn.workers.UvicornWorker", "--workers=4", "--worker-connections=1000", "--bind=0.0.0.0:8000", "--timeout=360", "--max-requests=350", "--max-requests-jitter=70", "--log-level=info", "--access-logfile=-", "--error-logfile=-"]
+
