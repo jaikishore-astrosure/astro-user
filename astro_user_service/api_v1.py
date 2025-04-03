@@ -30,6 +30,5 @@ api_v1 = [
     path(f"{BASE_PATH}/", include('api.legal_pages_app.urls')),
     path(f"{BASE_PATH}/", include('api.v1.user_app.auth_urls')),
     path(f"{BASE_PATH}/", include('api.v1.user_app.urls')),
-    path(f"{BASE_PATH}/", include('api.v1.user_app.chatbot_urls')),
-    path(f"{BASE_PATH}/", include('api.v1.subscriptions_app.urls')),
+    path(f"{BASE_PATH}/", include('api.v1.user_app.chatbot_urls'))
 ]
