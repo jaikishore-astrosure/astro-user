@@ -63,7 +63,7 @@ class VaultServiceManager:
 
         self.VAULT_APP_CLIENT = self.connect(self.VAULT_APP_ROLE_ID, self.VAULT_APP_SECRET_ID, self.VAULT_APP_CLIENT)
         self.VAULT_APP_CLIENT_TOKEN = self.VAULT_APP_CLIENT.token
-        pretty_print(self.VAULT_APP_CLIENT_TOKEN)
+        print(self.VAULT_APP_CLIENT_TOKEN)
 
     def connect(self, vault_app_role_id, vault_app_secret_id, vault_client_app):
         """

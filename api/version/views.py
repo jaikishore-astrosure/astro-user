@@ -1,15 +1,23 @@
+from django.conf import settings
 from rest_framework.views import APIView
-from django.http import HttpResponse
+# from django.http import HttpResponse
 from drf_spectacular.utils import extend_schema
 
-from common.services import MongoDBServiceManager
+from common.services import (MongoDBServiceManager, KeyDBServiceManager)
 from config import MongoDBCollections
-from common.utils import (ApiResponse)
+from common.utils import ApiResponse
 from common.middleware.frontend_middleware_proxy import trigger_logging
 
 import re
 
-from .serializers import (VersionCheckSerializer, CommonVersionResponseSerializer, FrontendMiddleWareProxySerializer, FrontendMiddleWareProxyQPSerializer)
+from config.constants import Constants
+from .serializers import (
+    VersionCheckSerializer, 
+    CommonVersionResponseSerializer, 
+    FrontendMiddleWareProxySerializer, 
+    FrontendMiddleWareProxyQPSerializer
+)
+
 # Create your views here.
 
 class HeartBeatView(APIView):
@@ -59,19 +67,36 @@ class AppVersionAPIView(APIView):
 
         return True, {'current_version': current_version, 'platform': platform}
 
-    def fetch_version_data(self, platform):
+    def fetch_version_config(self, platform):
+        version_config = self.fetch_version_data_from_keydb()
+        
+        if not version_config:
+            version_config = self.fetch_version_data_from_mongo()
+            
+            self.set_version_data_in_keydb(version_config)
+        
+        return version_config
+    
+    def fetch_version_data_from_mongo(self):
         configurations_collection = MongoDBCollections.CONFIGURATIONS_COLLECTION
         mongodb_service_manager_object = MongoDBServiceManager()
         
         query = {"_id": "app_version_config"}
-        projection = {f"platforms.{platform}": 1}
+        # projection = {f"platforms.{platform}": 1}
         
         result = mongodb_service_manager_object.read_document(
             collection_name=configurations_collection, 
-            query=query,
-            projection=projection
+            query=query
         )
-        return result.get('platforms', {}).get(platform, {})
+        return result #.get('platforms', {}).get(platform, {})
+
+    def fetch_version_data_from_keydb(self):
+        keydb = KeyDBServiceManager(db_index=settings.AUTH_DB_INDEX)
+        return keydb.get("app_version_config")
+    
+    def set_version_data_in_keydb(self, version_data):
+        keydb = KeyDBServiceManager(db_index=settings.AUTH_DB_INDEX)
+        return keydb.set("app_version_config", version_data, expiry=Constants.APP_VERSION_CONFIG_EXPIRY)
 
     def version_string_to_tuple(self, version_str):
         return tuple(map(int, version_str.split('.')))
@@ -91,7 +116,10 @@ class AppVersionAPIView(APIView):
             platform = validation_result['platform']
             current_version = self.version_string_to_tuple(validation_result['current_version'])
 
-            version_data = self.fetch_version_data(platform)
+            version_config = self.fetch_version_config(platform)
+                
+            version_data = version_config.get('platforms', {}).get(platform, {})
+            
             if not version_data:
                 return ApiResponse.not_found(data={'error': f'No version data found for platform: {platform}'})
 
