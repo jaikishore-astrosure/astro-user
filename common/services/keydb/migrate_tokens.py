@@ -47,7 +47,7 @@ logging.basicConfig(
 logger = logging.getLogger('token_migration')
 
 
-def generate_short_key(token, length=16):
+def generate_short_key(token, length=32):
     """Generate a short hash key for quick lookup"""
     return hashlib.sha256(token.encode()).hexdigest()[:length]
 

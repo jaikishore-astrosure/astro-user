@@ -163,10 +163,9 @@ class LoggingMiddleware:
         Returns:
             bool: Whether to ignore the request.
         """
-        print('request.path: ', request.path)
-                # or request.path == "/api/v1/user/" \
-                # or request.path.startswith("/admin") \
+        # or request.path.startswith("/admin") \
         if request.path == "/" \
+                or request.path == "/api/v1/user/" \
                 or "/swagger" in request.path \
                 or "/api/v1/user/system/tools/frontend/logging/middleware/" in request.path:
             return True
@@ -184,7 +183,6 @@ class LoggingMiddleware:
         """
         # Avoid HealthChecker Logging
         ignore = self._ignore_conditions(request)
-        print('ignore: ', ignore)
         if ignore:
             return self.get_response(request)
 
@@ -275,8 +273,7 @@ class LoggingMiddleware:
             }
             
             log_data = json.dumps(log_data)
-            # logger.info(log_data)
-            print('--- Success log_data: ', log_data)
+            logger.info(log_data)
             
             return response
         except Exception as e:
@@ -326,7 +323,6 @@ class LoggingMiddleware:
             "execption_info": exception_info
         }
 
-        print('--- Error log_data: ', log_data)
         #? we dont have to seperately trigger logging.
         #? automatically the error will be logged to the logger, based on the JSONResponse below.
         #? otherwise, duplicate logging will happen.
@@ -338,109 +334,3 @@ class LoggingMiddleware:
             safe=False,
             status=status.HTTP_500_INTERNAL_SERVER_ERROR
         )
-
-# def _send_failure_email_notification(subject, message):
-#     """
-#     Logs an error message and sends an email notification.
-#     """
-#     # logger.error(message)
-
-#     # subject = f"Astrology API Failure Notification: {response.request.method} {response.url}"
-#     message_body = f"""
-#     An request has failed on `{settings.STAGE_SERVICE.upper()}` service, `{settings.STAGE_SETUP.upper()}` environment.
-
-#     Message: {message}
-#     """
-    
-#     recipient_list = settings.ADMIN_EMAIL  # Add the email addresses of the recipients here
-#     email_service_manager_object = EmailServiceManager()
-#     email_service_manager_object.dispatch_email(subject, recipient_list, message=message_body)
-
-
-# class LoggingMiddleware:
-#     def __init__(self, get_response):
-#         self.get_response = get_response
-
-#     def _get_client_ip(self, request):
-#         x_forwarded_for = request.META.get('HTTP_X_FORWARDED_FOR')
-#         if x_forwarded_for:
-#             ip = x_forwarded_for.split(',')[0]
-#         else:
-#             ip = request.META.get('REMOTE_ADDR')
-#         return ip
-
-#     def _get_request_id(self, request):
-#         if 'HTTP_X_REQUEST_ID' not in request.META:
-#             request.META['HTTP_X_REQUEST_ID'] = str(uuid.uuid4())
-#         return request.META['HTTP_X_REQUEST_ID']
-
-#     def _decode_request_body(self, body_bytes):
-#         try:
-#             return body_bytes.decode('utf-8', errors='replace')
-#         except UnicodeDecodeError as e:
-#             return f"Error decoding body: {e}"
-
-#     def __call__(self, request):
-#         # Avoid HealthChecker Logging
-#         if request.path == "/":
-#             return self.get_response(request)
-
-#         # Log incoming request data
-#         request_id = self._get_request_id(request)
-#         request_ip = self._get_client_ip(request)
-#         decoded_body = self._decode_request_body(request.body)
-#         incoming_request_log_data = f" ---> Incoming request : Date & Time {str(datetime.now())} | " \
-#                                     f"IP={request_ip} | " \
-#                                     f"ID={request_id} | " \
-#                                     f"Method={request.method} | " \
-#                                     f"PATH={request.path} | " \
-#                                     f"QPARAMS={request.GET.dict()} | " \
-#                                     f"HEADERS={request.headers} | " \
-#                                     f"BODY={decoded_body}"
-#         pretty_print(incoming_request_log_data)
-#         logger.info(incoming_request_log_data)
-        
-#         # API Timing Loggers
-#         start_time = time.time()
-#         # Get the response
-#         response = self.get_response(request)
-#         end_time = time.time()
-#         duration = end_time - start_time
-#         milliseconds = int(duration * 1000)
-#         microseconds = int(duration * 1000000)
-        
-#         total_execution_time = f" ===> TOTAL EXECUTION TIME :: API: {request.path} | " \
-#                     f"Method: {request.method} | " \
-#                     f"Start Time: {start_time} | " \
-#                     f"End Time: {end_time} | " \
-#                     f"Duration: {duration:4f} seconds, {milliseconds} milliseconds, {microseconds} microseconds"
-        
-#         pretty_print(total_execution_time)
-#         logger.debug(total_execution_time)
-        
-#         # Log outgoing response data
-#         outgoing_request_log_data = f" ---> Outgoing response: ID={request_id} | " \
-#                                     f"STATUS={response.status_code}"
-#         pretty_print(outgoing_request_log_data)
-#         logger.info(outgoing_request_log_data)
-
-#         return response
-
-#     def process_exception(self, request, exception):
-#         """
-#         Processes exceptions during handling of a http request.
-#         """
-#         request_id = self._get_request_id(request)
-#         # Get the full error string, including the traceback
-#         error_str = f"Error Request: ID={request_id} Method={request.method} PATH={request.path} Error={exception.__class__.__name__}: {exception}, TRACEBACK={traceback.format_exc()}"
-#         logger.error(error_str)
-
-#         # print(error_str)
-
-#         return JsonResponse(
-#             data={
-#                 "detail": "Something went wrong! Check the logs & Please try again in sometime.",
-#                 "error_log": error_str if settings.DEBUG else "",
-#             },
-#             safe=False,
-#             status=status.HTTP_500_INTERNAL_SERVER_ERROR)
