@@ -616,6 +616,10 @@ class UserLoginView(APIView):
                     # start_time_whitelisted_tokens = time.time()
                     whitelisted_tokens_collection = MongoDBCollections.WHITELISTED_TOKENS_COLLECTION
                     mongodb_service_manager_object = MongoDBServiceManager()
+                    if record:
+                        user_id = record.get('_id')
+                    else:
+                        user_id = target_cred
                     
                     document = {
                         "user_id": ObjectId(user_id),
