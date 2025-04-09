@@ -1228,7 +1228,6 @@ class LogoutView(APIView):
         summary="Logout the user from the system",
     )
     def post(self, request):
-
         try:
             response = Response()
             
@@ -1239,39 +1238,22 @@ class LogoutView(APIView):
             
             token = extract_token(request)
             
-            mongodb_service_manager_object = None
-            whitelisted_tokens_collection = MongoDBCollections.WHITELISTED_TOKENS_COLLECTION
-            mongodb_service_manager_object = MongoDBServiceManager()
+            # Generate short_key from token
+            short_key = generate_short_key(token)
             
-            # Fetch whitelisted tokens
-            read_whitelisted_tokens = mongodb_service_manager_object.read_document(
-                collection_name=whitelisted_tokens_collection,
-                query={
-                    "user_id": ObjectId(user_id),
-                    "token": str(token)
-                },
-                projection={
-                    "token": 1,
-                }
-            )
-                
-            if read_whitelisted_tokens:
-                # delete whitelisted tokens
-                mongodb_service_manager_object.delete_document(
-                    collection_name=whitelisted_tokens_collection,
-                    query={
-                        "user_id": ObjectId(user_id),
-                        "token": str(token)
-                    }
-                )
+            # Create KeyDB service manager
+            keydb_service_manager = KeyDBServiceManager(db_index=settings.AUTH_DB_INDEX)
             
-            blacklisted_tokens_collection = MongoDBCollections.BLACKLISTED_TOKENS_COLLECTION
-            mongodb_service_manager_object.create_document(
-                collection_name=blacklisted_tokens_collection, 
-                document={
-                    "token": str(token)
-                }
-            )
+            # Construct the key for KeyDB
+            key = f"auth_token_lookup:{short_key}:{user_id}"
+            
+            # Delete the token from KeyDB
+            delete_result = keydb_service_manager.delete(key)
+            
+            if delete_result:
+                logging.info(f"Successfully invalidated token for user: {user_id}")
+            else:
+                logging.warning(f"Token not found in KeyDB for user: {user_id}")
             
             response_data = {
                 "message": "Logged out successfully"
@@ -1280,23 +1262,21 @@ class LogoutView(APIView):
             return ApiResponse.success(response=response, data=response_data)
         
         except Exception as exception:
-            import traceback; 
+            # import traceback
             # Get the full error string, including the traceback
-            traceback_info = traceback.format_exc()
-            exception_class, exception_info = f"{exception.__class__.__name__}", f"{exception}"
-            print(f"==>> traceback_info: {traceback_info}")
-            print(f"==>> exception_class: {exception_class}")
-            print(f"==>> exception_info: {exception_info}")
+            # traceback_info = traceback.format_exc()
+            # exception_class, exception_info = f"{exception.__class__.__name__}", f"{exception}"
             
-            # return ApiResponse.internal_server_error(response=response, data={'error': 'Something went wrong.', 'exception': str(exception)}, traceback_info=traceback_info, exception_class=exception_class, exception_info=exception_info)
+            get_traceback_str(exception)
+            
+            # return ApiResponse.internal_server_error(
+            #     response=response,
+            #     data={'error': 'Something went wrong.', 'exception': str(exception)},
+            #     traceback_info=traceback_info,
+            #     exception_class=exception_class,
+            #     exception_info=exception_info
+            # )
             raise exception
-        
-        finally:
-            try:
-                if mongodb_service_manager_object:
-                    mongodb_service_manager_object.disconnect()
-            except Exception:
-                pass
 
 
 class UserProfileCreateRetrieveUpdateDeleteView(APIView):
