@@ -2718,16 +2718,16 @@ class MobileUpdateView(APIView):
                 message="Profile not found."
             )
 
-        # if "mobile_number" in user_profile and user_mobile_number == user_profile.get("mobile_number"):
-        #     return ApiResponse.error(
-        #         response=response,
-        #         data={
-        #             "error_code": "MOBILE_NUMBER_ALREADY_EXISTS",
-        #             "error": "The mobile number you provided is already associated with this user profile.",
-        #             "existing_mobile_number": user_profile.get("mobile_number")
-        #         },
-        #         message="The mobile number you provided already exists in the system. Please provide a different number."
-        #     )
+        if "mobile_number" in user_profile and user_mobile_number == user_profile.get("mobile_number"):
+            return ApiResponse.error(
+                response=response,
+                data={
+                    "error_code": "MOBILE_NUMBER_ALREADY_EXISTS",
+                    "error": "The mobile number you provided is already associated with this user profile.",
+                    "existing_mobile_number": user_profile.get("mobile_number")
+                },
+                message="The mobile number you provided already exists in the system. Please provide a different number."
+            )
 
         default_language = user_profile.get("default_language")
         language_config = get_language_config(language=default_language)
@@ -2911,20 +2911,20 @@ class VerifyMobileOTPView(APIView):
                 message="Profile not found."
             )
 
-        # if "mobile_number" in user_profile and mobile_number == user_profile.get("mobile_number"):
-        #     return ApiResponse.error(
-        #         response=response,
-        #         data={
-        #             "error_code": "MOBILE_NUMBER_ALREADY_EXISTS",
-        #             "error": "The provided mobile number is already associated with this user profile.",
-        #             "mobile_number": mobile_number
-        #         },
-        #         debug_info={
-        #             "exception": "MobileNumberAlreadyExistsException",
-        #             "detail": "Attempted to add a mobile number that is already associated with the user profile."
-        #         },
-        #         message="The mobile number you entered is already associated with this user profile. Please provide a different number."
-        #     )
+        if "mobile_number" in user_profile and mobile_number == user_profile.get("mobile_number"):
+            return ApiResponse.error(
+                response=response,
+                data={
+                    "error_code": "MOBILE_NUMBER_ALREADY_EXISTS",
+                    "error": "The provided mobile number is already associated with this user profile.",
+                    "mobile_number": mobile_number
+                },
+                debug_info={
+                    "exception": "MobileNumberAlreadyExistsException",
+                    "detail": "Attempted to add a mobile number that is already associated with the user profile."
+                },
+                message="The mobile number you entered is already associated with this user profile. Please provide a different number."
+            )
 
         default_language = user_profile.get("default_language")
         language_config = get_language_config(language=default_language)
