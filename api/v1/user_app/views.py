@@ -2732,7 +2732,8 @@ class MobileUpdateView(APIView):
         default_language = user_profile.get("default_language")
         language_config = get_language_config(language=default_language)
         
-        status = send_verification_otp_sms(mobile_number=user_mobile_number, token_hash=token_hash, language=default_language)
+        user_mobile_number_with_country_code = [f"{country_code}{user_mobile_number}"]
+        status = send_verification_otp_sms(mobile_number=user_mobile_number_with_country_code, token_hash=token_hash, language=default_language)
 
         if not status:
             return ApiResponse.error(
