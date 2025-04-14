@@ -2707,7 +2707,7 @@ class VerifyEmailOTPView(APIView):
                 'user_id': ObjectId(user_id),
                 'is_primary_profile': True,
                 'is_active': True,
-                "email": email
+                "email": user_profile.get("email")
             }
             mongodb_service_manager_object = MongoDBServiceManager()
             user_profiles_collection = MongoDBCollections.USER_PROFILE_COLLECTION
@@ -3166,7 +3166,7 @@ class VerifyMobileOTPView(APIView):
                 'user_id': ObjectId(user_id),
                 'is_primary_profile': True,
                 'is_active': True,
-                'mobile_number': mobile_number
+                'mobile_number': user_profile.get("mobile_number")
             }
             mongodb_service_manager_object = MongoDBServiceManager()
             user_profiles_collection = MongoDBCollections.USER_PROFILE_COLLECTION
