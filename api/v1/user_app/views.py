@@ -2703,6 +2703,12 @@ class VerifyEmailOTPView(APIView):
             )
 
         if login_success and success:
+            query = {
+                'user_id': ObjectId(user_id),
+                'is_primary_profile': True,
+                'is_active': True,
+                "email": email
+            }
             mongodb_service_manager_object = MongoDBServiceManager()
             user_profiles_collection = MongoDBCollections.USER_PROFILE_COLLECTION
             profile_result = mongodb_service_manager_object.update_document(
@@ -3155,6 +3161,13 @@ class VerifyMobileOTPView(APIView):
             return ApiResponse.user_blocked(response=response, data={"error": "User is blocked"})
 
         if login_success and success:
+
+            query = {
+                'user_id': ObjectId(user_id),
+                'is_primary_profile': True,
+                'is_active': True,
+                'mobile_number': mobile_number
+            }
             mongodb_service_manager_object = MongoDBServiceManager()
             user_profiles_collection = MongoDBCollections.USER_PROFILE_COLLECTION
             profile_result = mongodb_service_manager_object.update_document(
@@ -3227,15 +3240,15 @@ class VerifyMobileOTPView(APIView):
                 'mobile_number_updated_successfully_message')
 
             return ApiResponse.success(response=response, data={"message": "Mobile number updated successfully."}, message=message)
-        else:
-            return ApiResponse.error(
-                response=response,
-                data={
-                    "error_code": "INVALID_OTP",
-                    "error": "The OTP you entered is invalid. Please check and try again."
-                },
-                message="The OTP you entered is invalid. Please verify the OTP and try again."
-            )
+
+        return ApiResponse.error(
+            response=response,
+            data={
+                "error_code": "INVALID_OTP",
+                "error": "The OTP you entered is invalid. Please check and try again."
+            },
+            message="The OTP you entered is invalid. Please verify the OTP and try again."
+        )
 
 
 class DeleteAccountView(APIView):
