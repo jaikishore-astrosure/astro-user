@@ -54,6 +54,7 @@ class Constants:
     
     USER_SUB_PROFILES_MAX_LIMIT = 5
     
+    PERMISSION_DENIED_ERROR = "You do not have permission to perform this action"
     
 class MongoDBCollections:
     

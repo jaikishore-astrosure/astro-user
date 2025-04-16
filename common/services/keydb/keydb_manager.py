@@ -201,6 +201,46 @@ class KeyDBServiceManager:
             self._handle_exception(e)
             return False, "Error while checking token validity"
         
+    def blacklist_token(self, user_id: str, short_key: str, blacklist_data: str, expiry: int = None) -> bool:
+        """
+        Blacklist a token instead of deleting it.
+        
+        :param user_id: User ID associated with the token
+        :param short_key: Short key for the token
+        :param blacklist_data: The actual token value
+        :param expiry: Time in seconds to keep the token in blacklist
+        :return: True if blacklisting was successful, False otherwise
+        """
+        try:
+            # Create a blacklist key with token information
+            blacklist_key = f"blacklisted_token:{short_key}:{user_id}"
+            
+            # Store in KeyDB with expiry
+            self.client.hset(blacklist_key, short_key, json.dumps(blacklist_data))
+            self.client.expire(blacklist_key, expiry)
+            
+            logging.info(f"Token for user {user_id} with short_key {short_key} has been blacklisted")
+            return True
+            
+        except Exception as e:
+            self._handle_exception(e)
+            return False
+
+    def is_token_blacklisted(self, short_key: str, user_id: str) -> bool:
+        """
+        Check if a token is blacklisted.
+        
+        :param short_key: Short key for the token
+        :return: True if token is blacklisted, False otherwise
+        """
+        try:
+            blacklist_key = f"blacklisted_token:{short_key}:{user_id}"
+            result = self.client.hget(blacklist_key, short_key)
+            return result is not None
+        except Exception as e:
+            self._handle_exception(e)
+            return False
+            
     def _handle_exception(self, exception: Exception) -> None:
         """Handle exceptions by logging and sending email alerts."""
         error_message = f"An error occurred in KeyDBService (DB {self.db_index}): {exception}"
@@ -251,4 +291,3 @@ class KeyDBServiceManager:
             "\n" + "*" * 50
         )
         print(logger_error)
-        
