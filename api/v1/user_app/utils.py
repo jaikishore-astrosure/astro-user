@@ -303,7 +303,7 @@ def send_verification_otp_mail(recipient_email, token_hash, language='en'):
     
     vault_manager_object = VaultServiceManager()
     
-    otp_expiry = vault_manager_object.get_expiry_timestamp(expire_in_mins=5)
+    otp_expiry = vault_manager_object.get_expiry_timestamp(expire_in_mins=10)
     otp = vault_manager_object.generate_random_string(length=4)
     
     status = vault_manager_object.reset_otp_and_expiry(token_hash=token_hash, otp=otp, otp_expiry=otp_expiry)
@@ -316,14 +316,15 @@ def send_verification_otp_sms(mobile_number, token_hash, language='en'):
     
     vault_manager_object = VaultServiceManager()
     
-    otp_expiry = vault_manager_object.get_expiry_timestamp(expire_in_mins=5)
+    otp_expiry = vault_manager_object.get_expiry_timestamp(expire_in_mins=10)
     otp = vault_manager_object.generate_random_string(length=4)
     
     status = vault_manager_object.reset_otp_and_expiry(token_hash=token_hash, otp=otp, otp_expiry=otp_expiry)
     
-    # success, _ = send_otp_sms(mobile_number, otp, language)
+    success, _ = send_otp_sms(mobile_number, otp, language)
     
-    return True  #status and success
+    # return True  #status and success
+    return status and success
 
 async def update_user_profile_related_information_async(user_id, profile_id, token, is_previous_login=False):
     print('11 STARTED ---------------------------')
