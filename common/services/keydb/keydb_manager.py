@@ -291,3 +291,5 @@ class KeyDBServiceManager:
             "\n" + "*" * 50
         )
         print(logger_error)
+        logging.error(logger_error)
+        
