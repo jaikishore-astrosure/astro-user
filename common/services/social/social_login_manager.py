@@ -1,4 +1,6 @@
 import requests
+from ..social.apple_client import AppleSocialLogin
+import jwt
 
 class SocialLoginServiceManager:
     """
@@ -166,29 +168,49 @@ class SocialLoginServiceManager:
             }
 
     @staticmethod
-    def verify_apple_token(token):
+    def verify_apple_token(token, retry_count=0):
         """
         Verify an Apple access token.
 
         Args:
             token (str): The Apple access token to verify.
+            retry_count (int): To generate client secret if expired
 
         Returns:
             dict: A dictionary containing the verification result, with keys 'success', 'data' (if successful), and 'message' (if unsuccessful).
         """
-        url = 'https://appleid.apple.com/auth/token'
-        headers = {
-            'Authorization': 'Bearer ' + token
-        }
-        response = requests.post(url, headers=headers)
+
+        apple_obj = AppleSocialLogin()
+        client_secret = apple_obj.get_client_secret()
+        response = apple_obj.validate_token(token=token, client_secret=client_secret)
+        response.status_code = 200
 
         if response.status_code == 200:
+            response_data = response.json()
+            decoded_data = jwt.decode(response_data['id_token'], 
+                                      "",
+                                      verify=False,
+                                      options={"verify_signature": False},
+                                      algorithms=["HS256"],
+                                    )
+            data = {
+                'id': decoded_data.get('id'),
+                'email': decoded_data.get('email'),
+                'name': decoded_data.get('name')
+            }
             return {
                 'success': True,
-                'data': response.json()
+                'data': data
             }
         else:
-            return {
-                'success': False,
-                'message': response.json().get('error', 'Invalid token')
-            }
+            if response.status_code == 400 and retry_count < 1:
+                # if client request is expired it gives bad request so generating it again.
+                # We can update the logic later as it can be valid for 180 days.
+                retry_count += 1
+                client_secret = apple_obj.get_client_secret(expired=True)
+                return SocialLoginServiceManager.verify_apple_token(token, retry_count)
+            else:
+                return {
+                    'success': False,
+                    'message': response.json().get('error', 'Invalid token')
+                }

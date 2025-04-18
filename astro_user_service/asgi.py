@@ -12,7 +12,8 @@ import subprocess
 
 from django.core.asgi import get_asgi_application
 
-os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'astro_user_service.settings.uat')
+os.environ.setdefault('DJANGO_SETTINGS_MODULE',
+                      'astro_user_service.settings.dev')
 
 application = get_asgi_application()
 
@@ -22,4 +23,3 @@ try:
     print("INFO : Successfully called services on restart")
 except Exception as e:
     print(f"ERROR : Failed to call services on restart: {e}")
-    

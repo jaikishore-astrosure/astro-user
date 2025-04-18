@@ -5,24 +5,27 @@ from datetime import datetime
 from django.utils import timezone
 import motor.motor_asyncio
 
+
 class MongoDBServiceManager:
     def __init__(self, connection_string=settings.MONGODB, db_name=settings.MONGODB_PRIMARY_DB_NAME):
-        self.client = MongoClient(connection_string, **settings.MONGODB_OPTIONS)  # Synchronous client
-        self.async_client = motor.motor_asyncio.AsyncIOMotorClient(connection_string, **settings.MONGODB_OPTIONS)  # Asynchronous client
+        self.client = MongoClient(
+            connection_string, **settings.MONGODB_OPTIONS)  # Synchronous client
+        self.async_client = motor.motor_asyncio.AsyncIOMotorClient(
+            connection_string, **settings.MONGODB_OPTIONS)  # Asynchronous client
         self.db = self.client[db_name]
         self.async_db = self.async_client[db_name]
-    
+
     def __del__(self):
         try:
             self.client.close()
         except Exception:
             pass
-    
+
     # --- Synchronous methods ---
     def create_document(self, collection_name, document, extra_indexing=[], insert_many=False):
         collection = self.db[collection_name]
         current_time = timezone.now()
-        
+
         if insert_many and isinstance(document, list):
             for each in document:
                 each['created_at'] = current_time
@@ -46,23 +49,29 @@ class MongoDBServiceManager:
         document = collection.find_one(query, projection)
         return document
 
-    def update_document(self, collection_name, query, update_data, upsert=False):
+    def update_document(self, collection_name, query, update_data, upsert=False, update_many=False):
         collection = self.db[collection_name]
         update_data['updated_at'] = datetime.now()
-        result = collection.update_one(query, {'$set': update_data}, upsert=upsert)
+        if update_many:
+            result = collection.update_many(
+                query, {'$set': update_data}, upsert=upsert)
+        else:
+            result = collection.update_one(
+                query, {'$set': update_data}, upsert=upsert)
         return result.modified_count
-    
+
     def update_and_return_modified(self, collection_name, query, update_data):
         collection = self.db[collection_name]
         update_data['updated_at'] = datetime.now()
-        result = collection.find_one_and_update(query, {'$set': update_data}, return_document=ReturnDocument.AFTER)
+        result = collection.find_one_and_update(
+            query, {'$set': update_data}, return_document=ReturnDocument.AFTER)
         return result
 
     def delete_document(self, collection_name, query):
         collection = self.db[collection_name]
         result = collection.delete_one(query)
         return result.deleted_count
-    
+
     def delete_multiple_documents(self, collection_name, query):
         """
         Deletes multiple documents from the specified collection based on the provided query.
@@ -74,7 +83,7 @@ class MongoDBServiceManager:
         collection = self.db[collection_name]
         result = collection.delete_many(query)
         return result.deleted_count
-    
+
     def get_document_count(self, collection_name, filters=dict({})):
         collection = self.db[collection_name]
         documents = collection.count_documents(filters)
@@ -93,7 +102,8 @@ class MongoDBServiceManager:
             total_document_count = len(list(count_documents))
 
         if order_by:
-            documents = documents.sort(order_by, DESCENDING if order_type == 'DESC' else ASCENDING)
+            documents = documents.sort(
+                order_by, DESCENDING if order_type == 'DESC' else ASCENDING)
 
         if skip_count:
             documents = documents.skip(skip_count)
@@ -101,11 +111,11 @@ class MongoDBServiceManager:
             documents = documents.limit(limit)
         if page_size:
             documents = documents.limit(page_size)
-        
+
         if external_count:
             return list(documents), total_document_count
         return list(documents)
-    
+
     def list_documents_with_aggregate(
         self,
         collection_name,
@@ -138,9 +148,10 @@ class MongoDBServiceManager:
             pipeline.append(project)
         if filters:
             pipeline.append({"$match": filters})
-        
+
         if order_by:
-            pipeline.append({"$sort": {order_by: (DESCENDING if order_type == "DESC" else ASCENDING)}})
+            pipeline.append(
+                {"$sort": {order_by: (DESCENDING if order_type == "DESC" else ASCENDING)}})
         documents = collection.aggregate(pipeline)
         return list(documents)
 
@@ -169,12 +180,12 @@ class MongoDBServiceManager:
         query = query if query else {}
         document_count = collection.count_documents(query)
         return document_count
-    
+
     def disconnect(self):
         self.client.close()
 
-
     # --- Asynchronous methods ---
+
     async def create_document_async(self, collection_name, document, extra_indexing=[], insert_many=False):
         collection = self.async_db[collection_name]
         current_time = datetime.now()
@@ -207,7 +218,7 @@ class MongoDBServiceManager:
         update_data['updated_at'] = datetime.now()
         result = await collection.update_one(query, {'$set': update_data}, upsert=upsert)
         return result.modified_count
-    
+
     async def update_and_return_modified_async(self, collection_name, query, update_data):
         collection = self.async_db[collection_name]
         update_data['updated_at'] = datetime.now()
@@ -218,7 +229,7 @@ class MongoDBServiceManager:
         collection = self.async_db[collection_name]
         result = await collection.delete_one(query)
         return result.deleted_count
-    
+
     async def list_documents_async(self, collection_name, filters=dict({}), projection=None, order_by=None, order_type='DESC', skip_count=None, page_size=None, external_count=False, limit=None):
         collection = self.async_db[collection_name]
         if projection:
@@ -232,7 +243,8 @@ class MongoDBServiceManager:
             total_document_count = len(await count_documents.to_list(None))
 
         if order_by:
-            documents = documents.sort(order_by, DESCENDING if order_type == 'DESC' else ASCENDING)
+            documents = documents.sort(
+                order_by, DESCENDING if order_type == 'DESC' else ASCENDING)
 
         if skip_count:
             documents = documents.skip(skip_count)
@@ -240,16 +252,16 @@ class MongoDBServiceManager:
             documents = documents.limit(limit)
         if page_size:
             documents = documents.limit(page_size)
-        
+
         if external_count:
             return await documents.to_list(None), total_document_count
         return await documents.to_list(None)
-    
+
     async def delete_multiple_document_async(self, collection_name, query):
         collection = self.async_db[collection_name]
         result = await collection.delete_many(query)
         return result.deleted_count
-    
+
     async def get_document_count_async(self, collection_name, filters=dict({})):
         collection = self.async_db[collection_name]
         documents = await collection.count_documents(filters)
@@ -288,7 +300,8 @@ class MongoDBServiceManager:
         if filters:
             pipeline.append({"$match": filters})
         if order_by:
-            pipeline.append({"$sort": {order_by: (DESCENDING if order_type == "DESC" else ASCENDING)}})
+            pipeline.append(
+                {"$sort": {order_by: (DESCENDING if order_type == "DESC" else ASCENDING)}})
         documents = collection.aggregate(pipeline)
         return await documents.to_list(None)
 
@@ -309,7 +322,7 @@ class GridFSServiceManager:
         else:
             file_id = self.fs.put(data, filename=filename)
         return file_id
-    
+
     def get_file(self, file_id):
         file = self.fs.get(file_id)
         return file
@@ -331,6 +344,6 @@ class GridFSServiceManager:
     def list_files(self):
         files = self.fs.find()
         return [file.filename for file in files]
-    
+
     def disconnect(self):
         self.client.close()
