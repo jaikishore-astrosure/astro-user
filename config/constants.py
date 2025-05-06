@@ -36,7 +36,7 @@ class Constants:
     LOGIN_OTP_SMS_BODY_TEXT = "{otp_code} is the OTP to login to AstroSure. Valid for next {valid_till} minutes."
     
     AUTH_TOKEN_VALID_FOR_DAYS = 365
-    AUTH_TOKEN_EXPIRY_IN_SECONDS = 86400  # 365 days # AUTH_TOKEN_VALID_FOR_DAYS * 24 * 60 * 60
+    AUTH_TOKEN_EXPIRY_IN_SECONDS = 31536000  # 365 days # AUTH_TOKEN_VALID_FOR_DAYS * 24 * 60 * 60
     
     APP_VERSION_CONFIG_EXPIRY = 3600 # 1 hour
     
