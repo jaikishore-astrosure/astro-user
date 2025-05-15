@@ -187,24 +187,21 @@ class CustomTokenAuthentication(TokenAuthentication):
             is_valid = False
             message = ''
             
-            # Generate short key for token lookup
-            # short_key = hashlib.sha256(token_key.encode()).hexdigest()[:32]
-            
             short_key = generate_short_key(token=token_key)
             
             # Initialize KeyDB service manager
             keydb_service_manager = KeyDBServiceManager(db_index=settings.AUTH_DB_INDEX)
-            
-            # First, get the token data
+
+            # First check if token is whitelisted
             token_data = keydb_service_manager.get_jwt_token_data(user_id, short_key)
-            
-            # If token data exists, check if it's valid
             if token_data:
                 is_valid, message = keydb_service_manager.is_token_valid(user_id, short_key)
-                
                 if is_valid:
-                    # If token is valid, return the user_id
                     return user_id
+            
+            # Then check if token is blacklisted
+            if keydb_service_manager.is_token_blacklisted(short_key, user_id):
+                return None
                 
             # valut lookup
             if not is_valid and 'expired' not in message:
@@ -216,8 +213,6 @@ class CustomTokenAuthentication(TokenAuthentication):
         except Exception as e:
             print(f"==>> e: {e}")
             return self.verify_vault_and_store_token_in_keydb(payload, user_id, token_key, short_key)
-                
-            # raise exceptions.AuthenticationFailed(self.keydb_connection_error_str)
     
     
     def verify_vault_and_store_token_in_keydb(self, payload, user_id, token_key, short_key):
