@@ -3,6 +3,7 @@ from django.utils.translation import gettext as _
 from datetime import datetime
 from django.utils import timezone
 import jmespath
+import json
 import pytz
 from rest_framework.views import APIView
 from drf_spectacular.utils import extend_schema
@@ -1283,7 +1284,7 @@ class VerifyOTPView(APIView):
             token_data = {
                 'id': str(user_id),
                 'token': str(final_jwt_token),
-                'created_at': datetime.now(),
+                'created_at': round(datetime.now().timestamp()),
                 'expiry': token_expiry_in_sec,
                 'platform_type': platform_type,
                 'device_type': device_type
@@ -1316,7 +1317,7 @@ class LogoutView(APIView):
             user_id = request.user.get('id', None)
 
             if not ValidationHelper.validate_object_id(object_id=user_id):
-                return ApiResponse.auth_failed(response, data={"error": "You do not have to permission to perform this action"})
+                return ApiResponse.auth_failed(response, data={"error": Constants.PERMISSION_DENIED_ERROR})
 
             token = extract_token(request)
 
@@ -1328,17 +1329,41 @@ class LogoutView(APIView):
                 db_index=settings.AUTH_DB_INDEX)
 
             # Construct the key for KeyDB
-            key = f"auth_token_lookup:{short_key}:{user_id}"
+            auth_key = f"auth_token_lookup:{short_key}:{user_id}"
 
+            # Fetch token from KeyDB
+            token_result_str = keydb_service_manager.get_jwt_token_data(user_id, short_key)
+            token_result = json.loads(token_result_str)
+
+            token_ttl = keydb_service_manager.client.ttl(auth_key)
+            
+            # Use default expiry if token not found or expired
+            if token_ttl <= 0:
+                token_ttl = Constants.AUTH_TOKEN_EXPIRY_IN_SECONDS
+                
             # Delete the token from KeyDB
-            delete_result = keydb_service_manager.delete(key)
+            keydb_service_manager.delete(auth_key)
 
-            if delete_result:
+            # Store token data in blacklist
+            blacklist_data = {
+                **token_result,
+                'blacklisted_at': round(datetime.now().timestamp())
+            }
+            
+            # Blacklist the token instead of deleting it
+            blacklist_result = keydb_service_manager.blacklist_token(
+                user_id=user_id,
+                short_key=short_key,
+                blacklist_data=blacklist_data,
+                expiry=token_ttl
+            )
+            
+            if blacklist_result:
                 logging.info(
-                    f"Successfully invalidated token for user: {user_id}")
+                    f"Successfully blacklisted token for user: {user_id}")
             else:
                 logging.warning(
-                    f"Token not found in KeyDB for user: {user_id}")
+                    f"Failed to blacklist token for user: {user_id}")
 
             response_data = {
                 "message": "Logged out successfully"
@@ -1347,20 +1372,7 @@ class LogoutView(APIView):
             return ApiResponse.success(response=response, data=response_data)
 
         except Exception as exception:
-            # import traceback
-            # Get the full error string, including the traceback
-            # traceback_info = traceback.format_exc()
-            # exception_class, exception_info = f"{exception.__class__.__name__}", f"{exception}"
-
             get_traceback_str(exception)
-
-            # return ApiResponse.internal_server_error(
-            #     response=response,
-            #     data={'error': 'Something went wrong.', 'exception': str(exception)},
-            #     traceback_info=traceback_info,
-            #     exception_class=exception_class,
-            #     exception_info=exception_info
-            # )
             raise exception
 
 
@@ -1443,7 +1455,8 @@ class UserProfileCreateRetrieveUpdateDeleteView(APIView):
             'profile_image_url': 1,
             'panchang_preferred_location': 1,
             'planetary_positions_location': 1,
-            'current_location': 1
+            'current_location': 1,
+            'routine_tracks': 1
         }
         profile = fetch_user_profile(query=query, projection=projection)
 
