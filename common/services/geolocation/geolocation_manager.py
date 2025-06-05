@@ -61,6 +61,12 @@ class GeolocationServiceManager:
                         'place_id': place_id
                     })
                     
+                    # "terms":[
+                    #     { "offset": 0, "value": "Paris" },
+                    #     { "offset": 7, "value": "KY" },
+                    #     { "offset": 11, "value": "USA" },
+                    # ]
+                    
                 return True, location_data
             elif data['status'] == 'ZERO_RESULTS':
                 return True, []
