@@ -52,7 +52,7 @@ class Constants:
         The AstroSure Team
     """
     
-    USER_SUB_PROFILES_MAX_LIMIT = 5
+    USER_SUB_PROFILES_MAX_LIMIT = 1
     
     PERMISSION_DENIED_ERROR = "You do not have permission to perform this action"
     
