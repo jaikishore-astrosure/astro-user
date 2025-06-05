@@ -1455,7 +1455,6 @@ class UserProfileCreateRetrieveUpdateDeleteView(APIView):
             'profile_image_url': 1,
             'panchang_preferred_location': 1,
             'planetary_positions_location': 1,
-            'current_location': 1,
             'routine_tracks': 1
         }
         profile = fetch_user_profile(query=query, projection=projection)
@@ -1865,8 +1864,15 @@ class UserProfileCreateRetrieveUpdateDeleteView(APIView):
 
         user_profiles = await mongodb_service_manager_object.list_documents_async(collection_name=user_profiles_collection, filters=query, projection=projection)
 
+        # find a primary profile from user profiles
+        primary_profile = [prof for prof in user_profiles if prof.get('is_primary_profile', True)]
+        
+        primary_profile = primary_profile[0] if len(primary_profile) > 0 else {}
+        
+        max_profile_allowed = self._get_max_profiles_allowed(primary_profile)
+                
         if len(user_profiles) > 1:
-            if len(user_profiles) - 1 >= Constants.USER_SUB_PROFILES_MAX_LIMIT:
+            if len(user_profiles) - 1 >= max_profile_allowed: # Constants.USER_SUB_PROFILES_MAX_LIMIT:
                 return ApiResponse.error(
                     response=response,
                     data={
@@ -2061,6 +2067,32 @@ class UserProfileCreateRetrieveUpdateDeleteView(APIView):
 
         return ApiResponse.success(response=response, data=updated_document, message="Profile added successfully")
 
+    def _get_max_profiles_allowed(self, primary_profile):
+        """
+        Get the maximum number of profiles allowed based on subscription plan.
+        
+        Args:
+            primary_profile (dict): The primary profile containing subscription info
+            
+        Returns:
+            int: Maximum number of profiles allowed (defaults to 1)
+        """
+        configurations = get_configurations()
+        subscription_master = configurations.get('subscription_master', {})
+        plans = subscription_master.get('plans', {})
+        max_profile_allowed = 1  # Default value
+        
+        # Find the appropriate plan based on premium status
+        plan_id = 'astrosure_premium_subscriptions' if primary_profile.get("is_premium", False) else 'basic'
+        
+        # Get the matching plan
+        matching_plan = next((plan for plan in plans if plan.get('plan_id') == plan_id), None)
+        
+        if matching_plan:
+            max_profile_allowed = matching_plan.get("features", {}).get('sub_profile_addition', {}).get("max_allowed", 1)
+            
+        return max_profile_allowed
+    
     @extend_schema(
         tags=["User Profile"],
         description='Delete user profile information.',
@@ -2242,7 +2274,7 @@ class ListUserProfilesView(APIView):
                 collection_name=notifications_collection, query=query)
 
             data_set = {
-                "max_profile_count": language_config.get('sub_profile_limit', {}).get('sub_profile_max_limit', 3),
+                "max_profile_count": language_config.get('sub_profile_limit', {}).get('sub_profile_max_limit', 1),
                 "unread_notifications_count": unread_notifications_count if unread_notifications_count else 0,
                 "members": user_profiles
             }
