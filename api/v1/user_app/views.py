@@ -2262,8 +2262,15 @@ class ListUserProfilesView(APIView):
             execution_timer(start_time=start_time,
                             message="ListUserProfilesView For Loop")
 
-            language_config = get_configurations()
+            # language_config = get_configurations()
 
+            # find a primary profile from user profiles
+            primary_profile = [prof for prof in user_profiles if prof.get('is_primary_profile', True)]
+            
+            primary_profile = primary_profile[0] if len(primary_profile) > 0 else {}
+            
+            max_profile_allowed = self._get_max_profiles_allowed(primary_profile)
+        
             notifications_collection = MongoDBCollections.NOTIFICATIONS_COLLECTION
             query = {
                 'profile_id': {'$in': profiles},
@@ -2274,7 +2281,7 @@ class ListUserProfilesView(APIView):
                 collection_name=notifications_collection, query=query)
 
             data_set = {
-                "max_profile_count": language_config.get('sub_profile_limit', {}).get('sub_profile_max_limit', 1),
+                "max_profile_count": max_profile_allowed,
                 "unread_notifications_count": unread_notifications_count if unread_notifications_count else 0,
                 "members": user_profiles
             }
@@ -2295,6 +2302,31 @@ class ListUserProfilesView(APIView):
             except Exception:
                 pass
 
+    def _get_max_profiles_allowed(self, primary_profile):
+        """
+        Get the maximum number of profiles allowed based on subscription plan.
+        
+        Args:
+            primary_profile (dict): The primary profile containing subscription info
+            
+        Returns:
+            int: Maximum number of profiles allowed (defaults to 1)
+        """
+        configurations = get_configurations()
+        subscription_master = configurations.get('subscription_master', {})
+        plans = subscription_master.get('plans', {})
+        max_profile_allowed = 1  # Default value
+        
+        # Find the appropriate plan based on premium status
+        plan_id = 'astrosure_premium_subscriptions' if primary_profile.get("is_premium", False) else 'basic'
+        
+        # Get the matching plan
+        matching_plan = next((plan for plan in plans if plan.get('plan_id') == plan_id), None)
+        
+        if matching_plan:
+            max_profile_allowed = matching_plan.get("features", {}).get('sub_profile_addition', {}).get("max_allowed", 1)
+            
+        return max_profile_allowed
 
 class SetDefaultProfileView(APIView):
     authentication_classes = [CustomTokenAuthentication]
