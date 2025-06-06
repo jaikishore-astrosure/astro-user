@@ -1859,7 +1859,8 @@ class UserProfileCreateRetrieveUpdateDeleteView(APIView):
             '_id': 0,
             'current_location': 1,
             'place_of_birth': 1,
-            'is_primary_profile': 1
+            'is_primary_profile': 1,
+            "is_premium": 1
         }
 
         user_profiles = await mongodb_service_manager_object.list_documents_async(collection_name=user_profiles_collection, filters=query, projection=projection)
@@ -2226,7 +2227,8 @@ class ListUserProfilesView(APIView):
                 "is_primary_profile": 1,
                 "profile_image_url": 1,
                 "panchang_preferred_location": 1,
-                "planetary_positions_location": 1
+                "planetary_positions_location": 1,
+                "is_premium": 1
             }
             query = {
                 "user_id": ObjectId(user_id),
