@@ -2,6 +2,7 @@ from django.urls import path
 
 # CUSTOM APP LOAD
 from . import views
+from .conf_views import UpdateSubscriptionMasterAPIView
 
 
 urlpatterns = [
@@ -27,8 +28,10 @@ urlpatterns = [
     path('update-user-location/', views.UpdateUserLocationAPIView.as_view(), name='user-location-update'),
 
     # Global banner API
-    path('banner-global-config', views.GlobalBannerConfigAPIView.as_view(), name='subscription-details')
+    path('banner-global-config', views.GlobalBannerConfigAPIView.as_view(), name='subscription-details'),
 
+    # Admin endpoints
+    path('admin/subscription-master/update/', UpdateSubscriptionMasterAPIView.as_view(), name='update_subscription_master'),
     
 ]
 

@@ -467,3 +467,27 @@ class QueryParamTokenAuthenticator(CustomTokenAuthentication):
         if not token_key:
             return None
         return super().authenticate_credentials(request, token_key)
+
+
+class SubscriptionMasterTokenAuthentication(TokenAuthentication):
+    """
+    Authenticates requests based on a static API token for the subscription master API.
+
+    Clients should authenticate by passing the token key in the "Authorization"
+    HTTP header, prepended with the string "Token ". For example:
+        Authorization: Token YOUR_GENERIC_TOKEN_HERE
+    """
+    keyword = 'Token'
+
+    def authenticate_credentials(self, key):
+        from config.constants import Constants  # Local import to avoid circular dependency if any
+        
+        expected_token = Constants.SUBSCRIPTION_MASTER_API_TOKEN
+        if not (key and expected_token): # Ensure both keys are not None or empty
+             raise exceptions.AuthenticationFailed('Invalid token header. No credentials provided.')
+
+        if key == expected_token:
+            return (None, None)  # (user, auth) -> No specific user, successful auth
+        raise exceptions.AuthenticationFailed('Invalid token.')
+    
+    
