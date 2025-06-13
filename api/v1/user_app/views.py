@@ -1333,7 +1333,7 @@ class LogoutView(APIView):
 
             # Fetch token from KeyDB
             token_result_str = keydb_service_manager.get_jwt_token_data(user_id, short_key)
-            token_result = json.loads(token_result_str)
+            token_result = json.loads(token_result_str) if isinstance(token_result_str, str) else token_result_str
 
             token_ttl = keydb_service_manager.client.ttl(auth_key)
             
@@ -1354,7 +1354,7 @@ class LogoutView(APIView):
             blacklist_result = keydb_service_manager.blacklist_token(
                 user_id=user_id,
                 short_key=short_key,
-                blacklist_data=blacklist_data,
+                token_data=blacklist_data,
                 expiry=token_ttl
             )
             
