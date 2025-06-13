@@ -3432,6 +3432,16 @@ class DeleteAccountView(APIView):
             valut_client.delete_old_token(token_path)
             valut_client.delete_old_token(f"{settings.VAULT_USER_CRED_BUCKET}/{token_id}")
 
+            # Let's delete all auth tokens from KeyDB
+            keydb_manager = KeyDBServiceManager(db_index=settings.AUTH_DB_INDEX)
+            keys = keydb_manager.keys(pattern=f"*:{user_id}")
+            if keys:
+                # Delete all keys matching the pattern at once using pipeline
+                pipeline = keydb_manager.client.pipeline()
+                for key in keys:
+                    pipeline.delete(key)
+                pipeline.execute()
+            
             return ApiResponse.success(response=response, data={"message": "Account deleted successfully."})
         except Exception as e:
             get_traceback_str(e)
