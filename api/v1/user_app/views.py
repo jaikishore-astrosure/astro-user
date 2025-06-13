@@ -3379,6 +3379,7 @@ class DeleteAccountView(APIView):
                     },
                     message="Permission denied. Please check your credentials or contact support."
                 )
+                
             # Update user document to deactivate account
             mongodb_service_manager_object = MongoDBServiceManager()
             user_collection = MongoDBCollections.USER_COLLECTION
@@ -3418,6 +3419,18 @@ class DeleteAccountView(APIView):
                 update_data={'is_active': False},
                 update_many=True
             )
+
+            # Let's delete vault documents as well
+            token = extract_token(request)
+            prepare_jwt_data = extract_jwt_payload(token)
+
+            token_id = prepare_jwt_data["id"]
+            token_path = prepare_jwt_data["path"]
+            
+            valut_client = VaultServiceManager()
+           
+            valut_client.delete_old_token(token_path)
+            valut_client.delete_old_token(f"{settings.VAULT_USER_CRED_BUCKET}/{token_id}")
 
             return ApiResponse.success(response=response, data={"message": "Account deleted successfully."})
         except Exception as e:
