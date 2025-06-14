@@ -5,9 +5,10 @@ from rest_framework import status
 from drf_spectacular.utils import extend_schema
 from common.authentication import SubscriptionMasterTokenAuthentication
 from common.utils import ConfigurationsUtils
-
-
-class UpdateSubscriptionMasterAPIView(APIView):
+from drf_spectacular.utils import OpenApiParameter, OpenApiTypes
+ 
+ 
+class GetUpdateSubscriptionMasterAPIView(APIView):
     """
     API endpoint for updating the subscription_master document.
     Requires token authentication.
@@ -49,3 +50,49 @@ class UpdateSubscriptionMasterAPIView(APIView):
                 if "MongoDB" in result.get("error", "") or "KeyDB" in result.get("error", "") \
                 else status.HTTP_400_BAD_REQUEST
             return Response(result, status=error_status)
+
+    @extend_schema(
+        tags=["Admin - Configuration"],
+        summary="Get Subscription Master",
+        description="Retrieves the subscription_master document from the specified source (MongoDB or KeyDB).",
+        parameters=[
+            OpenApiParameter(
+                name='source',
+                description='The source to read from (mongodb or keydb). Defaults to mongodb.',
+                required=False,
+                type=OpenApiTypes.STR,
+                location=OpenApiParameter.QUERY,
+                enum=['mongodb', 'keydb']
+            )
+        ],
+        responses={
+            200: {"description": "Subscription master data retrieved successfully."},
+            400: {"description": "Bad Request - Invalid source specified."},
+            404: {"description": "Not Found - Document or key not found in the specified source."},
+            500: {"description": "Internal Server Error - Error fetching data."}
+        }
+    )
+    def get(self, request):
+        """
+        Handles GET request to retrieve the subscription_master.
+        """
+        source = request.query_params.get('source', 'mongodb').lower()
+
+        if source not in ['mongodb', 'keydb']:
+            return Response(
+                {"success": False, "error": "Invalid source specified. Choose 'mongodb' or 'keydb'."},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        result = ConfigurationsUtils.get_subscription_master(source=source)
+
+        if result.get("success"):
+            return Response(result, status=status.HTTP_200_OK)
+        elif "not found" in result.get("error", "").lower():
+            return Response(result, status=status.HTTP_404_NOT_FOUND)
+        else:
+            # Distinguish between bad request (e.g. invalid source from util, though filtered above)
+            # and other server errors
+            if "invalid source" in result.get("error", "").lower():
+                 return Response(result, status=status.HTTP_400_BAD_REQUEST)
+            return Response(result, status=status.HTTP_500_INTERNAL_SERVER_ERROR)

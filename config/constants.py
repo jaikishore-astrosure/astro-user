@@ -56,9 +56,7 @@ class Constants:
     
     PERMISSION_DENIED_ERROR = "You do not have permission to perform this action"
     
-    # SUBSCRIPTION MASTER API
-    SUBSCRIPTION_MASTER_API_TOKEN = "e8f3a2b1c9d8e7f6a5b4c3d2a1b0c9d8e7f6a5b4c3d2a1b0c9d8e7f6a5b4c3d2"
-    
+
 class MongoDBCollections:
     
     """

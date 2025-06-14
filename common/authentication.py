@@ -479,15 +479,75 @@ class SubscriptionMasterTokenAuthentication(TokenAuthentication):
     """
     keyword = 'Token'
 
-    def authenticate_credentials(self, key):
-        from config.constants import Constants  # Local import to avoid circular dependency if any
-        
-        expected_token = Constants.SUBSCRIPTION_MASTER_API_TOKEN
+    def authenticate(self, request):
+        """
+        Authenticates a request using a token from the "Authorization" HTTP header.
+
+        The token should be provided in the "Authorization" header as a string
+        prefixed with "Token", e.g., "Token 1234567890abcdef". The method
+        extracts and decodes the token, verifies its format, and checks its
+        validity.
+
+        Args:
+            request: The HTTP request object containing the "Authorization" header.
+
+        Raises:
+            AuthenticationFailed: If the token is missing, improperly formatted, or
+            contains invalid characters.
+
+        Returns:
+            The result of the `authenticate_credentials` method if the token is valid.
+        """
+        auth = get_authorization_header(request).split()
+
+        # Authorization: Token 401f7ac837da42b97f613d789819ff93537bee6a
+        # auth[0] = Token
+        # auth[1] = 401f7ac837da42b97f613d789819ff93537bee6a
+
+        token_index = 0
+        token_key_index = 1
+
+        if not auth or auth[token_index].lower() != self.keyword.lower().encode():
+            raise exceptions.NotAuthenticated()
+
+        if len(auth) == 1:
+            raise exceptions.AuthenticationFailed(
+                'Invalid token header. No credentials provided.')
+        elif len(auth) > 2:
+            raise exceptions.AuthenticationFailed(
+                'Invalid token header. Token string should not contain spaces.')
+
+        try:
+            token_key = auth[token_key_index].decode()
+        except UnicodeError:
+            raise exceptions.AuthenticationFailed(
+                'Invalid token header. Token string should not contain invalid characters.')
+
+        return self.authenticate_credentials(request, token_key)
+    
+    def authenticate_credentials(self, request, key):
+        """
+        Checks the provided token against the expected master API token.
+
+        Args:
+            request (Request): The request object.
+            key (str): The provided token.
+
+        Returns:
+            tuple: A tuple containing the user object and a boolean indicating
+                the authentication status. If the token is valid, the user object
+                is None and the boolean is True. Otherwise, the user object is None
+                and the boolean is False.
+
+        Raises:
+            AuthenticationFailed: If the token is invalid or missing.
+        """
+        expected_token = settings.MASTER_API_KEY
         if not (key and expected_token): # Ensure both keys are not None or empty
              raise exceptions.AuthenticationFailed('Invalid token header. No credentials provided.')
 
         if key == expected_token:
-            return (None, None)  # (user, auth) -> No specific user, successful auth
+            return (None, None)  # Return custom anonymous user with full permissions
+        
         raise exceptions.AuthenticationFailed('Invalid token.')
-    
     
