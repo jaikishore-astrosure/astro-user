@@ -174,6 +174,7 @@ KEYDB_USERNAME = env.get_value('KEYDB_USERNAME')
 KEYDB_PASSWORD = env.get_value('KEYDB_PASSWORD')
 SOCKET_TIMEOUT = env.int('SOCKET_TIMEOUT', default=30)    
 AUTH_DB_INDEX = env.int('AUTH_DB_INDEX', default=1)  
+RATE_LIMIT_DB_INDEX = env.int('RATE_LIMIT_DB_INDEX', default=2)  
 
 # MASTER API
 MASTER_API_KEY = env.get_value('MASTER_API_KEY')

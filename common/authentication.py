@@ -469,7 +469,7 @@ class QueryParamTokenAuthenticator(CustomTokenAuthentication):
         return super().authenticate_credentials(request, token_key)
 
 
-class SubscriptionMasterTokenAuthentication(TokenAuthentication):
+class AdminTokenAuthentication(TokenAuthentication):
     """
     Authenticates requests based on a static API token for the subscription master API.
 

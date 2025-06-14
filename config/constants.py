@@ -70,6 +70,7 @@ class MongoDBCollections:
     
     CONFIGURATIONS_COLLECTION = 'configurations'
     SUBSCRIPTION_MASTER_MONGO_ID = "subscription_master"
+    APP_VERSION_CONFIG_MONGO_ID = "app_version_config"
     
     VAULT_TOKEN_EXPIRY_ID = "vault_token_expiry"
     NAKSHATRA_SEQUENCE_ID = "nakshatra_sequence"
@@ -96,10 +97,3 @@ class MongoDBCollections:
 
     BANNERS_CONFIG = "banners_config"
     
-
-class KeyDBConstants:
-    """
-    This class defines constants for KeyDB.
-    """
-    DB_INDEX = 2
-    SUBSCRIPTION_MASTER_KEY = "subscription_master"
