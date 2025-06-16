@@ -178,6 +178,18 @@ CSRF_TRUSTED_ORIGINS = env.list('CSRF_TRUSTED_ORIGINS')
 if DEBUG:
     CSRF_TRUSTED_ORIGINS += ['http://127.0.0.1', 'http://localhost']
 
+
+KEYDB_HOST = env.get_value('KEYDB_HOST')
+KEYDB_PORT = env.int('KEYDB_PORT')
+KEYDB_USERNAME = env.get_value('KEYDB_USERNAME')
+KEYDB_PASSWORD = env.get_value('KEYDB_PASSWORD')
+SOCKET_TIMEOUT = env.int('SOCKET_TIMEOUT', default=30)    
+AUTH_DB_INDEX = env.int('AUTH_DB_INDEX', default=1)    
+RATE_LIMIT_DB_INDEX = env.int('RATE_LIMIT_DB_INDEX', default=2)    
+
+# MASTER API
+MASTER_API_KEY = env.get_value('MASTER_API_KEY')
+    
 # ======================
 # LOGGING CONFIGURATION
 # ======================
@@ -341,9 +353,3 @@ if not DISABLE_ALL_CUSTOM_LOGGING:
     }
     
     
-KEYDB_HOST = env.get_value('KEYDB_HOST')
-KEYDB_PORT = env.int('KEYDB_PORT')
-KEYDB_USERNAME = env.get_value('KEYDB_USERNAME')
-KEYDB_PASSWORD = env.get_value('KEYDB_PASSWORD')
-SOCKET_TIMEOUT = env.int('SOCKET_TIMEOUT', default=30)    
-AUTH_DB_INDEX = env.int('AUTH_DB_INDEX', default=1)    
