@@ -74,6 +74,8 @@ def check_user_exists(email, mobile_number, username=None, login_type=None, is_s
     if login_type == "mobile_number":
         # query = {"mobile_number": mobile_number}
         query = {"$or": [{"mobile_number": int(mobile_number)}, {"mobile_number": str(mobile_number)}]}
+    
+    query["is_active"] = True
 
     document = mongodb_manager.read_document(collection_name=user_collection, query=query, projection=None)        
 

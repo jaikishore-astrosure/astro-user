@@ -56,6 +56,7 @@ class Constants:
     
     PERMISSION_DENIED_ERROR = "You do not have permission to perform this action"
     
+
 class MongoDBCollections:
     
     """
@@ -68,6 +69,9 @@ class MongoDBCollections:
     AGREE_TERMS_AND_CONDITIONS_COLLECTION = 'agree_terms_and_conditions'
     
     CONFIGURATIONS_COLLECTION = 'configurations'
+    SUBSCRIPTION_MASTER_MONGO_ID = "subscription_master"
+    APP_VERSION_CONFIG_MONGO_ID = "app_version_config"
+    
     VAULT_TOKEN_EXPIRY_ID = "vault_token_expiry"
     NAKSHATRA_SEQUENCE_ID = "nakshatra_sequence"
     NAVTARA_TEXT_ID = "navtara_text"

@@ -1333,7 +1333,7 @@ class LogoutView(APIView):
 
             # Fetch token from KeyDB
             token_result_str = keydb_service_manager.get_jwt_token_data(user_id, short_key)
-            token_result = json.loads(token_result_str)
+            token_result = json.loads(token_result_str) if isinstance(token_result_str, str) else token_result_str
 
             token_ttl = keydb_service_manager.client.ttl(auth_key)
             
@@ -1354,7 +1354,7 @@ class LogoutView(APIView):
             blacklist_result = keydb_service_manager.blacklist_token(
                 user_id=user_id,
                 short_key=short_key,
-                blacklist_data=blacklist_data,
+                token_data=blacklist_data,
                 expiry=token_ttl
             )
             
@@ -3379,6 +3379,7 @@ class DeleteAccountView(APIView):
                     },
                     message="Permission denied. Please check your credentials or contact support."
                 )
+                
             # Update user document to deactivate account
             mongodb_service_manager_object = MongoDBServiceManager()
             user_collection = MongoDBCollections.USER_COLLECTION
@@ -3419,6 +3420,28 @@ class DeleteAccountView(APIView):
                 update_many=True
             )
 
+            # Let's delete vault documents as well
+            token = extract_token(request)
+            prepare_jwt_data = extract_jwt_payload(token)
+
+            token_id = prepare_jwt_data["id"]
+            token_path = prepare_jwt_data["path"]
+            
+            valut_client = VaultServiceManager()
+           
+            valut_client.delete_old_token(token_path)
+            valut_client.delete_old_token(f"{settings.VAULT_USER_CRED_BUCKET}/{token_id}")
+
+            # Let's delete all auth tokens from KeyDB
+            keydb_manager = KeyDBServiceManager(db_index=settings.AUTH_DB_INDEX)
+            keys = keydb_manager.keys(pattern=f"*:{user_id}")
+            if keys:
+                # Delete all keys matching the pattern at once using pipeline
+                pipeline = keydb_manager.client.pipeline()
+                for key in keys:
+                    pipeline.delete(key)
+                pipeline.execute()
+            
             return ApiResponse.success(response=response, data={"message": "Account deleted successfully."})
         except Exception as e:
             get_traceback_str(e)
