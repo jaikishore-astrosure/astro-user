@@ -316,9 +316,10 @@ class UserLoginView(APIView):
                 # start_time_verify_token = time.time()
                 provider = payload.get("login_type")
                 access_token = payload.get("access_token")
+                platform_type = payload.get("platform_type")
 
                 social_login_result = SocialLoginServiceManager.verify_token(
-                    provider, access_token)
+                    provider, access_token, platform_type)
 
                 if not social_login_result.get("success"):
                     return ApiResponse.auth_failed(

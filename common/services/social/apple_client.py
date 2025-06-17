@@ -9,17 +9,30 @@ class AppleSocialLogin:
         
         self.team_id = settings.APPLE_TEAM_ID
         self.client_id = settings.APPLE_CLIENT_ID
+        self.web_client_id = settings.WEB_APPLE_CLIENT_ID
         self.private_key_data = settings.APPLE_PRIVATE_KEY
         self.headers = {"kid": settings.APPLE_KEY_ID}
 
-    def get_client_secret(self, expired = False):
-        global APPLE_CLIENT_SECRET
-        if 'APPLE_CLIENT_SECRET' in globals() and not expired:
-            return APPLE_CLIENT_SECRET
-        APPLE_CLIENT_SECRET = self._generate_client_secret()
-        return APPLE_CLIENT_SECRET
+    def get_client_secret(self, platform_type, expired = False):
+        global MOBILE_APPLE_CLIENT_SECRET
+        global WEB_APPLE_CLIENT_SECRET
 
-    def _generate_client_secret(self):
+        if platform_type=='web':
+            if 'WEB_APPLE_CLIENT_SECRET' in globals() and not expired:
+             return WEB_APPLE_CLIENT_SECRET
+            else:
+                WEB_APPLE_CLIENT_SECRET = self._generate_client_secret(platform_type)
+                return WEB_APPLE_CLIENT_SECRET
+        else:
+            if 'MOBILE_APPLE_CLIENT_SECRET' in globals() and not expired:
+                return MOBILE_APPLE_CLIENT_SECRET
+            else:
+                MOBILE_APPLE_CLIENT_SECRET = self._generate_client_secret(platform_type)
+                return MOBILE_APPLE_CLIENT_SECRET
+
+    def _generate_client_secret(self, platform_type):
+        if platform_type == 'web':
+            self.client_id = self.web_client_id
 
         payload = {
             "iss": self.team_id,
