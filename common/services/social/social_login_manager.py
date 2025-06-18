@@ -8,13 +8,14 @@ class SocialLoginServiceManager:
     """
 
     @staticmethod
-    def verify_token(provider, token):
+    def verify_token(provider, token, platform_type):
         """
         Verify the given token for the specified provider.
 
         Args:
             provider (str): The social login provider (e.g., 'google', 'facebook', 'twitter', 'instagram').
             token (str): The access token to verify.
+            platform_type(str): type for android, ios or web
 
         Returns:
             dict: A dictionary containing the verification result, with keys 'success', 'data' (if successful), and 'message' (if unsuccessful).
@@ -28,7 +29,7 @@ class SocialLoginServiceManager:
         elif provider.lower() == 'instagram':
             return SocialLoginServiceManager.verify_instagram_token(token)
         elif provider.lower() == 'apple':
-            return SocialLoginServiceManager.verify_apple_token(token)
+            return SocialLoginServiceManager.verify_apple_token(token, platform_type)
         else:
             return {
                 'success': False,
@@ -168,7 +169,7 @@ class SocialLoginServiceManager:
             }
 
     @staticmethod
-    def verify_apple_token(token, retry_count=0):
+    def verify_apple_token(token, platform_type, retry_count=0):
         """
         Verify an Apple access token.
 
@@ -181,7 +182,7 @@ class SocialLoginServiceManager:
         """
 
         apple_obj = AppleSocialLogin()
-        client_secret = apple_obj.get_client_secret()
+        client_secret = apple_obj.get_client_secret(platform_type)
         response = apple_obj.validate_token(token=token, client_secret=client_secret)
         response.status_code = 200
 
