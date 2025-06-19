@@ -184,7 +184,6 @@ class SocialLoginServiceManager:
         apple_obj = AppleSocialLogin()
         client_secret = apple_obj.get_client_secret(platform_type)
         response = apple_obj.validate_token(token=token, client_secret=client_secret)
-        response.status_code = 200
 
         if response.status_code == 200:
             response_data = response.json()
@@ -197,7 +196,8 @@ class SocialLoginServiceManager:
             data = {
                 'id': decoded_data.get('id'),
                 'email': decoded_data.get('email'),
-                'name': decoded_data.get('name')
+                'name': decoded_data.get('name'),
+                'is_private_email': decoded_data.get('is_private_email')
             }
             return {
                 'success': True,
@@ -208,8 +208,8 @@ class SocialLoginServiceManager:
                 # if client request is expired it gives bad request so generating it again.
                 # We can update the logic later as it can be valid for 180 days.
                 retry_count += 1
-                client_secret = apple_obj.get_client_secret(expired=True)
-                return SocialLoginServiceManager.verify_apple_token(token, retry_count)
+                client_secret = apple_obj.get_client_secret(platform_type, expired=True)
+                return SocialLoginServiceManager.verify_apple_token(token, platform_type, retry_count)
             else:
                 return {
                     'success': False,
