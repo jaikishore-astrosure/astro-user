@@ -308,6 +308,7 @@ class UserLoginView(APIView):
             })
 
             mobile_number = payload.get("mobile_number")
+            is_private_email = False
 
             if payload.get("is_social_login"):
                 token_expiry = get_expiry_timestamp(
@@ -337,6 +338,7 @@ class UserLoginView(APIView):
                     full_name = social_login_data.get("name", None)
                     first_name = social_login_data.get("name", None)
                     last_name = social_login_data.get("name", None)
+                    is_private_email = social_login_data.get("is_private_email", False)
 
                     payload['social_user_id'] = _id
                     payload['email'] = user_email.lower(
@@ -352,9 +354,15 @@ class UserLoginView(APIView):
             else:
                 token_expiry = get_expiry_timestamp(expire_in_mins=10)
 
+            if not (user_email or mobile_number):
+                return ApiResponse.error(response=response, data={"error": "Email or Contact Number is mandatory"}, message="Email or Contact Number is mandatory")
+
             # start_time_check_user_exists = time.time()
             record = check_user_exists(
                 user_email, mobile_number, login_type=login_type)
+            
+            if not record and is_private_email:
+                return ApiResponse.error(response=response, data={"error": "Email permission is mandatory"}, message="Email permission is mandatory")
 
             # pretty_print(record)
 
