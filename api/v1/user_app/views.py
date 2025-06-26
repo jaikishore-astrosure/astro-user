@@ -1464,7 +1464,8 @@ class UserProfileCreateRetrieveUpdateDeleteView(APIView):
             'profile_image_url': 1,
             'panchang_preferred_location': 1,
             'planetary_positions_location': 1,
-            'routine_tracks': 1
+            'routine_tracks': 1,
+            "birth_moon_sign": 1
         }
         profile = fetch_user_profile(query=query, projection=projection)
 
