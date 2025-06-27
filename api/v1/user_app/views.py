@@ -2228,7 +2228,8 @@ class ListUserProfilesView(APIView):
                 "profile_image_url": 1,
                 "panchang_preferred_location": 1,
                 "planetary_positions_location": 1,
-                "is_premium": 1
+                "is_premium": 1,
+                "birth_moon_sign": 1
             }
             query = {
                 "user_id": ObjectId(user_id),
