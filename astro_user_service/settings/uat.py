@@ -159,6 +159,8 @@ APPLE_PRIVATE_KEY=env.get_value('APPLE_PRIVATE_KEY').replace('\\n', '\n')
 APPLE_KEY_ID=env.get_value('APPLE_KEY_ID')
 APPLE_TEAM_ID=env.get_value('APPLE_TEAM_ID')
 APPLE_CLIENT_ID=env.get_value('APPLE_CLIENT_ID')
+WEB_APPLE_CLIENT_ID=env.get_value('WEB_APPLE_CLIENT_ID')
+
 
 if not DEBUG:
     # Security settings

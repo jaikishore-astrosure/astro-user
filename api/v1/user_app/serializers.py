@@ -1,5 +1,5 @@
 from rest_framework import serializers
-from common.utils import DEVICE_TYPE_CHOICE_LIST, LANGUAGE_CODE_CHOICE_LIST, LOGIN_TYPE_CHOICE_LIST
+from common.utils import DEVICE_TYPE_CHOICE_LIST, LANGUAGE_CODE_CHOICE_LIST, LOGIN_TYPE_CHOICE_LIST, PLATFORM_TYPE_CHOICE_LIST
 
 
 class UserLanguageInputSerializer(serializers.Serializer):
@@ -30,10 +30,18 @@ class CommonResponseSerializer(serializers.Serializer):
 
 class UserDeviceInformationSerializer(serializers.Serializer):
     user_device_token = serializers.CharField(required=False, help_text="Token for the user's device")
-    platform_type = serializers.CharField(required=False, help_text="Type of platform (e.g., iOS, Android)")
+    platform_type = serializers.CharField(required=False, help_text="Type of platform (e.g., iOS, Android, Web)")
     device_type = serializers.ChoiceField(required=True, choices=DEVICE_TYPE_CHOICE_LIST, help_text="Type of device")
     ip_address = serializers.CharField(required=True, help_text="IP address of the user")
     default_language = serializers.ChoiceField(choices=LANGUAGE_CODE_CHOICE_LIST, default="en", help_text="Default language preference")
+
+    def validate_platform_type(self, value):
+        allowed_values = [choice[0] for choice in PLATFORM_TYPE_CHOICE_LIST]
+        if value and value.lower() not in allowed_values:
+            raise serializers.ValidationError(
+                f"Invalid platform_type. Allowed values are: {', '.join(allowed_values)}."
+            )
+        return value.lower()  # optionally normalize it
 
 
 class UserLoginSerializer(UserDeviceInformationSerializer):
