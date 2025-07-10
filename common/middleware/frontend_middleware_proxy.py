@@ -15,7 +15,7 @@ def trigger_logging(request):
     if not isinstance(payload, dict):
         raise ValueError("Payload `data` will be a dictionary")
     
-    payload.update({ "success": True, "content": "----" })
+    payload.update({ "success": True })
     error_level = request.GET.get('error_level', 'INFO').upper()
 
     log_data = {
