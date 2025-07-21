@@ -1655,10 +1655,14 @@ class UserProfileCreateRetrieveUpdateDeleteView(APIView):
             }
 
             # --- Start birth nakshatra number logic ---
-
-            basic_panchang_response, success = get_basic_panchang(
-                data=request_payload_data)
-
+            try:
+                basic_panchang_response, success = get_basic_panchang(
+                    data=request_payload_data)
+            except Exception as shubham:
+                print(f"==>> shubham: {shubham}")
+                
+            print(f"==>> basic_panchang_response: {basic_panchang_response}")
+            print(f"==>> success: {success}")
             if success:
 
                 configurations_collection = MongoDBCollections.CONFIGURATIONS_COLLECTION
@@ -1973,6 +1977,8 @@ class UserProfileCreateRetrieveUpdateDeleteView(APIView):
             basic_panchang_response, success = get_basic_panchang(
                 data=request_payload_data)
 
+            print(f"==>> basic_panchang_response: {basic_panchang_response}")
+            print(f"==>> success: {success}")
             if success:
 
                 configurations_collection = MongoDBCollections.CONFIGURATIONS_COLLECTION
