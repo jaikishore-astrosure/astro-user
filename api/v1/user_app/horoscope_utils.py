@@ -17,22 +17,24 @@ def get_basic_panchang(data,  default_language='en'):
     last_exception = None
 
     # Try up to 2 times for horo_chart_image API
-    for attempt in range(2):
+    for _ in range(2):
         try:
-            response, success = api_client.post(f"basic-panchang/", data=data)
+            response, success = api_client.post("basic-panchang/", data=data)
             if success:
                 return response, success
         except Exception as e:
             last_exception = e
+            print('last_exception: ', last_exception)
 
     # If still failed, try the previous API (horo_chart)
     try:
         fallback_client = AstrologyApiClient()
         fallback_client.headers.update({"Accept-Language": default_language})
-        response, success = fallback_client.post(f"basic_panchang/", data=data)
+        response, success = fallback_client.post("basic_panchang/", data=data)
         return response, success
     except Exception as e:
         # If all attempts fail, return None and False, or optionally log the error
         last_exception = e
+        print('last_exception: ', last_exception)
     return None, False
 
