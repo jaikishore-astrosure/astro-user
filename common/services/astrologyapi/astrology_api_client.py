@@ -13,12 +13,17 @@ from common.services import EmailServiceManager
 logger = logging.getLogger(__name__)
 
 class AstrologyApiClient:
-    def __init__(self, version="v1"):
+    def __init__(self, base_url=settings.ASTRO_BASE_URL, version="v1", provider=settings.ASTRO_PROVIDER ):
         """
         Initializes the AstrologyApiClient with the given API version.
         """
-        self.base_url = f"{settings.ASTRO_BASE_URL}/{version}"
-        self.api_key = self._generate_api_key(settings.ASTRO_USER_ID, settings.ASTRO_API_KEY)
+        self.base_url = f"{base_url}/{version}"
+        
+        if provider == settings.ASTRO_PROVIDER:
+            self.api_key = self._generate_api_key(settings.ASTRO_USER_ID, settings.ASTRO_API_KEY)
+        elif provider == settings.ASTROSURE_PROVIDER:
+            self.api_key = settings.ASTROSURE_API_KEY
+            
         self.headers = {
             "Content-Type": "application/json",
             "Authorization": self.api_key,
@@ -71,6 +76,8 @@ class AstrologyApiClient:
                 params=params,
                 json=data
             )
+            print(f"==>> response text: {response.text}")
+            print(f"==>> response: {response}")
             response.raise_for_status()  # Raise an exception for HTTP errors
             return self._handle_response(response)
         except HTTPError as http_err:

@@ -409,8 +409,8 @@ class UserLoginView(APIView):
                 'mobile_number': payload.get("mobile_number"),
                 'country_code': country_code,
                 'email': payload.get("email").lower() if payload.get("email") else None,
-                'is_verified': False
-                # 'is_active': True
+                'is_verified': False,
+                'is_active': True
             }
 
             user_payload = {
@@ -478,8 +478,8 @@ class UserLoginView(APIView):
                         'default_language': default_language,
                         'default_astrology': payload.get("default_astrology"),
                         'date_of_join': date_of_join,
-                        'is_primary_profile': True
-                        # 'is_active': True
+                        'is_primary_profile': True,
+                        'is_active': True
                     }
                     # start_time_create_user_profile = time.time()
                     new_user_profile_id = str(
@@ -1046,8 +1046,8 @@ class VerifyOTPView(APIView):
                     'access_token': extracted_payload.get("access_token"),
                     'social_user_id': None,
                     'is_welcome_message_sent': False,
-                    'is_whatsapp_enabled': extracted_payload.get("is_whatsapp_enabled", False)
-                    # 'is_active': True
+                    'is_whatsapp_enabled': extracted_payload.get("is_whatsapp_enabled", False),
+                    'is_active': True
                 }
                 user_payload.update(extracted_payload)
 
@@ -1080,8 +1080,8 @@ class VerifyOTPView(APIView):
                         'default_astrology': extracted_payload.get("default_astrology", 'Vedic north'),
                         'date_of_join': date_of_join,
                         'is_primary_profile': True,
-                        'is_previous_login': is_previous_login
-                        # 'is_active': True
+                        'is_previous_login': is_previous_login,
+                        'is_active': True
                     }
 
                     # start_time_create_user_profile = time.time()
@@ -1439,8 +1439,8 @@ class UserProfileCreateRetrieveUpdateDeleteView(APIView):
 
         query = {
             "_id": ObjectId(profile_id),
-            "user_id": ObjectId(user_id)
-            # 'is_active': True
+            "user_id": ObjectId(user_id),
+            'is_active': True
         }
 
         projection = {
@@ -1578,8 +1578,8 @@ class UserProfileCreateRetrieveUpdateDeleteView(APIView):
 
         query = {
             "_id": ObjectId(profile_id),
-            "user_id": ObjectId(user_id)
-            # 'is_active': True
+            "user_id": ObjectId(user_id),
+            'is_active': True
         }
 
         projection = {
@@ -1655,10 +1655,14 @@ class UserProfileCreateRetrieveUpdateDeleteView(APIView):
             }
 
             # --- Start birth nakshatra number logic ---
-
-            basic_panchang_response, success = get_basic_panchang(
-                data=request_payload_data)
-
+            try:
+                basic_panchang_response, success = get_basic_panchang(
+                    data=request_payload_data)
+            except Exception as shubham:
+                print(f"==>> shubham: {shubham}")
+                
+            print(f"==>> basic_panchang_response: {basic_panchang_response}")
+            print(f"==>> success: {success}")
             if success:
 
                 configurations_collection = MongoDBCollections.CONFIGURATIONS_COLLECTION
@@ -1693,8 +1697,8 @@ class UserProfileCreateRetrieveUpdateDeleteView(APIView):
 
         root_query = {
             'user_id': ObjectId(user_id),
-            'is_primary_profile': True
-            # 'is_active': True
+            'is_primary_profile': True,
+            'is_active': True
         }
         root_projection = {
             "_id": 0,
@@ -1716,7 +1720,7 @@ class UserProfileCreateRetrieveUpdateDeleteView(APIView):
 
         # payload['current_location'] = payload['current_location'] if 'current_location' in payload and payload.get('current_location', {}) else payload.get('place_of_birth', {})
 
-        payload["is_active"] = True
+        # payload["is_active"] = True
         user_profile_result = await mongodb_service_manager_object.update_document_async(
             collection_name=user_profiles_collection,
             query=query,
@@ -1973,6 +1977,8 @@ class UserProfileCreateRetrieveUpdateDeleteView(APIView):
             basic_panchang_response, success = get_basic_panchang(
                 data=request_payload_data)
 
+            print(f"==>> basic_panchang_response: {basic_panchang_response}")
+            print(f"==>> success: {success}")
             if success:
 
                 configurations_collection = MongoDBCollections.CONFIGURATIONS_COLLECTION
