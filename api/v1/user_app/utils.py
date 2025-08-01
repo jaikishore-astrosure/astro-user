@@ -172,6 +172,7 @@ def send_otp_concurrently(mobile_number, otp_code, language, is_whatsapp_enabled
             executor.submit(send_otp_sms, mobile_number, otp_code, language): "sms",
         }
         
+        print(f"==>> is_whatsapp_enabled: {is_whatsapp_enabled}")
         if is_whatsapp_enabled:
             futures[executor.submit(send_otp_whatsapp, mobile_number, otp_code, language)] = "whatsapp"
         
