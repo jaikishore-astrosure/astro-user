@@ -34,5 +34,7 @@ urlpatterns = [
     path('admin/config/subscription-master/', SubscriptionMasterAdminAPIView.as_view(), name='admin_subscription_master_config'),
     path('admin/config/app-version/', AppVersionManagementAPIView.as_view(), name='admin_app_version_master_config'),
     
+    # User Feedback API
+    path('feedback/', views.FeedbackAPIView.as_view(), name='user-feedback'),
 ]
 
