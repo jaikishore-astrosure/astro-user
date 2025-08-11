@@ -1,3 +1,4 @@
+import base64
 from rest_framework import serializers
 from common.utils import DEVICE_TYPE_CHOICE_LIST, LANGUAGE_CODE_CHOICE_LIST, LOGIN_TYPE_CHOICE_LIST, PLATFORM_TYPE_CHOICE_LIST
 
@@ -197,3 +198,45 @@ class BodyLocationSearchSerializer(serializers.Serializer):
 class ResponseLocationSearchSerializer(CommonResponseSerializer):
     body = serializers.ListSerializer(child=BodyLocationSearchSerializer(), help_text="A list of city search results, serialized using BodyCitySearchSerializer.")
 
+
+class FeedbackSerializer(serializers.Serializer):
+    feedback_text_1 = serializers.CharField(max_length=150 * 5, required=True, help_text="User's suggestion (max 150 words)")
+    feedback_text_2 = serializers.CharField(max_length=500 * 5, required=True, help_text="User's feedback (max 500 words)")
+    attachments = serializers.ListField(
+        child=serializers.CharField(),
+        required=False,
+        allow_empty=True,
+        help_text="List of base64 encoded image data (raw_binary_image_1, raw_binary_image_2)"
+    )
+
+    def validate_feedback_text_1(self, value):
+        if len(value.split()) > 150:
+            raise serializers.ValidationError("Suggestion cannot exceed 150 words.")
+        return value
+
+    def validate_feedback_text_2(self, value):
+        if len(value.split()) > 500:
+            raise serializers.ValidationError("Feedback cannot exceed 500 words.")
+        return value
+
+    def validate_attachments(self, value):
+        allowed_mime_types = ['image/png', 'image/jpeg']
+        for i, file_content_base64 in enumerate(value):
+            try:
+                decoded_content = base64.b64decode(file_content_base64)
+            except Exception:
+                raise serializers.ValidationError(f"Attachment {i+1} is not valid base64 encoded.")
+
+            if len(decoded_content) > 2 * 1024 * 1024:
+                raise serializers.ValidationError(f"Attachment {i+1} exceeds the 2MB size limit.")
+
+            if decoded_content.startswith(b'\x89PNG\r\n\x1a\n'):
+                mime_type = 'image/png'
+            elif decoded_content.startswith(b'\xFF\xD8\xFF'):
+                mime_type = 'image/jpeg'
+            else:
+                mime_type = 'application/octet-stream'
+
+            if mime_type not in allowed_mime_types:
+                raise serializers.ValidationError(f"Attachment {i+1} has an unsupported file type. Only PNG, JPG, JPEG are allowed.")
+        return value

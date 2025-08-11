@@ -16,13 +16,13 @@ class S3ServiceManager:
         )
         self.bucket_name = bucket_name
         
-    def put_file(self, file_data, object_name):
-        try: # Upload the image to S3
-            self.s3.put_object(  
+    def put_file(self, file_data, object_name, content_type='image/jpeg'):
+        try: # Upload the file to S3
+            self.s3.put_object(
                 Bucket=self.bucket_name,
                 Key=object_name,
                 Body=file_data,
-                ContentType='image/jpeg'  # Replace with the appropriate content type for your image
+                ContentType=content_type
             )
             return True
         except FileNotFoundError:
@@ -54,6 +54,30 @@ class S3ServiceManager:
             return False
         except Exception as e:
             print(f"Error uploading image: {e}")
+            return None
+    
+    def upload_feedback_attachment(self, profile_id, image_name, image_data, content_type):
+        try:
+            random_string = self.generate_random_id()
+            # Ensure image_name has an extension for proper file handling
+            if '.' not in image_name:
+                # Default to .png if no extension, or infer from content_type if possible
+                if 'png' in content_type:
+                    image_name += '.png'
+                elif 'jpeg' in content_type:
+                    image_name += '.jpeg'
+                elif 'jpg' in content_type:
+                    image_name += '.jpg'
+                else:
+                    image_name += '.bin' # Fallback for unknown binary
+
+            object_name = f"{settings.AWS_S3_FEEDBACK_ATTACHMENTS_UPLOAD_PATH}{profile_id}_{random_string}_{image_name}"
+            success = self.put_file(image_data, object_name, content_type)
+            if success:
+                return f"{settings.AWS_S3_CUSTOM_DOMAIN}/{object_name}"
+            return None
+        except Exception as e:
+            self.traceback_print(e)
             return None
     
     def delete_file(self, object_name):
