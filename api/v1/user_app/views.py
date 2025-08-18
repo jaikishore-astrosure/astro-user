@@ -873,6 +873,7 @@ class ResendOTPView(APIView):
             extracted_payload = prepare_jwt_data["payload"]
             extracted_payload = base64_to_dict(extracted_payload)
             default_language = extracted_payload.get('default_language', 'en')
+            is_whatsapp_enabled = extracted_payload.get("is_whatsapp_enabled", False)
 
             # pretty_print(extracted_payload)
             extracted_payload_email = extracted_payload.get(
@@ -923,7 +924,7 @@ class ResendOTPView(APIView):
                     mobile_number_with_country_code = [extracted_payload.get(
                         "country_code") + extracted_payload.get("mobile_number")]
                     send_otp_over_sms(
-                        token_hash, mobile_number_with_country_code, language=default_language)
+                        token_hash, mobile_number_with_country_code, language=default_language,is_whatsapp_enabled=is_whatsapp_enabled)
 
                 prepare_new_jwt_data = prepare_jwt_data_handler(
                     token_hash=prepare_jwt_data["token_key"],
