@@ -43,7 +43,8 @@ from common.services import (
     GeoIPServiceManager,
     S3ServiceManager,
     GeolocationServiceManager,
-    KeyDBServiceManager
+    KeyDBServiceManager,
+    EmailServiceManager # Added EmailServiceManager
 )
 
 from common import (
@@ -78,6 +79,128 @@ import logging
 logger = logging.getLogger(__name__)
 
 # Create your views here.
+
+class FeedbackAPIView(APIView):
+    authentication_classes = [CustomTokenAuthentication]
+    permission_classes = [UserPermission]
+    serializer_class = serializers.FeedbackSerializer
+
+    @extend_schema(
+        tags=["User Feedback"],
+        description='API to submit user feedback with optional attachments.',
+        summary="Submit User Feedback",
+        request=serializers.FeedbackSerializer,
+        responses={200: {"description": "Feedback submitted successfully."}, 400: {"description": "Bad Request"}, 500: {"description": "Internal Server Error"}}
+    )
+    def post(self, request, *args, **kwargs):
+        response = Response()
+        serializer = self.serializer_class(data=request.data)
+        if not serializer.is_valid():
+            return ApiResponse.bad_request(response=response, data=serializer.errors, message="Invalid data provided.")
+
+        user_id = request.user.get('id')
+        # profile_id = request.user.profile_id # Assuming profile_id is available in request.user
+
+        # Fetch user details from MongoDB
+        user_profile_query = {
+            "user_id": ObjectId(user_id),
+            'is_primary_profile': True,
+            'is_active': True
+        }
+        # user_profile = MongoDBServiceManager().read_document(
+        #     collection_name=MongoDBCollections.USER_PROFILE_COLLECTION,
+        #     query=user_profile_query
+        # )
+        user_profile = fetch_user_profile(query=user_profile_query)
+        profile_id = str(user_profile.get('_id'))
+        if not user_profile:
+            return ApiResponse.not_found(response=response, message="User profile not found.")
+
+        user_details = {
+            "user_id": str(user_profile.get('user_id')),
+            "user_name": user_profile.get('full_name') or user_profile.get('first_name'),
+            "phone_number": user_profile.get('mobile_number'),
+            "email": user_profile.get('email')
+        }
+
+        feedback_data = serializer.validated_data
+        attachments_base64_list = feedback_data.pop('attachments', [])
+        
+        uploaded_attachment_urls = []
+        email_attachments = {}
+        s3_manager = S3ServiceManager()
+
+        for i, file_content_base64 in enumerate(attachments_base64_list):
+            try:
+                decoded_content = base64.b64decode(file_content_base64)
+                
+                # Determine content type and generate filename
+                content_type = 'application/octet-stream'
+                file_extension = ''
+                if decoded_content.startswith(b'\x89PNG\r\n\x1a\n'):
+                    content_type = 'image/png'
+                    file_extension = '.png'
+                elif decoded_content.startswith(b'\xFF\xD8\xFF'):
+                    content_type = 'image/jpeg'
+                    file_extension = '.jpeg'
+                
+                filename = f"attachment_{i}_{int(datetime.now().timestamp())}{file_extension}"
+
+                attachment_url = s3_manager.upload_feedback_attachment(
+                    profile_id=profile_id,
+                    image_name=filename,
+                    image_data=decoded_content,
+                    content_type=content_type
+                )
+                if attachment_url:
+                    uploaded_attachment_urls.append(attachment_url)
+                    email_attachments[filename] = decoded_content # For email attachments
+                else:
+                    logger.error(f"Failed to upload attachment {filename} to S3.")
+            except Exception as e:
+                logger.error(f"Error processing attachment {i}: {e}")
+
+        # Store feedback in MongoDB
+        feedback_document = {
+            "user_id": ObjectId(user_id),
+            "profile_id": ObjectId(profile_id),
+            "feedback_text_1": feedback_data.get('feedback_text_1'),
+            "feedback_text_2": feedback_data.get('feedback_text_2'),
+            "attachments": uploaded_attachment_urls,
+            # "timestamp": datetime.now(pytz.utc)
+        }
+
+        try:
+            mongodb_service_manager_object = MongoDBServiceManager()
+            doc = mongodb_service_manager_object.create_document(
+                collection_name=MongoDBCollections.FEEDBACK_COLLECTION,
+                document=feedback_document
+            )
+            logger.info("Feedback stored in MongoDB successfully.")
+        except Exception as e:
+            logger.error(f"Failed to store feedback in MongoDB: {e}")
+            return ApiResponse.internal_server_error(response=response, message="Failed to store feedback.")
+        finally:
+            try:
+                if mongodb_service_manager_object:
+                    mongodb_service_manager_object.disconnect()
+            except Exception:
+                pass
+
+        email_manager = EmailServiceManager()
+        success, message = email_manager.send_feedback_email(
+            user_details=user_details,
+            feedback_data=feedback_data,
+            attachments=email_attachments
+        )
+
+        if success:
+            # Ensure all ObjectIds in the document are converted to strings for JSON serialization
+            feedback_document_for_response = {k: str(v) if isinstance(v, ObjectId) else v for k, v in feedback_document.items()}
+            return ApiResponse.success(response=response, data=feedback_document_for_response, message="Feedback submitted successfully.")
+        else:
+            logger.error(f"Failed to send feedback email: {message}")
+            return ApiResponse.internal_server_error(response=response, message="Failed to send feedback email.")
 
 
 class BUlkUpdateUserProfileView(APIView):
@@ -750,6 +873,7 @@ class ResendOTPView(APIView):
             extracted_payload = prepare_jwt_data["payload"]
             extracted_payload = base64_to_dict(extracted_payload)
             default_language = extracted_payload.get('default_language', 'en')
+            is_whatsapp_enabled = extracted_payload.get("is_whatsapp_enabled", False)
 
             # pretty_print(extracted_payload)
             extracted_payload_email = extracted_payload.get(
@@ -800,7 +924,7 @@ class ResendOTPView(APIView):
                     mobile_number_with_country_code = [extracted_payload.get(
                         "country_code") + extracted_payload.get("mobile_number")]
                     send_otp_over_sms(
-                        token_hash, mobile_number_with_country_code, language=default_language)
+                        token_hash, mobile_number_with_country_code, language=default_language,is_whatsapp_enabled=is_whatsapp_enabled)
 
                 prepare_new_jwt_data = prepare_jwt_data_handler(
                     token_hash=prepare_jwt_data["token_key"],
