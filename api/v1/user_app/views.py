@@ -197,10 +197,10 @@ class FeedbackAPIView(APIView):
         if success:
             # Ensure all ObjectIds in the document are converted to strings for JSON serialization
             feedback_document_for_response = {k: str(v) if isinstance(v, ObjectId) else v for k, v in feedback_document.items()}
-            return ApiResponse.success(response=response, data=feedback_document_for_response, message="Feedback submitted successfully.")
+            return ApiResponse.success(response=response, data=feedback_document_for_response, message="Thanks for submitting the feedback")
         else:
             logger.error(f"Failed to send feedback email: {message}")
-            return ApiResponse.internal_server_error(response=response, message="Failed to send feedback email.")
+            return ApiResponse.internal_server_error(response=response, message="Failed to submit the feedback.")
 
 
 class BUlkUpdateUserProfileView(APIView):
