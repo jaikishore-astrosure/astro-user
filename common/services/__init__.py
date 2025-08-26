@@ -11,6 +11,7 @@ from .aws import S3ServiceManager
 from .astrologyapi import AstrologyApiClient
 from .geolocation import GeolocationServiceManager
 from .keydb import KeyDBServiceManager
+from .slack import SlackServiceManager
 
 __all__ = ['MongoDBServiceManager', 
            'GridFSServiceManager',
@@ -23,4 +24,5 @@ __all__ = ['MongoDBServiceManager',
            'S3ServiceManager',
            'AstrologyApiClient',
            'GeolocationServiceManager',
-           'KeyDBServiceManager']
+           'KeyDBServiceManager',
+           'SlackServiceManager']
