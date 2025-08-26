@@ -44,7 +44,8 @@ from common.services import (
     S3ServiceManager,
     GeolocationServiceManager,
     KeyDBServiceManager,
-    EmailServiceManager # Added EmailServiceManager
+    EmailServiceManager, # Added EmailServiceManager
+    SlackServiceManager
 )
 
 from common import (
@@ -119,7 +120,7 @@ class FeedbackAPIView(APIView):
         user_details = {
             "user_id": str(user_profile.get('user_id')),
             "user_name": user_profile.get('full_name') or user_profile.get('first_name'),
-            "phone_number": user_profile.get('mobile_number'),
+            "mobile_number": f"{user_profile.get('country_code', '')}-{user_profile.get('mobile_number')}",
             "email": user_profile.get('email')
         }
 
@@ -187,6 +188,8 @@ class FeedbackAPIView(APIView):
             except Exception:
                 pass
 
+        self.send_slack_notification(user_profile, feedback_data, uploaded_attachment_urls)
+
         email_manager = EmailServiceManager()
         success, message = email_manager.send_feedback_email(
             user_details=user_details,
@@ -201,8 +204,28 @@ class FeedbackAPIView(APIView):
         else:
             logger.error(f"Failed to send feedback email: {message}")
             return ApiResponse.internal_server_error(response=response, message="Failed to submit the feedback.")
-
-
+        
+    def send_slack_notification(self, user_profile, feedback_data, image_urls=[]):
+        # Send feedback to Slack
+        slack_manager = SlackServiceManager()
+        slack_message = f"New feedback from {user_profile.get('full_name', 'N/A')} (User ID: {user_profile.get('user_id', 'N/A')})"
+        message = f"""
+        New User Feedback Received!
+        
+        *Name:* {user_profile.get('full_name', 'N/A')}
+        *Email:* {user_profile.get('email', 'N/A')}
+        *Contact Number:* {user_profile.get('country_code', '')}-{user_profile.get('mobile_number', 'N/A')}
+        *Suggestion:* {feedback_data.get('feedback_text_1', 'N/A')}
+        *Details:* {feedback_data.get('feedback_text_2', 'N/A')}
+        """
+        slack_success, slack_response_message = slack_manager.send_message(
+            message_header=slack_message,
+            message=message,
+            images=image_urls
+        )
+        if not slack_success:
+            logger.error(f"Failed to send Slack notification: {slack_response_message}")
+        return slack_success
 class BUlkUpdateUserProfileView(APIView):
     authentication_classes = []
     permission_classes = [AllowAny]
