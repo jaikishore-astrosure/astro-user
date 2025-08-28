@@ -1625,11 +1625,11 @@ class UserProfileCreateRetrieveUpdateDeleteView(APIView):
                 message="User profile not found. Please verify the profile ID and try again."
             )
 
-        if 'panchang_preferred_location' not in profile:
+        if not profile.get('panchang_preferred_location'):
             profile['panchang_preferred_location'] = profile.get(
-                'place_of_birth', {})
+                'current_location', {})
 
-        if 'planetary_positions_location' not in profile:
+        if profile.get('planetary_positions_location'):
             profile['planetary_positions_location'] = profile.get(
                 'place_of_birth', {})
 
@@ -1908,7 +1908,10 @@ class UserProfileCreateRetrieveUpdateDeleteView(APIView):
             "is_default": 1,
             "profile_image_url": 1,
             "created_at": 1,
-            "is_previous_login": 1
+            "is_previous_login": 1,
+            'panchang_preferred_location': 1,
+            'planetary_positions_location': 1,
+            'routine_tracks': 1
         }
 
         profile = await fetch_user_profile_async(query=query, projection=projection)
@@ -2181,7 +2184,7 @@ class UserProfileCreateRetrieveUpdateDeleteView(APIView):
             payload['current_location'] = root_profile.get(
                 'current_location', {}) or payload.get('place_of_birth', {})
 
-        if 'panchang_preferred_location' not in payload:
+        if not payload.get('panchang_preferred_location', {}):
             payload['panchang_preferred_location'] = root_profile.get(
                 'current_location', {})
 
@@ -2419,11 +2422,11 @@ class ListUserProfilesView(APIView):
             for profile in user_profiles:
                 profile['profile_id'] = str(profile.pop('_id'))
 
-                if 'panchang_preferred_location' not in profile:
+                if not profile.get('panchang_preferred_location'):
                     profile['panchang_preferred_location'] = profile.get(
-                        'place_of_birth', {})
+                        'current_location', {})
 
-                if 'planetary_positions_location' not in profile:
+                if not profile.get('planetary_positions_location'):
                     profile['planetary_positions_location'] = profile.get(
                         'place_of_birth', {})
 
