@@ -2181,6 +2181,10 @@ class UserProfileCreateRetrieveUpdateDeleteView(APIView):
             payload['current_location'] = root_profile.get(
                 'current_location', {}) or payload.get('place_of_birth', {})
 
+        if 'panchang_preferred_location' not in payload:
+            payload['panchang_preferred_location'] = root_profile.get(
+                'current_location', {})
+
         updated_document.update({
             **payload,
             'date_of_join': date_of_join,
