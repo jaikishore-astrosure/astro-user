@@ -96,8 +96,7 @@ class FeedbackAPIView(APIView):
     def post(self, request, *args, **kwargs):
         response = Response()
         serializer = self.serializer_class(data=request.data)
-        if not serializer.is_valid():
-            return ApiResponse.bad_request(response=response, data=serializer.errors, message="Invalid data provided.")
+        serializer.is_valid(raise_exception=True)
 
         user_id = request.user.get('id')
         # profile_id = request.user.profile_id # Assuming profile_id is available in request.user
