@@ -694,9 +694,11 @@ class UpdateInsightsRelatedInformationAsync:
     
         BACKEND_DOMAIN_URL = settings.BACKEND_DOMAIN_URL
         print("START CHARTS: update_chart_related_information_thread")
+        birth_chart_url = f"{BACKEND_DOMAIN_URL}/api/v1/horoscope/chart/json/?chart_id=1&profile_id={profile_id}&X_user_id={user_id}"
         navamansha_chart_url = f"{BACKEND_DOMAIN_URL}/api/v1/horoscope/chart/json/?chart_id=2&profile_id={profile_id}&X_user_id={user_id}"
         sun_chart_url = f"{BACKEND_DOMAIN_URL}/api/v1/horoscope/chart/json/?chart_id=11&profile_id={profile_id}&X_user_id={user_id}"
         moon_char_url = f"{BACKEND_DOMAIN_URL}/api/v1/horoscope/chart/json/?chart_id=12&profile_id={profile_id}&X_user_id={user_id}"
+        requests.get(url=birth_chart_url, headers=headers)
         requests.get(url=navamansha_chart_url, headers=headers)
         requests.get(url=sun_chart_url, headers=headers)
         requests.get(url=moon_char_url, headers=headers)
@@ -836,9 +838,11 @@ class UpdateInsightRelatedInformationThread:
         requests.get(url=predictions_url, headers=headers)
         
         print("START CHARTS: update_chart_related_information_thread")
+        birth_chart_url = f"{BACKEND_DOMAIN_URL}/api/v1/horoscope/chart/json/?chart_id=1&profile_id={profile_id}&X_user_id={user_id}"
         navamansha_chart_url = f"{BACKEND_DOMAIN_URL}/api/v1/horoscope/chart/json/?chart_id=2&profile_id={profile_id}&X_user_id={user_id}"
         sun_chart_url = f"{BACKEND_DOMAIN_URL}/api/v1/horoscope/chart/json/?chart_id=11&profile_id={profile_id}&X_user_id={user_id}"
         moon_char_url = f"{BACKEND_DOMAIN_URL}/api/v1/horoscope/chart/json/?chart_id=12&profile_id={profile_id}&X_user_id={user_id}"
+        requests.get(url=birth_chart_url, headers=headers)
         requests.get(url=navamansha_chart_url, headers=headers)
         requests.get(url=sun_chart_url, headers=headers)
         requests.get(url=moon_char_url, headers=headers)
