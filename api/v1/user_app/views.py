@@ -1624,11 +1624,11 @@ class UserProfileCreateRetrieveUpdateDeleteView(APIView):
                 message="User profile not found. Please verify the profile ID and try again."
             )
 
-        if 'panchang_preferred_location' not in profile:
+        if not profile.get('panchang_preferred_location'):
             profile['panchang_preferred_location'] = profile.get(
-                'place_of_birth', {})
+                'current_location', {})
 
-        if 'planetary_positions_location' not in profile:
+        if profile.get('planetary_positions_location'):
             profile['planetary_positions_location'] = profile.get(
                 'place_of_birth', {})
 
@@ -1907,7 +1907,10 @@ class UserProfileCreateRetrieveUpdateDeleteView(APIView):
             "is_default": 1,
             "profile_image_url": 1,
             "created_at": 1,
-            "is_previous_login": 1
+            "is_previous_login": 1,
+            'panchang_preferred_location': 1,
+            'planetary_positions_location': 1,
+            'routine_tracks': 1
         }
 
         profile = await fetch_user_profile_async(query=query, projection=projection)
@@ -2180,6 +2183,10 @@ class UserProfileCreateRetrieveUpdateDeleteView(APIView):
             payload['current_location'] = root_profile.get(
                 'current_location', {}) or payload.get('place_of_birth', {})
 
+        if not payload.get('panchang_preferred_location', {}):
+            payload['panchang_preferred_location'] = root_profile.get(
+                'current_location', {})
+
         updated_document.update({
             **payload,
             'date_of_join': date_of_join,
@@ -2414,11 +2421,11 @@ class ListUserProfilesView(APIView):
             for profile in user_profiles:
                 profile['profile_id'] = str(profile.pop('_id'))
 
-                if 'panchang_preferred_location' not in profile:
+                if not profile.get('panchang_preferred_location'):
                     profile['panchang_preferred_location'] = profile.get(
-                        'place_of_birth', {})
+                        'current_location', {})
 
-                if 'planetary_positions_location' not in profile:
+                if not profile.get('planetary_positions_location'):
                     profile['planetary_positions_location'] = profile.get(
                         'place_of_birth', {})
 
@@ -2643,6 +2650,16 @@ class EmailUpdateView(APIView):
 
         user_email = request.data.get('email', None)
         user_email = user_email.lower() if user_email else None
+        projection = {"default_language": 1, "email": 1}
+        query = {
+            # '_id': ObjectId(profile_id),
+            'user_id': ObjectId(user_id),
+            'is_primary_profile': True,
+            'is_active': True,
+        }
+        user_profile = fetch_user_profile(query=query, projection=projection)
+        default_language = user_profile.get("default_language")
+        language_config = get_language_config(language=default_language)
 
         if not user_email:
             return ApiResponse.error(response=response, data={"error": "Email address is required"}, message="Email address is required")
@@ -2654,15 +2671,31 @@ class EmailUpdateView(APIView):
         extracted_payload = extract_jwt_payload(token=token)
 
         token_hash = extracted_payload.get('token_key')
+        
+        admin_flag = extracted_payload.get("user_type") == "admin"
 
-        projection = {"default_language": 1, "email": 1}
-        query = {
-            # '_id': ObjectId(profile_id),
-            'user_id': ObjectId(user_id),
-            'is_primary_profile': True,
-            'is_active': True,
-        }
-        user_profile = fetch_user_profile(query=query, projection=projection)
+        vault_manager_object = VaultServiceManager()
+        _, _, _, _, _, user_blocked, remaining_hour, remaining_minutes = vault_manager_object.validate_user(request_type_login=True, user_id=user_id, raw_password=None, admin=admin_flag)
+        
+        if user_blocked and (remaining_hour > 0 or remaining_minutes > 0):
+
+            if remaining_hour == 0 and remaining_minutes > 0:
+                blocked_error_message = language_config.get(
+                    'otp_block_error_minute_message').format(remaining_minutes)
+            else:
+                blocked_error_message = language_config.get(
+                    'otp_block_error_message').format(remaining_hour, remaining_minutes)
+
+            response_data = {
+                'otp_block_status': user_blocked,
+                'error': blocked_error_message
+            }
+
+            response = ApiResponse.user_blocked(
+                response=response, data=response_data, message=language_config.get('user_blocked_message'))
+            
+            return response
+        
 
         if not user_profile:
             return ApiResponse.error(
@@ -2707,9 +2740,6 @@ class EmailUpdateView(APIView):
                 },
                 message="The email address already exists in the system. Please provide a different email address."
             )
-
-        default_language = user_profile.get("default_language")
-        language_config = get_language_config(language=default_language)
 
         verification_status = send_verification_otp_mail(
             recipient_email=user_email, token_hash=token_hash, language=default_language)
@@ -2931,9 +2961,9 @@ class VerifyEmailOTPView(APIView):
 
         vault_manager_object = VaultServiceManager()
 
-        login_success, success, _, _, _, expiry, _, message, user_blocked, _, _ = vault_manager_object.authenticate_otp(
+        login_success, success, token_hash, token_secret_path, otp_counter, expiry, user_email, message, user_blocked, remaining_hour, remaining_minutes = vault_manager_object.authenticate_otp(
             otp=email_otp, token_hash=token_hash)
-
+        
         if user_blocked:
             return ApiResponse.error(
                 response=response,
@@ -2943,6 +2973,26 @@ class VerifyEmailOTPView(APIView):
                 },
                 message="Your account is blocked. Please contact support for assistance."
             )
+
+        if not login_success and otp_counter > 0:
+
+            if otp_counter == 1:
+                message = language_config.get(
+                    'otp_failed_one_time_message')
+            elif otp_counter in [2, 3]:
+                message = language_config.get('otp_failed_two_three_time_message').format(
+                    otp_counter, Constants.OTP_MAX_TRIES)
+            elif otp_counter == 4:
+                message = language_config.get('otp_failed_four_time_message').format(
+                    otp_counter, Constants.OTP_MAX_TRIES)
+            else:  # ATTEMPT 5
+                # otp_block_error_minute_message
+                if remaining_hour == 0 and remaining_minutes > 0:
+                    message = language_config.get(
+                        'otp_block_error_minute_message').format(remaining_minutes)
+                else:
+                    message = language_config.get('otp_block_error_message').format(
+                        remaining_hour, remaining_minutes)
 
         if login_success and success:
             query = {
@@ -3025,9 +3075,9 @@ class VerifyEmailOTPView(APIView):
                 response=response,
                 data={
                     "error_code": "INVALID_OTP",
-                    "error": "The OTP you entered is invalid. Please check and try again."
+                    "error": message
                 },
-                message="The OTP you entered is invalid. Please verify the OTP and try again."
+                message=message
             )
 
 
@@ -3396,11 +3446,38 @@ class VerifyMobileOTPView(APIView):
 
         vault_manager_object = VaultServiceManager()
 
-        login_success, success, _, _, _, expiry, _, message, user_blocked, _, _ = vault_manager_object.authenticate_otp(
+        login_success, success, token_hash, token_secret_path, otp_counter, expiry, user_email, message, user_blocked, remaining_hour, remaining_minutes = vault_manager_object.authenticate_otp(
             otp=email_otp, token_hash=token_hash)
 
         if user_blocked:
-            return ApiResponse.user_blocked(response=response, data={"error": "User is blocked"})
+            return ApiResponse.error(
+                response=response,
+                data={
+                    "error_code": "USER_BLOCKED",
+                    "error": "Your account has been blocked. Please contact support for further assistance."
+                },
+                message="Your account is blocked. Please contact support for assistance."
+            )
+
+        if not login_success and otp_counter > 0:
+
+            if otp_counter == 1:
+                message = language_config.get(
+                    'otp_failed_one_time_message')
+            elif otp_counter in [2, 3]:
+                message = language_config.get('otp_failed_two_three_time_message').format(
+                    otp_counter, Constants.OTP_MAX_TRIES)
+            elif otp_counter == 4:
+                message = language_config.get('otp_failed_four_time_message').format(
+                    otp_counter, Constants.OTP_MAX_TRIES)
+            else:  # ATTEMPT 5
+                # otp_block_error_minute_message
+                if remaining_hour == 0 and remaining_minutes > 0:
+                    message = language_config.get(
+                        'otp_block_error_minute_message').format(remaining_minutes)
+                else:
+                    message = language_config.get('otp_block_error_message').format(
+                        remaining_hour, remaining_minutes)
 
         if login_success and success:
 
@@ -3482,15 +3559,15 @@ class VerifyMobileOTPView(APIView):
                 'mobile_number_updated_successfully_message')
 
             return ApiResponse.success(response=response, data={"message": "Mobile number updated successfully."}, message=message)
-
-        return ApiResponse.error(
-            response=response,
-            data={
-                "error_code": "INVALID_OTP",
-                "error": "The OTP you entered is invalid. Please check and try again."
-            },
-            message="The OTP you entered is invalid. Please verify the OTP and try again."
-        )
+        else:
+            return ApiResponse.error(
+                response=response,
+                data={
+                    "error_code": "INVALID_OTP",
+                    "error": message
+                },
+                message=message
+            )
 
 
 class DeleteAccountView(APIView):
