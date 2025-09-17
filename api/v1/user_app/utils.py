@@ -881,3 +881,14 @@ class UpdateInsightRelatedInformationThread:
         
         requests.get(url=api_url, headers=headers)
 
+def get_currency_wise_banners(data, currency, language):
+    result = {"banners": {}}
+
+    for section, section_data in data.get("banners", {}).items():
+        # Check if the desired language exists
+        if language in section_data:
+            # Extract the banners for the specified currency (or empty list if not present)
+            currency_banners = section_data[language].get(currency, [])
+            result["banners"][section] = {language: currency_banners}
+
+    return result
