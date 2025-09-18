@@ -27,7 +27,7 @@ from api.v1.user_app.utils import (prepare_jwt_data_handler, create_jwt_token,
                                    update_user_profile_related_information_async,
                                    update_user_profile_related_information,
                                    UpdateInsightsRelatedInformationAsync,
-                                   UpdateInsightRelatedInformationThread)
+                                   UpdateInsightRelatedInformationThread, get_currency_wise_banners)
 
 from api.v1.user_app.horoscope_utils import (
     get_advanced_panchang, get_basic_panchang)
@@ -4364,9 +4364,12 @@ class GlobalBannerConfigAPIView(APIView):
 
             request_data = request.query_params.dict()
             default_language = request_data.get('language', 'en')
+            currency = request_data.get('currency', 'INR')
 
-            banners_list = GlobalBannersModel.get_banners_list(
+            raw_banners_list = GlobalBannersModel.get_banners_list(
                 default_language=default_language)
+            
+            banners_list = get_currency_wise_banners(raw_banners_list, currency, default_language)
 
             if banners_list:
 
