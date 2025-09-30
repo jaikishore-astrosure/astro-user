@@ -1129,7 +1129,8 @@ class VerifyOTPView(APIView):
                     "is_primary_profile": 1,
                     "profile_image_url": 1,
                     "panchang_preferred_location": 1,
-                    "planetary_positions_location": 1
+                    "planetary_positions_location": 1,
+                    "birth_ascendant_sign": 1,
                 }
 
                 query = {
@@ -2398,7 +2399,8 @@ class ListUserProfilesView(APIView):
                 "panchang_preferred_location": 1,
                 "planetary_positions_location": 1,
                 "is_premium": 1,
-                "birth_moon_sign": 1
+                "birth_moon_sign": 1,
+                "birth_ascendant_sign": 1,
             }
             query = {
                 "user_id": ObjectId(user_id),
