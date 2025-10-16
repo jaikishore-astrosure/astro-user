@@ -240,3 +240,12 @@ class FeedbackSerializer(serializers.Serializer):
             if mime_type not in allowed_mime_types:
                 raise serializers.ValidationError(f"Attachment {i+1} has an unsupported file type. Only PNG, JPG, JPEG are allowed.")
         return value
+
+
+class RedeemCouponRequestSerializer(serializers.Serializer):
+    coupon_code = serializers.CharField(required=True)
+
+class RedeemCouponResponseSerializer(serializers.Serializer):
+    status = serializers.CharField(required=True)
+    title = serializers.CharField(required=True)
+    message = serializers.CharField(required=True)

@@ -209,3 +209,71 @@ def deactivate_user(user_id):
     
     return True, "Successfully deactivated user"
 
+
+def fetch_user_subcription(query, projection={}):
+    """
+    Fetches a user profile based on the given query.
+
+    Args:
+        query (dict): The query to filter the user profile.
+        projection (dict, optional): The projection to apply to the query. Defaults to {}.
+
+    Returns:
+        The user profile document if found, or None if not.
+    """
+    mongodb_service_manager_object = MongoDBServiceManager()
+    user_profiles_collection = MongoDBCollections.USER_SUBSCRIPTION
+    
+    document = mongodb_service_manager_object.read_document(collection_name=user_profiles_collection, query=query, projection=projection)
+            
+    return document
+
+def create_user_subscription(payload, subscription_end_timestamp):
+    user_subscription_collection = MongoDBCollections.USER_SUBSCRIPTION
+        
+    db_name = settings.MONGODB_PRIMARY_DB_NAME
+    mongodb_manager = MongoDBServiceManager(db_name=db_name)
+
+    # Extract user_id from payload
+    user_id = payload.get("user_id")
+    if not user_id:
+        raise ValueError("user_id is required in the payload.")
+
+    # Convert user_id to MongoDB ObjectId if needed
+    if isinstance(user_id, str):
+        user_id = ObjectId(user_id)
+
+    # Define filter to find existing document by user_id
+    # filter_query = {"user_id": user_id}
+    # payload['subscription_valid_till'] = subscription_end_timestamp
+    # payload['subscription_status'] = 'active'
+    # print(f"\n\n ==>> UPDATING USER SUBSCRIPTION payload: {payload}")
+
+    # # Check if document exists
+    # existing_document = mongodb_manager.read_document(user_subscription_collection, filter_query)
+    
+    # if existing_document:
+    #     # # Document exists → Update it
+    #     document = mongodb_manager.update_document(
+    #         collection_name=user_subscription_collection, 
+    #         query=filter_query, 
+    #         update_data=payload  # Ensure only necessary fields are updated
+    #     )
+    # else:
+    #     # Document does not exist → Create new one
+    document = mongodb_manager.create_document(
+        collection_name=user_subscription_collection, 
+        document=payload
+    )
+
+    return document
+
+
+def update_user_profile(find_query, update_query):
+    user_collection = MongoDBCollections.USER_PROFILE_COLLECTION
+    
+    db_name = settings.MONGODB_PRIMARY_DB_NAME
+    mongodb_manager = MongoDBServiceManager(db_name=db_name)
+    document = mongodb_manager.update_document(collection_name=user_collection, query=find_query, update_data=update_query)
+    return document
+

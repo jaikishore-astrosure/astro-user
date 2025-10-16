@@ -80,6 +80,7 @@ class MongoDBCollections:
     USER_DEVICE_TOKENS_COLLECTION = 'user_device_tokens'
     USER_COLLECTION = 'registered_users'
     USER_PROFILE_COLLECTION = 'user_profiles'
+    USER_SUBSCRIPTION = "user_subscription"
     
     WORLD_CITIES_COLLECTION = 'world_cities'
     
@@ -97,4 +98,4 @@ class MongoDBCollections:
     FEEDBACK_COLLECTION = 'feedback'
 
     BANNERS_CONFIG = "banners_config"
-    
+    COUPONS_COLLECTION = 'coupons'
