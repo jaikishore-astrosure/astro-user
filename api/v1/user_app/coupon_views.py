@@ -37,10 +37,10 @@ class RedeemCouponAPIView(APIView):
 
                 coupon = CouponModel.find_one({'coupon_code': coupon_code})
                 if not coupon:
-                    return ApiResponse.error(response=response,data={'title': "Coupon Invalid!", 'error': "Your coupon is invalid, you can try again with a new coupon."}, message="Coupon not found.")
+                    return ApiResponse.error(response=response,data={'title': "Invalid Coupon!", 'error': "The coupon you entered is invalid. Please try again with a valid coupon."}, message="The coupon you entered is invalid. Please try again with a valid coupon.")
 
                 if not coupon.get('is_active'):
-                    return ApiResponse.error(response=response,data={'title': "Coupon Invalid!", 'error': "Your coupon is invalid, you can try again with a new coupon."}, message="This coupon is not active.")
+                    return ApiResponse.error(response=response,data={'title': "Invalid Coupon!", 'error': "The coupon you entered is invalid. Please try again with a valid coupon."}, message="The coupon you entered is invalid. Please try again with a valid coupon.")
                 
                 plan_id = coupon.get('plan_id')
                 now = int(datetime.now().timestamp())
@@ -51,10 +51,10 @@ class RedeemCouponAPIView(APIView):
                 #     return ApiResponse.error(response=response,data={'error': "Coupon Not Yet Valid"}, message="This coupon is not yet valid.")
 
                 if valid_till and now > valid_till:
-                    return ApiResponse.error(response=response,data={'title': "Coupon Expired!", 'error': "Your coupon has been expired, you can try again with a new coupon."}, message="This coupon has expired.")
+                    return ApiResponse.error(response=response,data={'title': "Coupon Expired!", 'error': "This coupon has expired. Please try again with a new one."}, message="This coupon has expired. Please try again with a new one.")
 
                 if coupon.get('is_redeemed'):
-                    return ApiResponse.error(response=response,data={'title': "Coupon Already Redeemed!", 'error': "Your coupon has already been redeemed, you can try again with a new coupon."}, message="This coupon has already been redeemed.")
+                    return ApiResponse.error(response=response,data={'title': "Coupon Already Redeemed!", 'error': "This coupon has already been redeemed. Try a new one."}, message="This coupon has already been redeemed. Try a new one.")
 
                 user_profile_query = {
                     "user_id": ObjectId(user_id),
@@ -80,7 +80,7 @@ class RedeemCouponAPIView(APIView):
                 
                 is_subscription_active = user_subscription.get('is_subscription_active', None) and user_subscription.get('user_id', None)
                 if is_subscription_active:
-                    return ApiResponse.error(response=response,data={'title': "User Already Subscribed!", 'error': "You are already subscribed to the app, you can use the app for better experience."}, message="you already subscribed user.")
+                    return ApiResponse.error(response=response,data={'title': "Already Subscribed!", 'error': "You are already a subscribed user, you can use the app for better experience."}, message="You are already a subscribed user, you can use the app for better experience.")
 
                 if not is_subscription_active:
                     success = self.create_subscription_for_one_month_free_trial(user_id, plan_id, is_test_user)
@@ -93,7 +93,7 @@ class RedeemCouponAPIView(APIView):
                 )
 
                 if updated_coupon:
-                    return ApiResponse.success(response=response,data={'title': "Coupon Redeemed!", 'message': "Your 30 days subscription has been activated, you can use the app for better experience."}, message="The coupon has been successfully redeemed.")
+                    return ApiResponse.success(response=response,data={'title': "Coupon Redeemed!", 'message': "Your 30-day subscription has been activated, you can use the app for better experience."}, message="Your 30-day subscription has been activated, you can use the app for better experience.")
                 else:
                     return ApiResponse.error(response=response,data={'error': "Redemption Failed"}, message="The coupon could not be redeemed.")
                 
