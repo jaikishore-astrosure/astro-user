@@ -97,4 +97,46 @@ class GlobalBannersModel:
         finally:
             print('The try-except block is finished')
             mongo_db_client.disconnect()
+
+
+class CouponModel:
+    collection_name = MongoDBCollections.COUPONS_COLLECTION
+
+    @classmethod
+    def find_one(cls, query, projection={}):
+        try:
+            if not projection:
+                projection = {
+                    '_id': 0
+                }
+            mongo_db_client = MongoDBServiceManager(db_name=settings.MONGODB_PRIMARY_DB_NAME)
+            result = mongo_db_client.read_document(
+                collection_name=cls.collection_name,
+                query=query,
+                projection=projection
+            )
+            return result
+        except Exception as e:
+            print(f'Error: {e}')
+            print('Something went wrong')
+            return None
+        finally:
+            mongo_db_client.disconnect()
+
+    @classmethod
+    def find_one_and_update(cls, query, update):
+        try:
+            mongo_db_client = MongoDBServiceManager(db_name=settings.MONGODB_PRIMARY_DB_NAME)
+            result = mongo_db_client.update_and_return_modified(
+                collection_name=cls.collection_name,
+                query=query,
+                update_data=update
+            )
+            return result
+        except Exception as e:
+            print(f'Error: {e}')
+            print('Something went wrong')
+            return None
+        finally:
+            mongo_db_client.disconnect()
          
