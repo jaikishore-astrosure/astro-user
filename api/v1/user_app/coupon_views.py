@@ -96,7 +96,7 @@ class RedeemCouponAPIView(APIView):
                 if is_fresh_user and updated_coupon:
                     return ApiResponse.success(response=response,data={'header':"You’re all set!", 'title': "Enjoy 30 days of free subscription!", 'message': "Starting today."}, message="Starting today.")
                 elif updated_coupon:
-                    return ApiResponse.success(response=response,data={'header':"A special treat for you!", 'title': "Your 30-day free subscription is now active!", 'message': "The coupon has been redeemed successfully."}, message="The coupon has been redeemed successfully.")
+                    return ApiResponse.success(response=response,data={'header':"A special treat for you!", 'title': "Your 30-day free subscription is now active!", 'message': ""}, message="The coupon has been redeemed successfully.")
                 else:
                     return ApiResponse.error(response=response,data={'header':"", 'title': "Redemption Failed", 'error': "Redemption Failed"}, message="The coupon could not be redeemed.")
 
