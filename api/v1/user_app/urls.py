@@ -3,10 +3,12 @@ from django.urls import path
 # CUSTOM APP LOAD
 from . import views
 from .conf_views import SubscriptionMasterAdminAPIView, AppVersionManagementAPIView
+from .coupon_views import RedeemCouponAPIView
 
 
 urlpatterns = [
     
+    path('redeem-coupon/', RedeemCouponAPIView.as_view(), name='redeem-coupon'),
     path('profile/bulk/update/', views.BUlkUpdateUserProfileView.as_view(), name='bulk-user-profile-update'),
     
     # USER PROFILE APIS

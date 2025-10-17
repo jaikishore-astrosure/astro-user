@@ -2401,6 +2401,7 @@ class ListUserProfilesView(APIView):
                 "is_premium": 1,
                 "birth_moon_sign": 1,
                 "birth_ascendant_sign": 1,
+                "relationship":1
             }
             query = {
                 "user_id": ObjectId(user_id),
@@ -2442,6 +2443,19 @@ class ListUserProfilesView(APIView):
             primary_profile = [prof for prof in user_profiles if prof.get('is_primary_profile', True)]
             
             primary_profile = primary_profile[0] if len(primary_profile) > 0 else {}
+
+            # ---- NEW LOGIC: Add has_<relationship> flags ----
+            if primary_profile:
+                relationships = set()
+                for prof in user_profiles:
+                    rel = prof.get("relationship")
+                    if rel and isinstance(rel, str):
+                        rel = rel.strip().lower()
+                        if rel:
+                            relationships.add(rel)
+
+                for rel in relationships:
+                    primary_profile[f"has_{rel}"] = True
             
             max_profile_allowed = self._get_max_profiles_allowed(primary_profile)
         

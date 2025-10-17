@@ -18,6 +18,8 @@ from config import Constants, MongoDBCollections
 from bson import ObjectId
 import asyncio
 import httpx
+from dateutil.relativedelta import relativedelta
+from datetime import timezone as dt_timezone
 
 from common.utils import get_language_config
 
@@ -892,3 +894,32 @@ def get_currency_wise_banners(data, currency, language):
             result["banners"][section] = {language: currency_banners}
 
     return result
+
+
+def get_subscription_end_date(epoch_str: str, frequency: str) -> tuple:
+    # Convert epoch string to integer and adjust for milliseconds
+    epoch = int(epoch_str) / 1000  # Convert from milliseconds to seconds
+    
+    # Convert epoch to UTC datetime
+    start_date = datetime.fromtimestamp(epoch, tz=dt_timezone.utc)
+    
+    # Determine time delta based on frequency
+    if frequency == "monthly":
+        future_date = start_date + relativedelta(months=1)
+    elif frequency == "quarterly":
+        future_date = start_date + relativedelta(months=3)
+    elif frequency == "yearly":
+        future_date = start_date + relativedelta(years=1)
+    elif frequency == "day":
+        future_date = start_date + relativedelta(days=7)
+    elif frequency == "weekly":
+        future_date = start_date + relativedelta(days=7)
+    else:
+        raise ValueError("Invalid frequency. Choose from 'monthly', 'quarterly', or 'yearly'.")
+    
+    # Calculate one extra day after the subscription end date
+    extra_day = future_date + timedelta(days=1)
+
+    # Return both dates as a tuple
+    # return future_date.strftime("%Y-%m-%d"), extra_day.strftime("%Y-%m-%d")
+    return future_date, extra_day
