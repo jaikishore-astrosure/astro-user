@@ -89,7 +89,7 @@ class RedeemCouponAPIView(APIView):
                 
                 updated_coupon = CouponModel.find_one_and_update(
                     {'coupon_code': coupon_code},
-                    {'is_redeemed': False}
+                    {'is_redeemed': True,'redeemed_at':now}
                 )
                 user_join_date = user_profile.get('created_at', None)
                 is_fresh_user = (user_join_date and user_join_date.date() == datetime.now().date())
