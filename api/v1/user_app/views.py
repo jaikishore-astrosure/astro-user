@@ -1165,15 +1165,18 @@ class VerifyOTPView(APIView):
 
             if not login_success and otp_counter > 0:
 
-                if otp_counter == 1:
+                # if otp_counter == 1:
+                #     message = language_config.get(
+                #         'otp_failed_one_time_message')
+                # elif otp_counter in [2, 3]:
+                #     message = language_config.get('otp_failed_two_three_time_message').format(
+                #         otp_counter, Constants.OTP_MAX_TRIES)
+                # elif otp_counter == 4:
+                #     message = language_config.get('otp_failed_four_time_message').format(
+                #         otp_counter, Constants.OTP_MAX_TRIES)
+                if otp_counter < Constants.OTP_MAX_TRIES:
                     message = language_config.get(
-                        'otp_failed_one_time_message')
-                elif otp_counter in [2, 3]:
-                    message = language_config.get('otp_failed_two_three_time_message').format(
-                        otp_counter, Constants.OTP_MAX_TRIES)
-                elif otp_counter == 4:
-                    message = language_config.get('otp_failed_four_time_message').format(
-                        otp_counter, Constants.OTP_MAX_TRIES)
+                        'Invalid_otp_please_try_again')
                 else:  # ATTEMPT 5
                     user_block_status = True
                     # otp_block_error_minute_message
@@ -2992,15 +2995,18 @@ class VerifyEmailOTPView(APIView):
 
         if not login_success and otp_counter > 0:
 
-            if otp_counter == 1:
+            # if otp_counter == 1:
+            #     message = language_config.get(
+            #         'otp_failed_one_time_message')
+            # elif otp_counter in [2, 3]:
+            #     message = language_config.get('otp_failed_two_three_time_message').format(
+            #         otp_counter, Constants.OTP_MAX_TRIES)
+            # elif otp_counter == 4:
+            #     message = language_config.get('otp_failed_four_time_message').format(
+            #         otp_counter, Constants.OTP_MAX_TRIES)
+            if otp_counter < Constants.OTP_MAX_TRIES:
                 message = language_config.get(
-                    'otp_failed_one_time_message')
-            elif otp_counter in [2, 3]:
-                message = language_config.get('otp_failed_two_three_time_message').format(
-                    otp_counter, Constants.OTP_MAX_TRIES)
-            elif otp_counter == 4:
-                message = language_config.get('otp_failed_four_time_message').format(
-                    otp_counter, Constants.OTP_MAX_TRIES)
+                    'Invalid_otp_please_try_again')
             else:  # ATTEMPT 5
                 # otp_block_error_minute_message
                 if remaining_hour == 0 and remaining_minutes > 0:
@@ -3477,15 +3483,18 @@ class VerifyMobileOTPView(APIView):
 
         if not login_success and otp_counter > 0:
 
-            if otp_counter == 1:
+            # if otp_counter == 1:
+            #     message = language_config.get(
+            #         'otp_failed_one_time_message')
+            # elif otp_counter in [2, 3]:
+            #     message = language_config.get('otp_failed_two_three_time_message').format(
+            #         otp_counter, Constants.OTP_MAX_TRIES)
+            # elif otp_counter == 4:
+            #     message = language_config.get('otp_failed_four_time_message').format(
+            #         otp_counter, Constants.OTP_MAX_TRIES)
+            if otp_counter < Constants.OTP_MAX_TRIES:
                 message = language_config.get(
-                    'otp_failed_one_time_message')
-            elif otp_counter in [2, 3]:
-                message = language_config.get('otp_failed_two_three_time_message').format(
-                    otp_counter, Constants.OTP_MAX_TRIES)
-            elif otp_counter == 4:
-                message = language_config.get('otp_failed_four_time_message').format(
-                    otp_counter, Constants.OTP_MAX_TRIES)
+                    'Invalid_otp_please_try_again')
             else:  # ATTEMPT 5
                 # otp_block_error_minute_message
                 if remaining_hour == 0 and remaining_minutes > 0:
