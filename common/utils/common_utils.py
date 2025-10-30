@@ -13,7 +13,7 @@ from common.services.memcache import CacheServiceManager
 from common.services import (
     MongoDBServiceManager,
 )
-
+from common.services import KeyDBServiceManager
 from config import MongoDBCollections
 
 from common.services import EmailServiceManager
@@ -130,8 +130,8 @@ def get_language_config(language=None):
     try:
         cache_key = f"{settings.LANGUAGE_TRANSLATION_CACHE_KEY}_{language if language else 'en'}"
         
-        cache_service_manager = CacheServiceManager()
-        language_config = cache_service_manager.get_cache(key=cache_key)
+        cache_service_manager = KeyDBServiceManager(db_index=settings.AUTH_DB_INDEX)
+        language_config = cache_service_manager.get(key=cache_key)
         
         if not language_config:
             print("INFO : Fetching language config.")
@@ -150,7 +150,7 @@ def get_language_config(language=None):
             
             if success and response.get('status_code') == 200:
                 language_config = response.get('body', {})
-                cache_service_manager.set_cache(key=cache_key, value=language_config)
+                cache_service_manager.set(key=cache_key, value=language_config)
             else:
                 print(f"ERROR : Failed to fetch language config: {response}")
                 _send_failure_email_notification("Failed to fetch language config", msg)
