@@ -1,9 +1,13 @@
+from config.constants import MongoDBCollections
 from pymongo import MongoClient, ASCENDING, DESCENDING, ReturnDocument, UpdateOne, UpdateMany
 from gridfs import GridFS
 from django.conf import settings
 from datetime import datetime
 from django.utils import timezone
 import motor.motor_asyncio
+import logging
+
+logger = logging.getLogger(__name__)
 
 
 class MongoDBServiceManager:
@@ -52,6 +56,10 @@ class MongoDBServiceManager:
     def update_document(self, collection_name, query, update_data, upsert=False, update_many=False):
         collection = self.db[collection_name]
         update_data['updated_at'] = datetime.now()
+
+        if collection_name == MongoDBCollections.USER_PROFILE_COLLECTION:
+            logger.debug(f"[UPDATE QUERY] Updating document in {collection_name} with query: {query}, update_data: {update_data}, upsert: {upsert}, update_many: {update_many}")
+
         if update_many:
             result = collection.update_many(
                 query, {'$set': update_data}, upsert=upsert)
@@ -63,12 +71,17 @@ class MongoDBServiceManager:
     def update_and_return_modified(self, collection_name, query, update_data):
         collection = self.db[collection_name]
         update_data['updated_at'] = datetime.now()
+
+        if collection_name == MongoDBCollections.USER_PROFILE_COLLECTION:
+            logger.debug(f"[UPDATE QUERY] Updating and returning modified document in {collection_name} with query: {query}, update_data: {update_data}")
+
         result = collection.find_one_and_update(
             query, {'$set': update_data}, return_document=ReturnDocument.AFTER)
         return result
 
     def delete_document(self, collection_name, query):
         collection = self.db[collection_name]
+        logger.debug(f"[DELETE QUERY] Deleting document from {collection_name} with query: {query}")
         result = collection.delete_one(query)
         return result.deleted_count
 
@@ -81,6 +94,7 @@ class MongoDBServiceManager:
         :return: The number of documents deleted
         """
         collection = self.db[collection_name]
+        logger.debug(f"[DELETE QUERY] Deleting multiple documents from {collection_name} with query: {query}")
         result = collection.delete_many(query)
         return result.deleted_count
 
@@ -216,17 +230,26 @@ class MongoDBServiceManager:
     async def update_document_async(self, collection_name, query, update_data, upsert=False):
         collection = self.async_db[collection_name]
         update_data['updated_at'] = datetime.now()
+
+        if collection_name == MongoDBCollections.USER_PROFILE_COLLECTION:
+            logger.debug(f"[UPDATE QUERY] Updating document in {collection_name} with query: {query}, update_data: {update_data}, upsert: {upsert}")
+
         result = await collection.update_one(query, {'$set': update_data}, upsert=upsert)
         return result.modified_count
 
     async def update_and_return_modified_async(self, collection_name, query, update_data):
         collection = self.async_db[collection_name]
         update_data['updated_at'] = datetime.now()
+
+        if collection_name == MongoDBCollections.USER_PROFILE_COLLECTION:
+            logger.debug(f"[UPDATE QUERY] Updating document in {collection_name} with query: {query}, update_data: {update_data}")
+
         result = await collection.find_one_and_update(query, {'$set': update_data}, return_document=ReturnDocument.AFTER)
         return result
 
     async def delete_document_async(self, collection_name, query):
         collection = self.async_db[collection_name]
+        logger.debug(f"[DELETE QUERY] Deleting document async from {collection_name} with query: {query}")
         result = await collection.delete_one(query)
         return result.deleted_count
 
@@ -259,6 +282,7 @@ class MongoDBServiceManager:
 
     async def delete_multiple_document_async(self, collection_name, query):
         collection = self.async_db[collection_name]
+        logger.debug(f"[DELETE QUERY] Deleting multiple documents async from {collection_name} with query: {query}")
         result = await collection.delete_many(query)
         return result.deleted_count
 
