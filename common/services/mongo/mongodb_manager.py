@@ -57,7 +57,7 @@ class MongoDBServiceManager:
         collection = self.db[collection_name]
         update_data['updated_at'] = datetime.now()
 
-        if collection_name == MongoDBCollections.USER_PROFILE_COLLECTION:
+        if collection_name is MongoDBCollections.USER_PROFILE_COLLECTION or collection_name is MongoDBCollections.USER_COLLECTION:
             logger.debug(f"[UPDATE QUERY] Updating document in {collection_name} with query: {query}, update_data: {update_data}, upsert: {upsert}, update_many: {update_many}")
 
         if update_many:
@@ -72,7 +72,7 @@ class MongoDBServiceManager:
         collection = self.db[collection_name]
         update_data['updated_at'] = datetime.now()
 
-        if collection_name == MongoDBCollections.USER_PROFILE_COLLECTION:
+        if collection_name is MongoDBCollections.USER_PROFILE_COLLECTION or collection_name is MongoDBCollections.USER_COLLECTION:
             logger.debug(f"[UPDATE QUERY] Updating and returning modified document in {collection_name} with query: {query}, update_data: {update_data}")
 
         result = collection.find_one_and_update(
@@ -231,7 +231,8 @@ class MongoDBServiceManager:
         collection = self.async_db[collection_name]
         update_data['updated_at'] = datetime.now()
 
-        if collection_name == MongoDBCollections.USER_PROFILE_COLLECTION:
+        if collection_name is MongoDBCollections.USER_PROFILE_COLLECTION or collection_name is MongoDBCollections.USER_COLLECTION:
+
             logger.debug(f"[UPDATE QUERY] Updating document in {collection_name} with query: {query}, update_data: {update_data}, upsert: {upsert}")
 
         result = await collection.update_one(query, {'$set': update_data}, upsert=upsert)
@@ -241,7 +242,7 @@ class MongoDBServiceManager:
         collection = self.async_db[collection_name]
         update_data['updated_at'] = datetime.now()
 
-        if collection_name == MongoDBCollections.USER_PROFILE_COLLECTION:
+        if collection_name is MongoDBCollections.USER_PROFILE_COLLECTION or collection_name is MongoDBCollections.USER_COLLECTION:
             logger.debug(f"[UPDATE QUERY] Updating document in {collection_name} with query: {query}, update_data: {update_data}")
 
         result = await collection.find_one_and_update(query, {'$set': update_data}, return_document=ReturnDocument.AFTER)

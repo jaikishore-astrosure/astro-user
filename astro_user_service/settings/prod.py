@@ -352,6 +352,10 @@ if not DISABLE_ALL_CUSTOM_LOGGING:
                 'level': 'DEBUG',
                 'propagate': True,
             },
+            'common.services.mongo.mongodb_manager': {
+                'handlers': ['console'],
+                'level': 'DEBUG',
+            },
         },
     }
     
